@@ -1,0 +1,9 @@
+## Things to learn about VanillaBP before you start:
+
+VanillaBP is about hexagonal architecture in the context of business processing applications. It will decouple your application from the BPMS you are using to protect your business from external influences. It will support you to achieve this goal by introducing some things simplifying your business application. We advise you to get to know these things to get the most out of VanillaBP for you:
+
+1. **Workflow modules**<br>
+   For each use-case to be implemented, the BPMN and the underlying implementation form a unit called workflow module.
+   A workflow module is encapsulated and distinct to other workflow modules. They are used to provide a scope
+   for each module to avoid name-clashes (e.g for BPMN Process IDs and BPMN event names) even if the BPMS used
+   does not provide a mechanism to support scopes (e.g. multi-tenancy). [Learn more...](Workflow-modules)

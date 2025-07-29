@@ -12,6 +12,6 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 
 ## How to define a workflow module?
 
-Each workflow module is an independent Maven/Gradle module (jar). Checkout the documentation of the integration into the ecosystem you use:
+Each workflow module is an independent Maven/Gradle module (jar). Checkout the documentation of the integration into the platform you use:
 1. [Spring Boot](../tree/main/spring-boot-integration)
 1. [Quarkus](../tree/main/quarkus-integration)

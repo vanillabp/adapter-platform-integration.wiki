@@ -16,5 +16,5 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 Each workflow module is an independent Maven/Gradle module (jar). Additionally, each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name-clashes.
 
 Checkout the documentation specific to the platform you use for details how to define a workflow module:
-1. [Spring Boot](../tree/main/spring-boot-integration)
-1. [Quarkus](../tree/main/quarkus-integration)
+1. [Spring Boot](Spring-Boot-workflow-modules)
+1. [Quarkus](Quarkus-workflow-modules)

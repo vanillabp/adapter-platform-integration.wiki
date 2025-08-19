@@ -25,7 +25,7 @@ Each workflow module is an independent Maven/Gradle module (jar). Additionally, 
 
 Choose a workflow module ID which names the use case to be implemented. This ID will be used in situations in which a certain group of users (e.g. DevOps) will see this ID. Therefor, it should not only identify the workflow module but also give a hint to persons what the workflow module is about without the need for additional context information. Often it is necessary to use shortcuts. In this case you should add a well known prefix which gives the context of this shortcut. This should help people, not aware of this shortcut, to find the right place in your organizations documentation explaining the shortcut.
 
-Examples:
+Examples for use case loan approval of department online banking:
 1. *loan-approval*: self explaining ID
 1. *onlinebanking-loan-approval*: self explaining ID with self explaining context prefix
 1. *onlinebanking-la*: self explaining context prefix with shortcut `la` which has to be well known to members of online banking department

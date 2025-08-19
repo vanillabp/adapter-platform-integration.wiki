@@ -37,3 +37,10 @@ Depending on your project setup the file can be placed at different locations:
       Place the file in `src/main/resources/META-INF` of the main Quarkus application module.
    1. *The multi module project is about multiple use cases:*<br>
       Place multiple files in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
+
+Examples: *Microservice for human resources processes*
+1. Project name `human-resources-processes`
+1. Single module project:
+   `src/main/resources/META-INF/workflow-module`
+1. Multi module project containing all processes in on workflow module:
+   

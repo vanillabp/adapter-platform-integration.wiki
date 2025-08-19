@@ -5,9 +5,9 @@
 In Quarkus there is **NO classloader isolation** of workflow modules available. Therefor, developers have to take care about avoiding classpath conflicts. This is about classes as well as resources. So, for each workflow module you have to use a unique package for classes and a unique sub-directory for resources. As a convention this sub-directory is named using the workflow module ID.
 
 Example:
-1. Package `com.myorganisation.hr.vacationapplication`
-1. Guidelines for download: `vacation-application/downloads/guidelines.pdf`
-1. E-mail templates: `vacation-application/templates/confirmation-email.tpl`
+1. Package `com.awesomebank.onlinebanking.loanapproval`
+1. Guidelines for download: `loan-approval/downloads/guidelines.pdf`
+1. E-mail templates: `loan-approval/templates/confirmation-email.tpl`
 
 ## Define a workflow module
 
@@ -24,8 +24,66 @@ Depending on your project setup the file can be placed at different locations:
       Place multiple files in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
 
 Examples: *Microservice for human resources processes*
-1. Project name `human-resources-processes`
+1. Project name `online-banking`
 1. Single module project:
-   `src/main/resources/META-INF/workflow-module`
+   ```
+   pom.xml
+   src
+     main
+       resources
+         META-INF
+           workflow-module    -> with the text 'online-banking' in it
+   ...
+   ```
 1. Multi module project containing all processes in on workflow module:
-   
+   ```
+   pom.xml
+   main-application             -> main application
+     pom.xml                    -> having dependencies to 'loan-approval' and 'loan-repayment'
+     src
+       main
+         resources
+           META-INF
+             workflow-module    -> with the text 'online-banking' in it
+   loan-approval:               -> use case 'loan approval'
+     pom.xml
+     src
+       main
+         java
+            ...
+   loan-repayment:              -> use case 'loan repayment'
+     pom.xml
+     src
+       main
+         java
+            ...
+   ...
+   ```
+1. Multi module project having a workflow module for each use case:
+   ```
+   pom.xml
+   main-application             -> main application
+     pom.xml                    -> having dependencies to 'loan-approval' and 'loan-repayment'
+      src
+       main
+         java
+            ...
+   loan-approval:               -> use case 'loan approval'
+     pom.xml
+     src
+       main
+         resources
+           META-INF
+             workflow-module    -> with the text 'online-banking-loan-approval' in it
+         java
+            ...
+   loan-repayment:              -> use case 'loan repayment'
+     pom.xml
+     src
+       main
+         resources
+           META-INF
+             workflow-module    -> with the text 'online-banking-loan-repayment' in it
+         java
+            ...
+   ```

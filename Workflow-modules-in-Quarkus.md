@@ -28,62 +28,62 @@ Examples: *Microservice for online banking processes*
 1. Single module project:
    ```
    pom.xml
-   src
-     main
-       resources
-         META-INF
+   src/
+     main/
+       resources/
+         META-INF/
            workflow-module    -> with the text 'online-banking' in it
    ...
    ```
 1. Multi module project containing all processes in on workflow module:
    ```
    pom.xml
-   main-application             -> main application
+   main-application/            -> main application
      pom.xml                    -> having dependencies to 'loan-approval' and 'loan-repayment'
-     src
-       main
-         resources
-           META-INF
+     src/
+       main/
+         resources/
+           META-INF/
              workflow-module    -> with the text 'online-banking' in it
-   loan-approval:               -> use case 'loan approval'
+   loan-approval/               -> use case 'loan approval'
      pom.xml
-     src
-       main
-         java
+     src/
+       main/
+         java/
             ...
-   loan-repayment:              -> use case 'loan repayment'
+   loan-repayment/              -> use case 'loan repayment'
      pom.xml
-     src
-       main
-         java
+     src/
+       main/
+         java/
             ...
    ...
    ```
 1. Multi module project having a workflow module for each use case:
    ```
    pom.xml
-   main-application             -> main application
+   main-application/            -> main application
      pom.xml                    -> having dependencies to 'loan-approval' and 'loan-repayment'
-      src
-       main
-         java
+      src/
+       main/
+         java/
             ...
-   loan-approval:               -> use case 'loan approval'
+   loan-approval/               -> use case 'loan approval'
      pom.xml
-     src
-       main
-         resources
-           META-INF
+     src/
+       main/
+         resources/
+           META-INF/
              workflow-module    -> with the text 'online-banking-loan-approval' in it
-         java
+         java/
             ...
-   loan-repayment:              -> use case 'loan repayment'
+   loan-repayment/              -> use case 'loan repayment'
      pom.xml
-     src
-       main
-         resources
-           META-INF
+     src/
+       main/
+         resources/
+           META-INF/
              workflow-module    -> with the text 'online-banking-loan-repayment' in it
-         java
+         java/
             ...
    ```

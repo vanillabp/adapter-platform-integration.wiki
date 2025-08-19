@@ -11,6 +11,10 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 1. **Scopes of visibility**: Some BPMS support scopes of visibility. Each workflow module can map to a separate scope. In case of DevOps teams, users can be permitted to only see workflows of their responsibility. The simplifies operation to the teams.
 1. **Separation at runtime**: A workflow module might have its own classloader for additional isolation at runtime. The availability of this feature depends on the platform at which VanillaBP is used. Currently, at no platform this is available but might be introduced in the future.
 
+## Do I need to defined a workflow module?
+
+Yes. At least your entire business processing application is one workflow module. If there is more than one business use case covered by your application it is up to you, whether to separate them into workflow modules or not. However, in the sense of readability and maintainability of your application you should consider to introduce modules with clear defined borders (internal APIs, etc.) and if it makes sense to you, you can also mark them as a workflow module.
+
 ## How to define a workflow module?
 
 Each workflow module is an independent Maven/Gradle module (jar). Additionally, each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name-clashes.

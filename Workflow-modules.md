@@ -13,7 +13,9 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 
 ## Do I need to defined a workflow module?
 
-Yes. At least your entire business processing application is one workflow module. If there is more than one business use case covered by your application it is up to you, whether to separate them into workflow modules or not. However, in the sense of readability and maintainability of your application you should consider to introduce modules with clear defined borders (internal APIs, etc.) and if it makes sense to you, you can also mark them as a workflow module.
+Yes. At least your entire business processing application is one workflow module. It is needed for communication with the underlying BPMS. This concept can also be found in other systems for the same reason (e.g. Kafka defines group IDs for communication).
+
+If there is more than one business use case covered by your application it is up to you, whether to separate them into workflow modules or not. However, in the sense of readability and maintainability of your application you should consider to introduce modules with clear defined borders (internal APIs, etc.) and if it makes sense to you, you can also mark them as a workflow module.
 
 ## How to define a workflow module?
 

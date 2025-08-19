@@ -15,6 +15,23 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 
 Each workflow module is an independent Maven/Gradle module (jar). Additionally, each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name-clashes.
 
+### Workflow module ID
+
+Choose a workflow module ID which names the use case to be implemented. This ID will be used in situations in which a certain group of users (e.g. DevOps) will see this ID. Therefor, it should not only identify the workflow module but also give a hint to persons what the workflow module is about without the need for additional context information. Often it is necessary to use shortcuts. In this case you should add a well known prefix which gives the context of this shortcut. This should help people, not aware of this shortcut, to find the right place in your organizations documentation explaining the shortcut.
+
+Examples:
+1. *vacation-application*
+1. *human-resources-va*
+1. *hr-va* (only valid if prefix is a well known shortcut)
+
+The workflow module ID must not contain characters not accepted by any system involved. Therefor it is recommended to use only alphanumeric characters next to hyphen and underscore. Examples of systems are:
+
+1. *file system*: The ID may be used a directory name
+1. *BPMS tenant ID*: The ID may be used as a tenant ID in your BPMS.
+1. *BPMN element IDs*: In case your BPMS does not support multi-tenancy the ID is used as a prefix for some BPMN elements (BPMN process ID, message ID, etc.) to avoid name clashes.
+
+### Platforms
+
 Checkout the documentation specific to the platform you use for details how to define a workflow module:
 1. [Spring Boot](Spring-Boot-workflow-modules)
 1. [Quarkus](Quarkus-workflow-modules)

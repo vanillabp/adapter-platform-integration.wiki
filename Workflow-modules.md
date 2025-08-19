@@ -34,7 +34,7 @@ Examples for use case loan approval of department online banking:
 
 The workflow module ID must not contain characters not accepted by any system involved. Therefor it is recommended to use only alphanumeric characters next to hyphen and underscore. Examples of systems are:
 
-1. *file system*: The ID may be used a directory name
+1. *file system*: The ID may be used as a directory name.
 1. *BPMS tenant ID*: The ID may be used as a tenant ID in your BPMS.
 1. *BPMN element IDs*: In case your BPMS does not support multi-tenancy the ID is used as a prefix for some BPMN elements (BPMN process ID, message ID, etc.) to avoid name clashes.
 

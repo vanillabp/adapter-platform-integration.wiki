@@ -23,7 +23,7 @@ Depending on your project setup the file can be placed at different locations:
    1. *The multi module project is about multiple use cases:*<br>
       Place multiple files in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
 
-Examples: *Microservice for human resources processes*
+Examples: *Microservice for online banking processes*
 1. Project name `online-banking`
 1. Single module project:
    ```

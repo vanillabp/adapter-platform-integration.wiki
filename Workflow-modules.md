@@ -33,5 +33,5 @@ The workflow module ID must not contain characters not accepted by any system in
 ### Platforms
 
 Checkout the documentation specific to the platform you use for details how to define a workflow module:
-1. [Spring Boot](Spring-Boot-workflow-modules)
-1. [Quarkus](Quarkus-workflow-modules)
+1. [Spring Boot](Workflow-modules-in-Spring-Boot)
+1. [Quarkus](Workflow-modules-in-Quarkus)

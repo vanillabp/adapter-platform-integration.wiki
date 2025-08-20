@@ -13,6 +13,6 @@ VanillaBP is about hexagonal architecture in the context of business processing 
    does not provide a mechanism to support scopes out of the box (e.g. multi-tenancy). [Learn more...](Workflow-modules)
    <br>&nbsp;
 1. **Things specific to a certain VanillaBP platform integration:**<br>&nbsp;
-  1. [Spring Boot](Spring-Boot-integration)
-  1. [Quarkus](Quarkus-integration)
-  <br>&nbsp;
+   1. [Spring Boot](Spring-Boot-integration)
+   1. [Quarkus](Quarkus-integration)
+   <br>&nbsp;

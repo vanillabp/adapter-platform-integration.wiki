@@ -9,13 +9,13 @@ To encapsulate a workflow module in its runtime environment (e.g. Spring boot co
 ## What is a workflow module good for?
 
 1. **Encapsulation:** As mentioned a workflow module must not directly interact with other workflow modules, but instead uses well-defined APIs. Introducing the concept of a workflow module makes you as a developer aware of this separation and makes you think about the borders of your use cases. In the end this improves the stability of the application since changing one use case (in case of a change request) will not effect other use cases. This is one of the main goals of hexagonal architecture.
-1. **Avoid name clashes**: If multiple teams develop multiple processes it might happen that names of BPMN objects (BPMN process ID, BPMN event name, etc.) a used twice unintended. This is not wanted and can only be avoided by inter team communication. To get rid of this, names used in workflow module are mapped either to a specific scope of visibility or transparently prefixed to avoid clashes.
+1. **Avoid name clashes**: If multiple teams develop multiple processes it might happen that names of BPMN objects (BPMN process ID, BPMN event name, etc.) are used twice unintended. Typically, this can only be avoided by inter team communication. To get rid of this, names used in workflow module are mapped either to a specific scope of visibility (e.g. multi-tenancy) or transparently prefixed to avoid clashes.
 1. **Scopes of visibility**: Some BPMS support scopes of visibility. Each workflow module can map to a separate scope. In case of DevOps teams, users can be permitted to only see workflows of their responsibility. The simplifies operation to the teams.
 1. **Separation at runtime**: A workflow module might have its own classloader for additional isolation at runtime. The availability of this feature depends on the platform at which VanillaBP is used. Currently, at no platform this is available but might be introduced in the future.
 
 ## Do I need to defined a workflow module?
 
-Yes. At least your entire business processing application is one workflow module. It is needed for communication with the underlying BPMS. This concept can also be found in other systems for the same reason (e.g. Kafka defines group IDs for communication).
+Yes. It is needed for communication with the underlying BPMS. At least your entire business processing application is one workflow module. This concept can also be found in other systems for the same reason (e.g. Kafka defines group IDs for communication).
 
 If there is more than one business use case covered by your application it is up to you, whether to separate them into workflow modules or not. However, in the sense of readability and maintainability of your application you should consider to introduce modules with clear defined borders (internal APIs, etc.) and if it makes sense to you, you can also mark them as a workflow module.
 
@@ -27,7 +27,7 @@ Each workflow module is an independent Maven/Gradle module (jar). Additionally, 
 
 Choose a workflow module ID which names the use case to be implemented. This ID will be used in situations in which a certain group of users (e.g. DevOps) will see this ID. Therefor, it should not only identify the workflow module but also give a hint to persons what the workflow module is about without the need for additional context information. Often it is necessary to use shortcuts. In this case you should add a well known prefix which gives the context of this shortcut. This should help people, not aware of this shortcut, to find the right place in your organizations documentation explaining the shortcut.
 
-Examples for use case loan approval of department online banking:
+Examples for the use case *loan approval* of department online banking:
 1. *loan-approval*: self explaining ID
 1. *onlinebanking-loan-approval*: self explaining ID with self explaining context prefix
 1. *onlinebanking-la*: self explaining context prefix with shortcut `la` which has to be well known to members of online banking department

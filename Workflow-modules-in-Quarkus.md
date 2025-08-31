@@ -2,10 +2,12 @@
 
 ### Classloader isolation
 
-In Quarkus there is **NO classloader isolation** of workflow modules available. Therefor, developers have to take care about avoiding classpath conflicts. This is about classes as well as resources. So, for each workflow module you have to use a unique package for classes and a unique sub-directory for resources. As a convention this sub-directory is named using the workflow module ID.
+In Quarkus there is **NO classloader isolation** of workflow modules available. Therefor, developers have to take care about avoiding classpath conflicts. This is necessary for classes as well as resources. So, for each workflow module you have to use a unique package for classes and a unique sub-directory for resources. As a convention this sub-directory is named using the workflow module ID.
 
 Example:
-1. Package `com.awesomebank.onlinebanking.loanapproval`
+1. Java-Package `com.awesomebank.onlinebanking.loanapproval`
+
+Examples of resources of the workflow module having a common directory:
 1. Guidelines for download: `loan-approval/downloads/guidelines.pdf`
 1. E-mail templates: `loan-approval/templates/confirmation-email.tpl`
 
@@ -19,7 +21,7 @@ Depending on your project setup the file can be placed at different locations:
    Simply create the file in `src/main/resources/META-INF`.
 1. **Multi module project:**
    1. *The multi module project is about one use case:*<br>
-      Place the file in `src/main/resources/META-INF` of the main Quarkus application module.
+      Place the file in `src/main/resources/META-INF` of the main Spring Boot application module.
    1. *The multi module project is about multiple use cases:*<br>
       Place multiple files in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
 

@@ -48,13 +48,13 @@ Examples: *Microservice for online banking processes*
            META-INF/
              workflow-module    -> with the text 'online-banking' in it
    loan-approval/               -> use case 'loan approval'
-     pom.xml
+     pom.xml                    -> add 'jandex-maven-plugin' - see next heading
      src/
        main/
          java/
             ...
    loan-repayment/              -> use case 'loan repayment'
-     pom.xml
+     pom.xml                    -> add 'jandex-maven-plugin' - see next heading
      src/
        main/
          java/
@@ -71,7 +71,7 @@ Examples: *Microservice for online banking processes*
          java/
             ...
    loan-approval/               -> use case 'loan approval'
-     pom.xml
+     pom.xml                    -> add 'jandex-maven-plugin' - see next heading
      src/
        main/
          resources/
@@ -80,7 +80,7 @@ Examples: *Microservice for online banking processes*
          java/
             ...
    loan-repayment/              -> use case 'loan repayment'
-     pom.xml
+     pom.xml                    -> add 'jandex-maven-plugin' - see next heading
      src/
        main/
          resources/
@@ -89,3 +89,45 @@ Examples: *Microservice for online banking processes*
          java/
             ...
    ```
+
+### Provide index for workflow modules
+
+In a Maven/Gradle multi-module setup, a workflow module is typically a separate sub-module and therefor not processed by `quarkus-maven-plugin`. One has to build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of all the classes and resources provided by the sub-module. Add this to your sub-module:
+
+```xml
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.smallrye</groupId>
+        <artifactId>jandex-maven-plugin</artifactId>
+        <version>3.3.0</version>
+        <executions>
+          <execution>
+            <!-- every sub-module has to build its own index -->
+            <id>make-index-to-be-processed-by-quarkus-in-main-module</id>
+            <goals>
+              <goal>jandex</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+```
+
+With this plugin in place, the sub-module needs only those dependencies to make the compiler happy. For *VanillaBP* this is, next to your projects dependencies:
+
+```xml
+  <dependencies>
+    <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>vanillabp-quarkus-support</artifactId>
+      <version>0.0.1-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+```
+
+This dependency brings this into your project:
+1. The [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)
+1. The Jakarta enterprise CDI-API
+1. Helper classes only used during development for the best user expirience

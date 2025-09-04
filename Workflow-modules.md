@@ -19,12 +19,23 @@ Yes. It is needed for communication with the underlying BPMS. At least your enti
 
 If there is more than one business use case covered by your application it is up to you, whether to separate them into workflow modules or not. However, in the sense of readability and maintainability of your application you should consider to introduce modules with clear defined borders (internal APIs, etc.) and if it makes sense to you, you can also mark them as a workflow module.
 
-## How to define a workflow module?
+## Building a workflow module
 
-Each workflow module is an independent Maven/Gradle module (jar). Additionally, each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name-clashes.
+### Maven/Gradle
+
+Each workflow module is an independent Maven/Gradle module (jar). If the module does not contain the entire application but only
+the use case the workflow module is about (e.g. in a multi-module setup) then it should follow this rules:
+
+1. Only add dependencies to make the compiler happy. The runtime dependencies have to be added by the main application module.
+1. Runtime dependencies for tests have to be scope "test".
+1. Make the workflow module a encapsulated bundle holding:
+   1. Classes to run the use case the workflow module is about.
+   1. BPMS resources (BPMN files, etc.) driven by or driving those classes (see [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)).
+   1. Configuration files only needed by the workflow module (see [Configuration](#configuration)).
 
 ### Workflow module ID
 
+Each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name-clashes.
 Choose a workflow module ID which names the use case to be implemented. This ID will be used in situations in which a certain group of users (e.g. DevOps) will see this ID. Therefor, it should not only identify the workflow module but also give a hint to persons what the workflow module is about without the need for additional context information. Often it is necessary to use shortcuts. In this case you should add a well known prefix which gives the context of this shortcut. This should help people, not aware of this shortcut, to find the right place in your organizations documentation explaining the shortcut.
 
 Examples for the use case *loan approval* of department online banking:
@@ -33,12 +44,39 @@ Examples for the use case *loan approval* of department online banking:
 1. *onlinebanking-la*: self explaining context prefix with shortcut `la` which has to be well known to members of online banking department
 1. *ob-la* shortcut `ob` has to be well known in the organization as `onlinebanking`
 
-
 The workflow module ID must not contain characters not accepted by any system involved. Therefor it is recommended to use only alphanumeric characters next to hyphen and underscore. Examples of systems are:
 
 1. *file system*: The ID may be used as a directory name.
 1. *BPMS tenant ID*: The ID may be used as a tenant ID in your BPMS.
 1. *BPMN element IDs*: In case your BPMS does not support multi-tenancy the ID is used as a prefix for some BPMN elements (BPMN process ID, message ID, etc.) to avoid name clashes.
+
+## Configuration
+
+When using typical application platforms like Spring Boot or Quarkus the configuration of the application is stored in property files (e.g. `application.yaml`). Typically, there are properties specific to a target environment (running on your local machine, development- or production environment) and properties common to all those environments. To activate them a runtime *profile* has to be choosen (e.g. `java -Dspring.profiles.active=prod`) and files providing (e.g. `application-prod.yaml`) adding properties or overriding some common properties.
+
+Since workflow modules are kind of a encapsulated application about a specific use case, properties only used by the workflow modules should be kept within the workflow module. Otherwise configuration is spread across multiple Maven/Gradle modules and hard to overlook and maintain. VanillaBP platform integration extends the default mechanism to load additional properties from files bundled in the workflow module. Instead of the name `application`, the workflow module ID is used as a file name. Also profiles are taken into account. Examples are:
+
+- `loan-approval.properties`
+- `loan-approval-prod.properties`
+- `loan-approval.yaml`
+- `loan-approval-prod.yaml`
+
+So, every property only needed by the loan approval workflow module has to be place in one of those files. If there is a property derived from a common property (e.g. a URL having the same path in all environments but the hostname is different) then substitution may be used:
+
+- `application-prod.yaml`:
+  ```yaml
+  external-systems:
+    banking:
+      hostname: prod.awesomebank.com
+  ```
+- `loan-approval-prod.yaml`:
+  ```yaml
+  loan-approval:
+    banking:
+      base-url: https://${external-systems.banking.hostname}/api/v1
+  ```
+
+*Hint:* The mechanism of property file loading and the conventions about it is specific to each platform. Checkout the respective link of the section [Platforms](#platforms) for details.
 
 ### Platforms
 

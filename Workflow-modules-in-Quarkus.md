@@ -131,3 +131,25 @@ This dependency brings this into your project:
 1. The [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)
 1. The Jakarta enterprise CDI-API
 1. Helper classes only used during development for the best user expirience
+
+### Configuration
+
+As mentioned in [Workflow modules](Workflow-modules#configuration) the properties specific to a workflow module should be placed in separate files named using the workflow module ID:
+
+- `loan-approval.properties`
+- `loan-approval-prod.properties`
+- `loan-approval.yaml`
+- `loan-approval-prod.yaml`
+
+Everything about those files is the same as standard application property files (see [Quarkus docs](https://quarkus.io/guides/config-reference)). Supported formats are `.properties` and, if Quarkus extension `quarkus-config-yaml` is added, `.yaml` files.
+
+Within the workflow module those properties can be used as if the were defined in the global `application.yaml` or `application.properties` files. Properties defined in those workflow module specific files override equally named properties defined in any application properties file. This order of evaluation is:
+
+1. `application.properties`
+1. `application-prod.properties`
+1. `loan-approval.properties`
+1. `loan-approval-prod.properties`
+1. `application.yaml`
+1. `application-prod.yaml`
+1. `loan-approval.yaml`
+1. `loan-approval-prod.yaml`

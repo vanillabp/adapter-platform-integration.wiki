@@ -115,7 +115,7 @@ In a Maven/Gradle multi-module setup, a workflow module is typically a separate 
   </build>
 ```
 
-With this plugin in place, the sub-module needs only those dependencies to make the compiler happy. For *VanillaBP* this is, next to your projects dependencies:
+With this plugin in place, the sub-module needs only those dependencies to make the compiler happy. For *VanillaBP* this is, next to your workflow module's dependencies:
 
 ```xml
   <dependencies>

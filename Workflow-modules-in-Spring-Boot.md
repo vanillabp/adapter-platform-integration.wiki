@@ -2,28 +2,39 @@
 
 ### Classloader isolation
 
-In Spring Boot there is **NO classloader isolation** of workflow modules available. Therefor, developers have to take care about avoiding classpath conflicts. This is necessary for classes as well as resources. So, for each workflow module you have to use a unique package for classes and a unique sub-directory for resources. As a convention this sub-directory is named using the workflow module ID.
+In Spring Boot, there is **no classloader isolation** between workflow modules. Therefore, developers must take care to avoid classpath conflicts. This applies to both classes and resources.
+
+For each workflow module, you must use:
+- a unique Java package for all classes, and
+- a unique subdirectory for all resources.
+
+By convention, the resource subdirectory is named after the workflow module ID.
 
 Example:
-1. Java-Package `com.awesomebank.onlinebanking.loanapproval`
 
-Examples of resources of the workflow module having a common directory:
-1. Guidelines for download: `loan-approval/downloads/guidelines.pdf`
-1. E-mail templates: `loan-approval/templates/confirmation-email.tpl`
+1. Java package: `com.awesomebank.onlinebanking.loanapproval`
 
-## Define a workflow module
+Examples of resources belonging to the workflow module and sharing a common directory:
 
-A workflow module is defined by creating a marker text file `META-INF/workflow-module` containing the workflow module ID.
+1. Download guidelines: `loan-approval/downloads/guidelines.pdf`
+1. Email templates: `loan-approval/templates/confirmation-email.tpl`
 
-Depending on your project setup the file can be placed at different locations:
+---
 
-1. **Single module project:**<br>
-   Simply create the file in `src/main/resources/META-INF`.
-1. **Multi module project:**
-   1. *The multi module project is about one use case:*<br>
+## Defining a workflow module
+
+A workflow module is defined by creating a marker text file named `META-INF/workflow-module` containing the workflow module ID.
+
+Depending on your project setup, the file must be placed in different locations:
+
+1. **Single-module project:**<br>
+   Create the file in `src/main/resources/META-INF`.
+
+1. **Multi-module project:**
+   1. *The multi-module project represents a single use case:*<br>
       Place the file in `src/main/resources/META-INF` of the main Spring Boot application module.
-   1. *The multi module project is about multiple use cases:*<br>
-      Place multiple files in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
+   1. *The multi-module project represents multiple use cases:*<br>
+      Place one file per use case in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
 
 Examples: *Microservice for online banking processes*
 1. Project name `online-banking`

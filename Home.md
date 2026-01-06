@@ -21,9 +21,7 @@ To get the most out of VanillaBP, you should be familiar with the following conc
 
 1. **Workflow modules:**<br>
    For each use case, the BPMN model and its implementation form a unit called a *workflow module*.  
-   A workflow module is encapsulated and distinct from other workflow modules. It provides a dedicated scope to avoid name clashes (e.g. BPMN process IDs or event names), even if the underlying BPMS does not support scoping out of the box (e.g. multi-tenancy).  
-   [Learn more...](Workflow-modules)
+   A workflow module is encapsulated and distinct from other workflow modules. It provides a dedicated scope to avoid name clashes (e.g. BPMN process IDs or event names), even if the underlying BPMS does not support scoping out of the box (e.g. multi-tenancy). [Learn more...](Workflow-modules)
 
 1. **Workflow aggregates:**<br>
-   VanillaBP encourages the use of an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to each process to store workflow-specific data. This aggregate is persisted in a storage of your choice. Depending on the platform you are using, default implementations are available.  
-   [Learn more...](Workflow-aggregates)
+   VanillaBP encourages the use of an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to each process to store workflow-specific data. This aggregate is persisted in a storage of your choice. Depending on the platform you are using, default implementations are available. [Learn more...](Workflow-aggregates)

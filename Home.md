@@ -13,7 +13,7 @@ To get the most out of VanillaBP, you should be familiar with the following conc
    This is the Java API consisting of interfaces, annotations, and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is where you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
 1. **Platform-specific integrations:**<br>
-   Beyond the SPI, platform integrations provide implementations tailored to the platform you are running on.  
+   Beyond the SPI, [platform integrations](Platform integrations) provide implementations tailored to the platform you are running on.  
    Currently supported platforms are:
    1. *Spring Boot* — [Learn more...](Spring-Boot-integration)
    1. *Quarkus* — [Learn more...](Quarkus-integration)

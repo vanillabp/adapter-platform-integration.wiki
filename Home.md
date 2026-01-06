@@ -10,7 +10,7 @@ To get the most out of VanillaBP, you should be familiar with the following conc
    In VanillaBP, the term *“process”* refers to the BPMN model itself (e.g. *customer onboarding*), while *“workflow”* refers to a concrete execution of that process (e.g. *onboarding customer “John Doe”*).
 
 1. **SPI for Java:**<br>
-   This is the Java API consisting of interfaces, annotations, and enums. This is where you use VanillaBP in your business applications. Learn more at [SPI for Java](https://github.com/vanillabp/spi-for-java) (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)).
+   This is the Java API consisting of interfaces, annotations, and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is where you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
 1. **Platform-specific integrations:**<br>
    Beyond the SPI, platform integrations provide implementations tailored to the platform you are running on.  

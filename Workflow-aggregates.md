@@ -19,7 +19,7 @@ public class Order {
 }
 ```
 
-When using JPA for persistence, the aggregate may be split into multiple sub-entities (e.g. one-to-many or many-to-one relationships), but the aggregate root remains the entity directly associated with the workflow:
+When using JPA for persistence, the aggregate may be split into multiple sub-entities (e.g. one-to-many or many-to-one relationships), but the workflow aggregate root remains the entity directly associated with the workflow:
 
 ```java
 @Entity

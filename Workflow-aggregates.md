@@ -63,9 +63,18 @@ Since the goal of VanillaBP is to follow hexagonal architecture, a generic, cons
 
 This is where the concept of the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data needed to run a workflow. And there’s already a well-known way to handle such data structures: entities. This is how typical applications store data without a BPMS.  
 
-VanillaBP leverages this by using the same entities for persistence. The BPMS should simplify the business code, not dominate it. In the spirit of hexagonal architecture, adapters handle the specifics of synchronizing domain data with the BPMS as needed, while the data remains owned by the application as if no BPMS were involved.
+VanillaBP leverages this by using the same entities for persistence. In the spirit of hexagonal architecture, adapters handle the specifics of synchronizing domain data with the BPMS as needed, while the data remains owned by the application as if no BPMS were involved. In BPMN conditions are defined by BPMS specific expressions. Those expressions refer to the attributes of the aggregate:
+
+1. *JUEL:*
+    1. `${orderId}`
+    1. `${items[1].itemId}` = the second item's `itemId`
+1. *FEEL:*
+    1. `orderId`
+    1. `items[2].itemId` = the second item's `itemId`
 
 # Aggregate persistence
+
+## Persistence technologies supported
 
 Aggregates may be created when needed, loaded when accessed, and saved when changed by the application. However, there are situations where VanillaBP has to handle this on behalf of the application.  
 
@@ -77,4 +86,39 @@ Depending on the platform and persistence technology used, you may not need to c
 
 If your persistence technology is not currently supported, you must provide a component implementing the interface `AggregatePersistenceAware`, which is specific to the given aggregate.
 
-# Decoupling BPMN from the data model
+## Fine control of attributes synchronized to the BPMS
+
+
+
+## Decoupling BPMN from the data model
+
+As mentioned above BPM systems need data to take decisions while processing a workflow. As shown in the examples of [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp) BPMN expression may refer to attributes of the aggregate. But doing so, closely couples your application's data model to the BPMN. You define a contract between your software and the BPMN which has to be fulfilled. This is not a problem when initially implementing a workflow but may be when changing your software due to new requirements.
+
+Imagine a process about packaging items to be shipped. Since years your shipping partner asks you to declare normal or big packages. So, your aggregate may have a property `boolean bigItem` and expressions in the BPMN for two paths are `${bigItem}` and `${not bigItem}`. This is fine, but your shipping partner evolves its pricing and now distinguishes normal, medium and big packages. Since you known your items sizes you simple change your aggregate's attribute `bigItem` to `ItemSize size`, where `ItemSize` is an enum having `Normal`, `Medium` and `Big`. Your database is changed with ease e.g. using a Changeset of [Liquibase](https://www.liquibase.com/) but what about the workflows? Yes, when installing the new version of your software supporting `ItemSize`, there likely will be orders in progress and workflows active expecting the old attribute `bigItem`. In this situation you pray for a BPMS supporting process data migrations. This feature is not a standard and not easy to use: One has to stop the BPMS processing your BPMN, then your new software has to be installed, existing workflows have to be migrated and in the end processing of your BPMN has to be resumed. Hoping your BPMS supports this. **This procedure is error prune and should be avoided!**
+
+It can be easily avoided by rethinking what kind of data a BPMS need to workflow properly: actually only boolean values! It is always about the decision *"Take this specific path?"*. If an exclusive gateway has three outgoing paths, it is three decisions of that kind. So, instead of refering to aggregate properties, you can implement getters in your aggregate describing those decisions
+
+```java
+public class Order {
+  ...
+  private boolean bigItem;
+  ...
+  public boolean isShippedAsNormalItem() { return !bigItem; }
+  public boolean isShippedAsBigItem() { return bigItem; }
+}
+```
+
+and your BPMNs expression refer to those getters: `${shippedAsNormalItem}`. Changing your aggregate to support `ItemSize` instead can now be done with ease:
+
+```java
+public class Order {
+  ...
+  private ItemSize size;
+  ...
+  public boolean isShippedAsNormalItem() { return size == ItemSize.NORMAL; }
+  public boolean isShippedAsMediumItem() { return size == ItemSize.MEDIUM; }
+  public boolean isShippedAsBigItem() { return size == ItemSize.BIG; }
+}
+```
+
+As you can see, the old BPMNs expression `${shippedAsNormalItem}` is still available although we changed the data model under the hood. Additionally, your BPMN decisions are sentence-like named which makes them better to maintain. **We strongly recommend, to use this simple technique!**

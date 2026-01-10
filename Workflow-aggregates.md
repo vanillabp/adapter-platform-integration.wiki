@@ -2,7 +2,7 @@
 
 ## What is an "Aggregate"?
 
-Typically, a workflow requires data to fulfill its purpose, such as customer IDs, order IDs, items ordered. Additionally, during processing processing data appears like shipping status of each item. This data has a 1:1 relationship with a particular workflow instance (i.e. a running BPMN process). The VanillaBP SPI uses one dedicated entity per workflow to store this data. In terms of DDD, this entity is called an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
+Typically, a workflow requires data to fulfill its purpose, such as customer IDs, order IDs, items ordered. Additionally, during processing processing-data appears like shipping status of each item. This data has a 1:1 relationship with a particular workflow instance (i.e. a running BPMN process). The VanillaBP SPI uses one dedicated entity per workflow to store this data. In terms of DDD, this entity is called an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
 
 ```java
 @Entity

@@ -92,11 +92,17 @@ If your persistence technology is not currently supported, you must provide a co
 
 ## Decoupling BPMN from the data model
 
-As mentioned above BPM systems need data to take decisions while processing a workflow. As shown in the examples of [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp) BPMN expression may refer to attributes of the aggregate. But doing so, closely couples your application's data model to the BPMN. You define a contract between your software and the BPMN which has to be fulfilled. This is not a problem when initially implementing a workflow but may be when changing your software due to new requirements.
+As mentioned earlier, BPM systems need data to make decisions while executing a workflow. As shown in the examples in [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp), BPMN expressions can directly reference attributes of an aggregate. While this works, it tightly couples your application’s data model to the BPMN. In effect, you create a contract between your code and the process definition that must be kept in sync. This is usually fine during the initial implementation, but it becomes problematic once requirements change.
 
-Imagine a process about packaging items to be shipped. Since years your shipping partner asks you to declare normal or big packages. So, your aggregate may have a property `boolean bigItem` and expressions in the BPMN for two paths are `${bigItem}` and `${not bigItem}`. This is fine, but your shipping partner evolves its pricing and now distinguishes normal, medium and big packages. Since you known your items sizes you simple change your aggregate's attribute `bigItem` to `ItemSize size`, where `ItemSize` is an enum having `Normal`, `Medium` and `Big`. Your database is changed with ease e.g. using a Changeset of [Liquibase](https://www.liquibase.com/) but what about the workflows? Yes, when installing the new version of your software supporting `ItemSize`, there likely will be orders in progress and workflows active expecting the old attribute `bigItem`. In this situation you pray for a BPMS supporting process data migrations. This feature is not a standard and not easy to use: One has to stop the BPMS processing your BPMN, then your new software has to be installed, existing workflows have to be migrated and in the end processing of your BPMN has to be resumed. Hoping your BPMS supports this. **This procedure is error prune and should be avoided!**
+Consider a process for packaging items for shipment. For years, your shipping partner only distinguished between *normal* and *big* packages. Your aggregate therefore contains a property `boolean bigItem`, and the BPMN uses expressions like `${bigItem}` and `${not bigItem}` to route the flow. This works well — until the pricing model changes and the shipping partner now differentiates between *normal*, *medium*, and *big* packages.
 
-It can be easily avoided by rethinking what kind of data a BPMS need to workflow properly: actually only boolean values! It is always about the decision *"Take this specific path?"*. If an exclusive gateway has three outgoing paths, it is three decisions of that kind. So, instead of refering to aggregate properties, you can implement getters in your aggregate describing those decisions
+Since you already know the item sizes, you update your aggregate from `boolean bigItem` to `ItemSize size`, where `ItemSize` is an enum with values `Normal`, `Medium`, and `Big`. Updating the database is straightforward, for example using a changeset in [Liquibase](https://www.liquibase.com/). But what about running workflows?
+
+When you roll out the new version of your software, there will likely be orders already in progress. Their active workflows still expect the old attribute `bigItem`. At this point, you start hoping that your BPMS supports process data migrations. Unfortunately, this is neither standardized nor easy to use. Typically, you must stop BPMN processing, deploy the new software version, migrate existing workflow instances, and then resume execution—assuming your BPMS supports all of this. **This procedure is error-prone and should be avoided.**
+
+The problem can be avoided by rethinking what kind of data a BPMS actually needs to execute a workflow. In practice, it only needs boolean decisions. Every gateway boils down to the question: *“Should this specific path be taken?”* An exclusive gateway with three outgoing paths represents three such decisions.
+
+Instead of referencing raw aggregate properties, you can express these decisions explicitly by adding getters to your aggregate:
 
 ```java
 public class Order {
@@ -108,7 +114,7 @@ public class Order {
 }
 ```
 
-and your BPMNs expression refer to those getters: `${shippedAsNormalItem}`. Changing your aggregate to support `ItemSize` instead can now be done with ease:
+Your BPMN then references these getters, for example `${shippedAsNormalItem}`. When you later switch the data model to use `ItemSize`, the change becomes trivial:
 
 ```java
 public class Order {
@@ -121,4 +127,4 @@ public class Order {
 }
 ```
 
-As you can see, the old BPMNs expression `${shippedAsNormalItem}` is still available although we changed the data model under the hood. Additionally, your BPMN decisions are sentence-like named which makes them better to maintain. **We strongly recommend, to use this simple technique!**
+As you can see, the existing BPMN expression ${shippedAsNormalItem} continues to work, even though the underlying data model has changed. At the same time, the decision logic in your BPMN becomes more readable and intention-revealing. **We strongly recommend using this simple technique.**

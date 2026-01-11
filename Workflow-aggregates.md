@@ -49,7 +49,7 @@ public class Order {
   private long customerId;
   private float totalPrice;
   @OneToMany(mappedBy="orderId")
-  Set<OrderItem> items;
+  private Set<OrderItem> items;
 }
 ```
 
@@ -86,10 +86,6 @@ Depending on the platform and persistence technology used, you may not need to c
 
 If your persistence technology is not currently supported, you must provide a component implementing the interface `AggregatePersistenceAware`, which is specific to the given aggregate.
 
-## Fine control of attributes synchronized to the BPMS
-
-
-
 ## Decoupling BPMN from the data model
 
 As mentioned earlier, BPM systems need data to make decisions while executing a workflow. As shown in the examples in [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp), BPMN expressions can directly reference attributes of an aggregate. While this works, it tightly couples your application’s data model to the BPMN. In effect, you create a contract between your code and the process definition that must be kept in sync. This is usually fine during the initial implementation, but it becomes problematic once requirements change.
@@ -100,7 +96,7 @@ Since you already know the item sizes, you update your aggregate from `boolean b
 
 When you roll out the new version of your software, there will likely be orders already in progress. Their active workflows still expect the old attribute `bigItem`. At this point, you start hoping that your BPMS supports process data migrations. Unfortunately, this is neither standardized nor easy to use. Typically, you must stop BPMN processing, deploy the new software version, migrate existing workflow instances, and then resume execution—assuming your BPMS supports all of this. **This procedure is error-prone and should be avoided.**
 
-The problem can be avoided by rethinking what kind of data a BPMS actually needs to execute a workflow. In practice, it only needs boolean decisions. Every gateway boils down to the question: *“Should this specific path be taken?”* An exclusive gateway with three outgoing paths represents three such decisions.
+The problem can be avoided by rethinking what kind of data a BPMS actually needs to execute a workflow. In practice, it only needs boolean decisions. Every gateway boils down to the question: *“Should this specific path be taken?”*. An exclusive gateway with three outgoing paths represents three such decisions.
 
 Instead of referencing raw aggregate properties, you can express these decisions explicitly by adding getters to your aggregate:
 
@@ -128,3 +124,140 @@ public class Order {
 ```
 
 As you can see, the existing BPMN expression ${shippedAsNormalItem} continues to work, even though the underlying data model has changed. At the same time, the decision logic in your BPMN becomes more readable and intention-revealing. **We strongly recommend using this simple technique.**
+
+However, there is one exception to this pattern when it comes to BPMN *multi-instance* constructs. Some BPMS are satisfied with a simple number that defines how many times a *multi-instance* task should be executed. To use an expression like `${numberOfItems}` in BPMN, the following getter is sufficient:
+
+```java
+public class Order {
+  ...
+  Set<OrderItem> items;
+  ...
+  public int getNumberOfItems() { return items == null ? 0 : items.size(); }
+}
+```
+
+Other BPMS require an actual collection to work with. To use an expression like `${itemIds}` in BPMN, you can expose a getter returning a list:
+
+```java
+public class Order {
+  ...
+  Set<OrderItem> items;
+  ...
+  public List<Long> getItemIds() {
+    return items == null
+        ? List.of()
+        : items.stream().map(OrderItem::getItemId).toList(); }
+}
+```
+
+When this approach is used to drive a BPMN *multi-instance embedded subprocess*, you may need to evaluate expressions against individual items, for example `${orderItems[1].shippedAsNormalItem}`. In this case, it is recommended to introduce dedicated data transfer objects (DTOs) and mappers:
+
+```java
+public class Order {
+  ...
+  Set<OrderItem> items;
+  ...
+  @Getter
+  @Setter
+  public static class Item {
+    private ItemSize size;
+    public boolean isShippedAsNormalItem() { return size == ItemSize.NORMAL; }
+    public boolean isShippedAsMediumItem() { return size == ItemSize.MEDIUM; }
+    public boolean isShippedAsBigItem() { return size == ItemSize.BIG; }
+  }
+  public List<Item> getOrderItems() {
+    return items == null
+        ? List.of()
+        // e.g. see https://mapstruct.org/documentation/stable/reference/html/#mapping-collections
+        // and https://mapstruct.org/documentation/stable/reference/html/#mappers-factory
+        : OrderItemMapper.INSTANCE.toItems(items);
+  }
+}
+```
+
+This keeps the BPMN expressions stable and intention-revealing, while preventing the workflow from depending directly on internal domain model details.
+
+## Fine control of attributes synchronized to the BPMS
+
+Per default the entire workflow aggregate is kept in sync with the BPMS by VanillaBP's BPMS specific adapters. This is not the best choice as mentioned in the section [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), but it is straight forward (for the reason read [here](https://en.wikipedia.org/wiki/Principle_of_least_astonishment)).
+
+To reduce the amount of data stored in the BPMS and to decouple your BPMN model from your software as good as possible, as little aggregate attributes as possible should be copied to the BPMS. This can be controlled using the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS`:
+
+```java
+@SyncWithBPMS // this is the default and may be skipped
+public class Order {
+  ...
+  @NoSyncWithBPMS
+  private ItemSize size;
+  ...
+  public boolean isShippedAsNormalItem() { return size == ItemSize.NORMAL; }
+  public boolean isShippedAsMediumItem() { return size == ItemSize.MEDIUM; }
+  public boolean isShippedAsBigItem() { return size == ItemSize.BIG; }
+}
+```
+
+This example is about explicitly selecting values to be synced and is a good choice if you want to follow the rules from section [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model):
+
+```java
+@NoSyncWithBPMS
+public class Order {
+  ...
+  private ItemSize size;
+  ...
+  @SyncWithBPMS public boolean isShippedAsNormalItem() { return size == ItemSize.NORMAL; }
+  @SyncWithBPMS public boolean isShippedAsMediumItem() { return size == ItemSize.MEDIUM; }
+  @SyncWithBPMS public boolean isShippedAsBigItem() { return size == ItemSize.BIG; }
+}
+```
+
+If you use data transfer objects as mentioned in you may also place those annotations within the data transfer object. The default behavior is always to sync the entire object. This examples shows how to only sync as little data as necessary:
+
+```java
+@NoSyncWithBPMS
+public class Order {
+  ...
+  Set<OrderItem> items;
+  ...
+  @NoSyncWithBPMS
+  @Getter
+  @Setter
+  public static class Item {
+    @SyncWithBPMS
+    private long itemId;
+    private ItemSize size;
+    @SyncWithBPMS public boolean isShippedAsNormalItem() { return size == ItemSize.NORMAL; }
+    @SyncWithBPMS public boolean isShippedAsMediumItem() { return size == ItemSize.MEDIUM; }
+    @SyncWithBPMS public boolean isShippedAsBigItem() { return size == ItemSize.BIG; }
+  }
+  @SyncWithBPMS
+  public List<Item> getOrderItems() {
+    return items == null
+        ? List.of()
+        // e.g. see https://mapstruct.org/documentation/stable/reference/html/#mapping-collections
+        // and https://mapstruct.org/documentation/stable/reference/html/#mappers-factory
+        : OrderItemMapper.INSTANCE.toItems(items);
+  }
+}
+```
+
+This would result in a data structure like this:
+
+```javascript
+{
+  items: [
+    {
+      id: 4711,
+      shippedAsNormalItem: true,
+      shippedAsMediumItem: false,
+      shippedAsBigItem: false,
+    },
+    {
+      id: 0815,
+      shippedAsNormalItem: false,
+      shippedAsMediumItem: false,
+      shippedAsBigItem: true,
+    }
+  ]
+}
+```
+

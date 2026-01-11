@@ -177,11 +177,11 @@ public class Order {
 
 This keeps the BPMN expressions stable and intention-revealing, while preventing the workflow from depending directly on internal domain model details.
 
-## Fine control of attributes synchronized to the BPMS
+## Fine-grained control over attributes synchronized to the BPMS
 
 Per default the entire workflow aggregate is kept in sync with the BPMS by VanillaBP's BPMS specific adapters. This is not the best choice as mentioned in the section [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), but it is straight forward (for the reason read [here](https://en.wikipedia.org/wiki/Principle_of_least_astonishment)).
 
-To reduce the amount of data stored in the BPMS and to decouple your BPMN model from your software as good as possible, as little aggregate attributes as possible should be copied to the BPMS. This can be controlled using the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS`:
+To minimize the amount of data stored in the BPMS and to decouple your BPMN model from your software as much as possible, you should synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for this purpose:
 
 ```java
 @SyncWithBPMS // this is the default and may be skipped
@@ -196,7 +196,7 @@ public class Order {
 }
 ```
 
-This example is about explicitly selecting values to be synced and is a good choice if you want to follow the rules from section [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model):
+The example explicitly excludes selected values from synchronization. Next example is a good fit if you want to follow the guidelines described in [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), since it explicitly includes values to synchronization:
 
 ```java
 @NoSyncWithBPMS
@@ -210,7 +210,7 @@ public class Order {
 }
 ```
 
-If you use data transfer objects as mentioned in you may also place those annotations within the data transfer object. The default behavior is always to sync the entire object. This examples shows how to only sync as little data as necessary:
+If you use data transfer objects as described earlier, you can also place these annotations directly on the DTOs. The default behavior is always to synchronize the entire object. The following example demonstrates how to reduce synchronization to the bare minimum:
 
 ```java
 @NoSyncWithBPMS
@@ -240,7 +240,7 @@ public class Order {
 }
 ```
 
-This would result in a data structure like this:
+This results in a data structure similar to the following, which can be referenced by BPMN expressions:
 
 ```javascript
 {

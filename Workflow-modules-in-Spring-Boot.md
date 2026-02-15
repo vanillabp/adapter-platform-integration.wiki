@@ -100,3 +100,40 @@ Examples: *Microservice for online banking processes*
          java/
             ...
    ```
+
+### Configuration
+
+As mentioned in [Workflow modules](Workflow-modules#configuration) the properties specific to a workflow module should be placed in separate files named using the workflow module ID:
+
+- `loan-approval.properties`
+- `loan-approval-prod.properties`
+- `loan-approval.yaml`
+- `loan-approval-prod.yaml`
+
+Everything about those files is the same as standard application property files (see [Spring Boot docs](https://docs.spring.io/spring-boot/reference/features/external-config.html)). Both `.properties` and `.yaml` formats are supported.
+
+#### File locations
+
+Configuration files are searched in multiple classpath locations. In a single-module project, placing the file at the classpath root (i.e. `src/main/resources/`) is sufficient. In multi-module projects, the file should be placed in a subdirectory named after the workflow module ID, following the same convention used for all other workflow module resources. This avoids classpath conflicts between modules.
+
+The following locations are searched (shown for `loan-approval.yaml`):
+
+1. `loan-approval.yaml` — classpath root
+1. `config/loan-approval.yaml` — config directory
+1. `loan-approval/loan-approval.yaml` — workflow module subdirectory
+1. `loan-approval/config/loan-approval.yaml` — config inside workflow module subdirectory
+
+The same applies to `.properties` files and profile-specific variants.
+
+#### Priority
+
+Within the workflow module those properties can be used as if they were defined in the global `application.yaml` or `application.properties` files. Properties defined in those workflow module specific files override equally named properties defined in any application properties file. This is the order of evaluation (highest priority first):
+
+1. `loan-approval-prod.yaml`
+1. `loan-approval-prod.properties`
+1. `loan-approval.yaml`
+1. `loan-approval.properties`
+1. `application-prod.properties`
+1. `application-prod.yaml`
+1. `application.properties`
+1. `application.yaml`

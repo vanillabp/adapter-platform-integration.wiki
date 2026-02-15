@@ -13,6 +13,10 @@ VanillaBP supports business process applications built as a monolith or as micro
 
 If you use multiple modules, you will typically separate *workflow modules* from the main Spring Boot application. Concrete examples can be found on the [workflow modules explanation](Workflow-modules-in-Spring-Boot#defining-a-workflow-module) page.
 
+To increase decoupling, each workflow module can provide its own configuration files (YAML and/or `.properties`) named after the [workflow module ID](Workflow-modules#workflow-module-id). These files are automatically loaded and merged into the Spring `Environment`, with higher priority than `application.yaml` / `application.properties`. Profile-specific variants (e.g. `loan-approval-prod.yaml`) are supported as well. In multi-module projects, the configuration files can be placed in a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`), following the same convention used for all other workflow module resources.
+
+The key principle: place everything a workflow module needs into its own configuration files. The `application.yaml` should only contain values that are truly cross-cutting — such as database settings, server configuration, or VanillaBP adapter definitions. Module-specific properties like endpoint URLs, timeouts, or feature flags belong in the module's own files. This way, the workflow module increasingly becomes a self-contained application within the application. See [Configuration](Workflow-modules-in-Spring-Boot#configuration) for details and precedence rules.
+
 ## Add the required dependencies to the correct Maven/Gradle modules
 
 Depending on your project structure, you need to add the following dependencies.

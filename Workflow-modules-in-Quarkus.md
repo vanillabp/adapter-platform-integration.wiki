@@ -103,7 +103,11 @@ Examples: *Microservice for online banking processes*
 
 ### Provide index for workflow modules
 
-In a Maven/Gradle multi-module setup, a workflow module is typically a separate sub-module and therefor not processed by `quarkus-maven-plugin`. One has to build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of all the classes and resources provided by the sub-module. Add this to your sub-module:
+In a Maven/Gradle multi-module setup, a workflow module is typically a separate sub-module and therefor not processed by `quarkus-maven-plugin`. One has to build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of all the classes provided by the sub-module.
+
+*Note:* The Jandex index is only necessary for the discovery of `@WorkflowService` annotated classes (and other classes, like `AggregatePersistenceAware` implementations) inside sub-modules. It is *not* necessary for the detection of the workflow module itself: the `META-INF/workflow-module` file is registered as an application-archive marker, so sub-modules containing only the descriptor and resources (e.g. BPMN files and configuration) are detected even without an index. This also means Gradle users, who cannot use the `jandex-maven-plugin`, only need to provide an index (e.g. using the [Jandex Gradle plugin](https://github.com/kordamp/jandex-gradle-plugin)) if the sub-module contains classes to be discovered.
+
+Add this to your sub-module:
 
 ```xml
   <build>
@@ -111,7 +115,7 @@ In a Maven/Gradle multi-module setup, a workflow module is typically a separate 
       <plugin>
         <groupId>io.smallrye</groupId>
         <artifactId>jandex-maven-plugin</artifactId>
-        <version>3.3.0</version>
+        <version>3.6.0</version>
         <executions>
           <execution>
             <!-- every sub-module has to build its own index -->

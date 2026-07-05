@@ -84,7 +84,19 @@ Other situations require VanillaBP to **write** the aggregate — for example, w
 
 Depending on the platform and persistence technology used, you may not need to care about this, as it is handled automatically by VanillaBP (e.g., Spring Boot + JPA). **Check your [supported platform](Platform-integrations) for out-of-the-box implementations!**  
 
-If your persistence technology is not currently supported, you must provide a component implementing the interface `AggregatePersistenceAware`, which is specific to the given aggregate.
+If your persistence technology is not currently supported, you must provide a component (Spring bean / CDI bean) implementing the interface `io.vanillabp.integration.spi.AggregatePersistenceAware<A>`, which is specific to the given aggregate:
+
+```java
+public interface AggregatePersistenceAware<A> {
+  Class<A> getAggregateClass();
+  A save(A aggregate);
+  Object getAggregateId(A aggregate);
+}
+```
+
+This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`) — no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
+
+*Note for adapter authors:* interfaces to be implemented by BPMS adapters live in the separate adapter SPI (`io.vanillabp.adapter:migration-adapter-spi`) — they are intentionally not visible to business code.
 
 ## Decoupling BPMN from the data model
 

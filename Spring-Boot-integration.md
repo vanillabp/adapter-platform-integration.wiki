@@ -8,6 +8,8 @@ This section explains the minimum you need to know to get VanillaBP running in a
    VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add them where they belong — no more, no less.
 3. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
    Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
+4. [Configure the adapters](#configure-the-adapters)<br>
+   Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 
 ## Choose an appropriate project structure
 
@@ -58,3 +60,44 @@ vanillabp:
 ```
 
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox` — the default implementations back off automatically.
+
+## Configure the adapters
+
+Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order — this enables BPMS migration scenarios without touching business code.
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - camunda8    # new workflows start here
+    - camunda7    # existing workflows complete here
+  adapters:
+    camunda8:
+      type: camunda8
+    camunda7:
+      type: camunda7
+      # optional: do not abort booting if deployment to this (non-first-priority)
+      # BPMS fails, e.g. because the old BPMS is temporarily unreachable during
+      # a migration; 'fail' (the default) aborts booting
+      deployment-failure: warn
+```
+
+*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — a failing deployment of the first-priority adapter always aborts booting, since new workflows could not be started otherwise.
+
+### Resilience
+
+Remote BPMS may be temporarily unreachable or may not know a workflow *yet* (eventual consistency). VanillaBP retries such undecidable calls using an exponential backoff, configured by the `resilience` block (defaults shown):
+
+```yaml
+vanillabp:
+  resilience:
+    # maximum number of retries after the initial attempt failed
+    max-retries: 3
+    # backoff before the first retry; each further retry multiplies
+    # the previous interval by 'multiplier'
+    initial-interval: PT1S
+    multiplier: 2.0
+    # timeout per BPMS call
+    timeout: PT30S
+```
+
+The block can be overridden per workflow module (`vanillabp.workflow-modules.<id>.resilience`) — the most specific block configured wins as a whole; values not set within the winning block fall back to the defaults.

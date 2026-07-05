@@ -6,6 +6,8 @@ This section explains the minimum you need to know to get VanillaBP running in a
    VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
 2. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
    VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add them where they belong — no more, no less.
+3. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
+   Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
 
 ## Choose an appropriate project structure
 
@@ -27,3 +29,32 @@ Depending on your project structure, you need to add the following dependencies.
 2. `io.vanillabp:vanillabp-spring-boot-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Spring-Boot#defining-a-workflow-module) in multi-module setups.
    By using this dependency, workflow modules remain independent of the concrete BPMS. BPMS-specific APIs are intentionally not available, preventing accidental violations of the hexagonal architecture. Details about the included APIs can be found [here](https://github.com/vanillabp/adapter-platform-integration/tree/main/spring-boot-integration/spring-boot-support).
+
+## Configure the transaction outbox
+
+Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local transaction as the workflow aggregate and processed reliably after the commit — even if the application crashes and is restarted in between.
+
+This works out of the box:
+
+- **JPA:** the outbox is based on [gruelbox transaction-outbox](https://github.com/gruelbox/transaction-outbox) and stores entries in the table `TXNO_OUTBOX` (created automatically).
+- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. *Note:* to get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined — otherwise entries are written non-transactionally (best-effort).
+
+The outbox can be tuned using these properties (defaults shown):
+
+```yaml
+vanillabp:
+  outbox:
+    # fixed delay between two background polls for unprocessed entries
+    # (used for crash recovery and retries; after a commit the entry is
+    # dispatched immediately)
+    poll-interval: PT10S
+    # how long to wait after a failed attempt until the entry is retried
+    attempt-frequency: PT30S
+    # after how many failed attempts an entry is blocked (manual cleanup required)
+    block-after-attempts: 10
+    # whether to create the outbox table/collection automatically; disable
+    # if the database schema is managed manually (e.g. Flyway/Liquibase)
+    create-schema: true
+```
+
+Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox` — the default implementations back off automatically.

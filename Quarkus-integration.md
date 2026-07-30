@@ -81,6 +81,13 @@ vanillabp:
       deployment-failure: warn
 ```
 
+Adapter-specific settings (e.g. the Camunda 8 connection) live in the SAME section:
+each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see the
+adapter's documentation for its keys) - there is no separate per-adapter namespace.
+Adapter properties which vary by scope may additionally be configured per workflow
+module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) - the most
+specific configured value wins.
+
 *Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — a failing deployment of the first-priority adapter always aborts booting, since new workflows could not be started otherwise.
 
 ### Overriding configuration via environment variables

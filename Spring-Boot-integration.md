@@ -83,21 +83,6 @@ vanillabp:
 
 *Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — a failing deployment of the first-priority adapter always aborts booting, since new workflows could not be started otherwise.
 
-### Resilience
+### Overriding configuration via environment variables
 
-Remote BPMS may be temporarily unreachable or may not know a workflow *yet* (eventual consistency). VanillaBP retries such undecidable calls using an exponential backoff, configured by the `resilience` block (defaults shown):
-
-```yaml
-vanillabp:
-  resilience:
-    # maximum number of retries after the initial attempt failed
-    max-retries: 3
-    # backoff before the first retry; each further retry multiplies
-    # the previous interval by 'multiplier'
-    initial-interval: PT1S
-    multiplier: 2.0
-    # timeout per BPMS call
-    timeout: PT30S
-```
-
-The block can be overridden per workflow module (`vanillabp.workflow-modules.<id>.resilience`) — the most specific block configured wins as a whole; values not set within the winning block fall back to the defaults.
+All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file — it cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.

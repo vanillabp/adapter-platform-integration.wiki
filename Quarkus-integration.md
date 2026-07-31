@@ -39,7 +39,14 @@ Depending on your project structure, you need to add the following dependencies.
 
 Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local (JTA) transaction as the workflow aggregate and processed reliably after the commit — even if the application crashes and is restarted in between.
 
-This works out of the box if a JDBC datasource is configured (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX` (created automatically). The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
+This works out of the box:
+
+- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX` (created automatically).
+- **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`.
+
+The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
+
+The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutboxAware<MyAggregate>` — unlike Spring Boot, Quarkus has no platform-side knowledge of which persistence manages an aggregate (aggregate persistence is always provided by the application), so this attribution is explicit.
 
 The outbox can be tuned using these properties (defaults shown):
 
@@ -57,9 +64,19 @@ vanillabp:
     # whether to create the outbox table automatically; disable if the
     # database schema is managed manually (e.g. Flyway/Liquibase)
     create-schema: true
+    jdbc:
+      # disable the JDBC default (e.g. if you define your own outbox)
+      enabled: true
+      # custom table name (the table is created automatically with this name)
+      #table: VANILLABP_PHASE_TWO_OUTBOX
+    mongo:
+      # disable the MongoDB default (e.g. if you define your own outbox)
+      enabled: true
+      # custom collection name
+      collection: vanillabp-phase-two-outbox
 ```
 
-Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox` — the default implementation backs off automatically if you provide one.
+Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
 ## Configure the adapters
 

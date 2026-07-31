@@ -41,6 +41,8 @@ This works out of the box:
 - **JPA:** the outbox is based on [gruelbox transaction-outbox](https://github.com/gruelbox/transaction-outbox) and stores entries in the table `TXNO_OUTBOX` (created automatically).
 - **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. *Note:* to get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined — otherwise entries are written non-transactionally (best-effort).
 
+The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence — detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
+
 The outbox can be tuned using these properties (defaults shown):
 
 ```yaml
@@ -57,9 +59,20 @@ vanillabp:
     # whether to create the outbox table/collection automatically; disable
     # if the database schema is managed manually (e.g. Flyway/Liquibase)
     create-schema: true
+    jdbc:
+      # disable the JPA/gruelbox default (e.g. if you define your own outbox)
+      enabled: true
+      # custom table name; NOTE: the automatic gruelbox migration always targets
+      # TXNO_OUTBOX - a custom name requires the table to be created manually
+      #table: TXNO_OUTBOX
+    mongo:
+      # disable the MongoDB default (e.g. if you define your own outbox)
+      enabled: true
+      # custom collection name
+      collection: vanillabp-phase-two-outbox
 ```
 
-Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox` — the default implementations back off automatically.
+Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
 ## Configure the adapters
 

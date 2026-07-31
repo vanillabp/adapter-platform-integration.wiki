@@ -91,8 +91,13 @@ public interface AggregatePersistenceAware<A> {
   Class<A> getAggregateClass();
   A save(A aggregate);
   Object getAggregateId(A aggregate);
+  A loadById(Object aggregateId);
+  String getAggregateIdName();   // needed only by adapters storing the ID in the BPMS (e.g. Camunda 8)
+  Class<?> getAggregateIdType(); // default: detected by reflection (@Id-annotated or 'id'-named member)
 }
 ```
+
+All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added — implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID` — validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null` — the serialized `String` is then passed through unchanged.
 
 This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`) — no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
 

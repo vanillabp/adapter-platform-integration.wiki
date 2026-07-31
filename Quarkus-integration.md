@@ -107,6 +107,23 @@ specific configured value wins.
 
 *Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — a failing deployment of the first-priority adapter always aborts booting, since new workflows could not be started otherwise.
 
+### BPMN resources
+
+On startup VanillaBP reads all `.bpmn` files below each workflow module's configured
+resources location, wires them to the business code and deploys them to every
+prioritized adapter's BPMS — exactly like on Spring Boot. Quarkus specifics:
+
+- Only **classpath** locations are supported (e.g. `classpath:processes/loan-approval`):
+  the BPMN files are indexed at build time because a packaged Quarkus application
+  cannot scan patterns like `**/*.bpmn` at runtime. A `file:` location fails the
+  startup with a guiding message.
+- In dev mode changes to existing BPMN files trigger a hot reload; **adding a new**
+  BPMN file requires a restart.
+- Workflow processing starts before the application serves traffic (Quarkus'
+  `StartupEvent`), whereas Spring Boot starts it once the application is fully ready
+  (`ApplicationReadyEvent`). On graceful shutdown both platforms stop workflow
+  processing of extensions and adapters in reverse start order.
+
 ### Overriding configuration via environment variables
 
 All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file — it cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.

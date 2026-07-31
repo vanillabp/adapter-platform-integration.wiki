@@ -72,7 +72,7 @@ vanillabp:
       collection: vanillabp-phase-two-outbox
 ```
 
-Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `io.vanillabp.integration.adapter.spi.PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
+Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
 ## Configure the adapters
 

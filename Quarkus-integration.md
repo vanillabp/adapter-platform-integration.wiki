@@ -80,7 +80,7 @@ Applications using another persistence technology (or an existing outbox infrast
 
 ## Configure the adapters
 
-Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order — this enables BPMS migration scenarios without touching business code.
+Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order — this enables BPMS migration scenarios without touching business code.
 
 ```yaml
 vanillabp:
@@ -102,10 +102,37 @@ Adapter-specific settings (e.g. the Camunda 8 connection) live in the SAME secti
 each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see the
 adapter's documentation for its keys) - there is no separate per-adapter namespace.
 Adapter properties which vary by scope may additionally be configured per workflow
-module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) - the most
-specific configured value wins.
+module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workflow
+(`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`) -
+the most specific configured value wins.
 
-*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — a failing deployment of the first-priority adapter always aborts booting, since new workflows could not be started otherwise.
+*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
+
+### Migrating a single workflow (workflow-level overrides)
+
+The prioritized adapters can be overridden for a single workflow (BPMN process) of a workflow module. This is the way to migrate one process to a new BPMS while the rest of the module stays:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - camunda7
+    - camunda8
+  workflow-modules:
+    loan-approval:
+      prioritized-adapters:
+        - camunda7    # the module still runs on Camunda 7...
+        - camunda8
+      workflows:
+        RiskAssessment:
+          prioritized-adapters:
+            - camunda8    # ...but new 'RiskAssessment' workflows start in Camunda 8
+            - camunda7
+```
+
+Two things happen automatically:
+
+- **Deployment union:** the workflow module's resources are deployed to every adapter named at the module level *or* at any workflow level (each such adapter receives the module's full resources — deployment is file-granular while the election is process-granular). An adapter named only for a single workflow therefore still gets the deployment it needs to start that workflow.
+- **Validation:** a workflow ID configured below `workflows` which matches no executable BPMN process of the module does not prevent booting (the BPMN may arrive later during a migration) but is reported by a startup warning naming the known BPMN process IDs. A workflow-level `prioritized-adapters` entry referencing an unknown adapter ID aborts booting, like on the other levels.
 
 ### BPMN resources
 

@@ -24,3 +24,6 @@ To get the most out of VanillaBP, you should be familiar with the following conc
 
 1. **Workflow aggregates:**<br>
    VanillaBP encourages the use of an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to each process to store workflow-specific data. This aggregate is persisted in a storage of your choice. Depending on the platform you are using, default implementations are available. [Learn more...](Workflow-aggregates)
+
+1. **Workflow tasks:**<br>
+   Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate - including a uniform error/retry contract across all BPMS. [Learn more...](Workflow-tasks)

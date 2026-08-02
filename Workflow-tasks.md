@@ -47,7 +47,15 @@ A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not
 
 ## Wiring validation at startup
 
-On every start VanillaBP validates both directions per BPMN process: every executable BPMN task has a matching `@WorkflowTask` method AND every method matches a task. Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
+On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
+
+## Camunda 7 specifics
+
+- **Wiring in the BPMN:** implement a service task as *Expression* `${myTaskDefinition}` (or *Delegate expression*) - the expression text names the `@WorkflowTask` method's task definition. External tasks (`camunda:topic`) are not supported yet.
+- **Transaction boundaries:** the adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time - every task runs in its own job transaction, aligning the embedded engine with remote BPMS (several tasks in one transaction is an anti-pattern). The handler runs INSIDE that job transaction: business changes and engine state commit or roll back together.
+- **Retries:** a technical exception rolls back the job transaction; the engine's job executor retries the task (3 attempts by default) and finally creates an incident.
+- **`@TaskId` tasks require a *Delegate expression*:** a task wired by *Expression* completes when the expression returns and can never stay open (a guiding error explains this at runtime).
+- **Expressions read the workflow aggregate:** gateway conditions, timer definitions and multi-instance collections like `${riskAcceptable}` or `${items}` resolve against the aggregate identified by the business key (getter → boolean getter → field).
 
 ## Task-scoped adapter configuration
 

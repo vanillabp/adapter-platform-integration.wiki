@@ -57,6 +57,22 @@ On every start VanillaBP validates both directions: every executable BPMN task h
 - **`@TaskId` tasks require a *Delegate expression*:** a task wired by *Expression* completes when the expression returns and can never stay open (a guiding error explains this at runtime).
 - **Expressions read the workflow aggregate:** gateway conditions, timer definitions and multi-instance collections like `${riskAcceptable}` or `${items}` resolve against the aggregate identified by the business key (getter → boolean getter → field).
 
+## Camunda 8 specifics
+
+- **Wiring in the BPMN:** the task definition is the `zeebe:taskDefinition` type of the service task (also send, business-rule and script tasks).
+- **Delivery:** polling job workers, one per task definition of the workflow module. Deliveries are *at least once* - write handlers idempotently (see above). The handler's local transaction commits BEFORE the job is completed; a duplicate delivery whose completion answers "not found" is tolerated silently.
+- **Retries:** a technical exception rolls back the local transaction and fails the job with decremented retries - Camunda 8 redelivers until retries are exhausted (then an incident is raised).
+- **`job-timeout`:** how long a delivered job stays locked for the worker (default `PT5M`); configure it at any of the four levels (see below). Choose it longer than the handler's worst-case runtime - a too-short timeout causes duplicate invocations.
+- **`async-task-timeout`:** `@TaskId` tasks stay open after the handler returns. So the open job is not redelivered while waiting, its lock is extended once to this duration (default `P14D`, adapter level: `vanillabp.adapters.<id>.async-task-timeout`). Complete the task within this horizon (or it is redelivered - idempotency applies).
+- **Limitation:** workers subscribe by job type; the same task definition with different resolved `job-timeout` values within one module fails the start with a guiding message.
+
+## Process-Engine-API specifics
+
+- **Wiring in the BPMN:** same convention as Camunda 8 - the `zeebe:taskDefinition` type (the Process-Engine-API itself does not define the mapping).
+- **Delivery:** one task subscription per task definition. Deliveries may arrive *at least once* depending on the underlying engine - write handlers idempotently. The local transaction commits BEFORE the completion command (all completions are sent with `ExecutionMode.SYNC`).
+- **Routing:** the adapter expects the engine to supply the BPMN process ID as task meta entry `bpmnProcessId`; without it, a task definition used by several processes of one module cannot be routed (guiding error).
+- **Retries:** a technical exception rolls back the local transaction and fails the task - retry semantics are the underlying engine's.
+
 ## Task-scoped adapter configuration
 
 Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins:

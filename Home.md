@@ -27,3 +27,6 @@ To get the most out of VanillaBP, you should be familiar with the following conc
 
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate - including a uniform error/retry contract across all BPMS. [Learn more...](Workflow-tasks)
+
+1. **BPMS migration:**<br>
+   Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS (on-prem to SaaS, version upgrades, vendor switch) is therefore just a configuration change. [Learn more...](BPMS-migration)

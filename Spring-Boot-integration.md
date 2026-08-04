@@ -76,7 +76,7 @@ Applications using another persistence technology (or an existing outbox infrast
 
 ## Configure the adapters
 
-Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order — this enables BPMS migration scenarios without touching business code.
+Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election) — this enables [BPMS migration](BPMS-migration) scenarios without touching business code.
 
 ```yaml
 vanillabp:

@@ -14,7 +14,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 ```
 
 - **Call within a transaction** — on remote BPMS the actual correlation runs AFTER your commit (transaction-outbox pattern); a rollback takes it with it. On Camunda 7 the correlation joins your transaction directly.
-- **The BPMS running the instance is located automatically** by probing the prioritized adapters — the migration feature applies to correlation, too.
+- **The BPMS running the instance is located automatically** by probing the prioritized adapters (cached after the first successful lookup) — the [migration feature](BPMS-migration) applies to correlation, too.
 - **Unknown workflow:** a guiding `WorkflowNotFoundException` explains the causes (never started, started elsewhere, already ended) and points to `startWorkflowByMessage` if starting was intended. A workflow reported as completed makes correlating a warned no-op.
 - The technical correlation key is the **workflow aggregate's ID** — no modelling gymnastics needed (see the per-BPMS notes below).
 

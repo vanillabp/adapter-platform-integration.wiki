@@ -38,12 +38,23 @@ Beside the workflow aggregate (matched by type, no annotation) these parameter a
 |---|---|---|
 | `@TaskParam("name")` | any | a local variable mapped in the BPMN (input mapping) |
 | `@TaskId` | `String` | the BPMS-side ID of this task instance |
-| `@TaskEvent` | `TaskEvent.Event` | the event processed (`CREATED`; `CANCELED` arrives with the complete/cancel feature) |
+| `@TaskEvent` | `TaskEvent.Event` | the event processed (`CREATED` on delivery; `CANCELED` when the open task's activity is canceled - see below) |
 | `@MultiInstanceIndex("element")` | `int` | the current index of the multi-instance iteration |
 | `@MultiInstanceTotal("element")` | `int` | the total number of iterations |
 | `@MultiInstanceElement("element")` | any | the current element (alternatively via `resolverBean`) |
 
 A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns - complete it later via `ProcessService#completeTask(...)` using that ID.
+
+## Completing and canceling asynchronous tasks
+
+Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
+
+- **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and on remote BPMS the actual completion runs AFTER your commit (transaction-outbox pattern) - a rollback takes the completion with it, on every BPMS.
+- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order - the basis of the migration feature (an old and a new BPMS may both be configured; the one knowing the task executes the operation). If a probed BPMS is temporarily unreachable, the call retries shortly and then fails - it never guesses another BPMS.
+- **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
+- **Already completed:** the operation is a no-op logged as a warning - calling `completeTask` twice (e.g. after a retry) is safe.
+
+`@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`; when the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event - methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
 
 ## Wiring validation at startup
 
@@ -56,6 +67,7 @@ On every start VanillaBP validates both directions: every executable BPMN task h
 - **Retries:** a technical exception rolls back the job transaction; the engine's job executor retries the task (3 attempts by default) and finally creates an incident.
 - **`@TaskId` tasks require a *Delegate expression*:** a task wired by *Expression* completes when the expression returns and can never stay open (a guiding error explains this at runtime).
 - **Expressions read the workflow aggregate:** gateway conditions, timer definitions and multi-instance collections like `${riskAcceptable}` or `${items}` resolve against the aggregate identified by the business key (getter → boolean getter → field).
+- **completeTask/cancelTask** signal the parked execution within your transaction (shared-datasource engines): business data and engine state commit or roll back together - a rolled-back `completeTask` leaves the task open. `@TaskEvent` `CANCELED` IS delivered (boundary events, instance termination), within the engine's cancellation transaction.
 
 ## Camunda 8 specifics
 
@@ -65,6 +77,7 @@ On every start VanillaBP validates both directions: every executable BPMN task h
 - **`job-timeout`:** how long a delivered job stays locked for the worker (default `PT5M`); configure it at any of the four levels (see below). Choose it longer than the handler's worst-case runtime - a too-short timeout causes duplicate invocations.
 - **`async-task-timeout`:** `@TaskId` tasks stay open after the handler returns. So the open job is not redelivered while waiting, its lock is extended once to this duration (default `P14D`, adapter level: `vanillabp.adapters.<id>.async-task-timeout`). Complete the task within this horizon (or it is redelivered - idempotency applies).
 - **Limitation:** workers subscribe by job type; the same task definition with different resolved `job-timeout` values within one module fails the start with a guiding message.
+- **completeTask/cancelTask:** phase one verifies the job still exists right before your commit (a non-advancing lock refresh); the completion/BPMN error reaches the cluster after the commit via the outbox. `@TaskEvent` `CANCELED` cannot be delivered (Zeebe does not notify workers about canceled jobs).
 
 ## Process-Engine-API specifics
 
@@ -72,6 +85,7 @@ On every start VanillaBP validates both directions: every executable BPMN task h
 - **Delivery:** one task subscription per task definition. Deliveries may arrive *at least once* depending on the underlying engine - write handlers idempotently. The local transaction commits BEFORE the completion command (all completions are sent with `ExecutionMode.SYNC`).
 - **Routing:** the adapter expects the engine to supply the BPMN process ID as task meta entry `bpmnProcessId`; without it, a task definition used by several processes of one module cannot be routed (guiding error).
 - **Retries:** a technical exception rolls back the local transaction and fails the task - retry semantics are the underlying engine's.
+- **completeTask/cancelTask:** phase one validates via `ExecutionMode.PREFLIGHT_CHECK`, the actual completion (`completeTask`/`completeTaskByError` with `ExecutionMode.SYNC`) runs after your commit via the outbox. `@TaskEvent` `CANCELED` cannot be delivered (the subscription's termination callback carries no aggregate reference - see the adapter's `GAPS.md`).
 
 ## Task-scoped adapter configuration
 

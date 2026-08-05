@@ -18,6 +18,12 @@ To get the most out of VanillaBP, you should be familiar with the following conc
    1. *Spring Boot* — [Learn more...](Spring-Boot-integration)
    1. *Quarkus* — [Learn more...](Quarkus-integration)
 
+1. **BPMS adapters:**<br>
+   For each BPMS a dedicated adapter connects VanillaBP to it. Adapters are interchangeable and may even be used side by side. Everything specific to a BPMS — the BPMN wiring conventions, the configuration keys, the transactional behavior — is documented in the adapter's own wiki. [Learn more...](BPMS-adapters)
+   1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)
+   1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki)
+   1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki)
+
 1. **Workflow modules:**<br>
    For each use case, the BPMN model and its implementation form a unit called a *workflow module*.  
    A workflow module is encapsulated and distinct from other workflow modules. It provides a dedicated scope to avoid name clashes (e.g. BPMN process IDs or event names), even if the underlying BPMS does not support scoping out of the box (e.g. multi-tenancy). [Learn more...](Workflow-modules)

@@ -29,7 +29,7 @@ Depending on your project structure, you need to add the following dependencies.
    This is the core VanillaBP Quarkus extension. Add it to the main application module (in multi-module setups) or to the single module that builds the Quarkus application. It performs validation and wires your business code to the BPMS APIs at build time.
 
 2. VanillaBP adapter dependencies:<br>
-   For each BPMS used by your application, you must add exactly one corresponding VanillaBP adapter. Adapters are provided as separate Quarkus extensions and belong in the same module as the Quarkus application build. A list of available adapters can be found at https://www.vanillabp.io.
+   For each BPMS used by your application, you must add exactly one corresponding VanillaBP adapter. Adapters are provided as separate Quarkus extensions and belong in the same module as the Quarkus application build. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
 
 3. `io.vanillabp:vanillabp-quarkus-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).  
@@ -98,9 +98,10 @@ vanillabp:
       deployment-failure: warn
 ```
 
-Adapter-specific settings (e.g. the Camunda 8 connection) live in the SAME section:
-each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see the
-adapter's documentation for its keys) - there is no separate per-adapter namespace.
+Adapter-specific settings (e.g. the connection to a remote BPMS) live in the SAME
+section: each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see
+[your adapter's wiki](BPMS-adapters) for its keys) - there is no separate
+per-adapter namespace.
 Adapter properties which vary by scope may additionally be configured per workflow
 module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workflow
 (`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`) -

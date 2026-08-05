@@ -16,13 +16,15 @@ vanillabp:
     - old-bpms          # existing workflows are still found here
   adapters:
     new-bpms:
-      type: camunda8
+      type: camunda8    # see 'Available BPMS adapters' for the types available
       # ... connection settings of the new cluster
     old-bpms:
       type: camunda7
 ```
 
-The same BPMS type may be configured under several ids (e.g. two Camunda 8 clusters).
+The `type` selects one of the [available BPMS adapters](BPMS-adapters); its connection
+settings are documented in the adapter's own wiki.
+The same BPMS type may be configured under several ids (e.g. two clusters of the same product).
 The priority list can be overridden per workflow module and per workflow
 (`vanillabp.workflow-modules.<module>.prioritized-adapters` /
 `...workflows.<bpmn-process-id>.prioritized-adapters`) — the most specific non-empty
@@ -88,5 +90,5 @@ commit — a crash in between is recovered by re-dispatching the entry. This giv
 BPMS twice. VanillaBP minimizes duplicates on several layers (a unique outbox entry
 per workflow, retention of dispatched entries, and a probe before every RE-dispatch
 that checks whether the workflow meanwhile exists), but a small residual window
-remains as an eventual-consistency property — see your adapter's README for the
-BPMS-specific details.
+remains as an eventual-consistency property — see [your adapter's wiki](BPMS-adapters)
+for the BPMS-specific details.

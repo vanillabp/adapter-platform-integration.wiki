@@ -2,7 +2,7 @@
 
 ## What is an "Aggregate"?
 
-Typically, a workflow requires data to fulfill its purpose, such as customer IDs, order IDs, items ordered. Additionally, during processing processing-data appears like shipping status of each item. This data has a 1:1 relationship with a particular workflow instance (i.e. a running BPMN process). The VanillaBP SPI uses one dedicated entity per workflow to store this data. In terms of DDD, this entity is called an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
+Typically, a workflow requires data to fulfill its purpose, such as customer IDs, order IDs, items ordered. Additionally, during processing new data appears - e.g. like the shipping status. This data has a 1:1 relationship with a particular workflow instance (i.e. a running BPMN process). The VanillaBP SPI uses one dedicated entity per workflow to store this data. In terms of DDD, this entity is called an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
 
 ```java
 @Entity
@@ -24,13 +24,12 @@ When using JPA for persistence, the aggregate may be split into multiple sub-ent
 ```java
 @Entity
 @Table(name = "ORDER_ITEM")
-@IdClass(OrderItemId.class)
 @Getter
 @Setter
 public class OrderItem {
   @Id
   @ManyToOne
-  private Order orderId;
+  private Order order;
   @Id
   private long itemId;
   private int amount;
@@ -53,7 +52,7 @@ public class Order {
 }
 ```
 
-*Heads up:* In this example, JPA is used to define the entities. This is not a requirement in VanillaBP. Any Java class can be used, and any persistence technology. The section [Aggregate persistence](#aggregate-persistence) provides details about this.
+*Heads up:* In this example, JPA is used to define the entities. This is not a requirement by VanillaBP. Any Java class can be used, and any persistence technology. The section [Aggregate persistence](#aggregate-persistence) provides details about this.
 
 ## Why is this concept used in VanillaBP?
 
@@ -61,9 +60,9 @@ BPM systems need data to make decisions while running a workflow. For example, i
 
 Since the goal of VanillaBP is to follow hexagonal architecture, a generic, consistent way to handle this data is required.  
 
-This is where the concept of the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data needed to run a workflow. And there’s already a well-known way to handle such data structures: entities. This is how typical applications store data without a BPMS.  
+This is where the concept of the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data needed to run a workflow. And there’s already a well-known way to handle such data structures: entities. This is also the way how typical applications (without a BPMS) store data.  
 
-VanillaBP leverages this by using the same entities for persistence. In the spirit of hexagonal architecture, adapters handle the specifics of synchronizing domain data with the BPMS as needed, while the data remains owned by the application as if no BPMS were involved. In BPMN conditions are defined by BPMS specific expressions. Those expressions refer to the attributes of the aggregate:
+VanillaBP leverages this by using the same entities for persistence. In the spirit of hexagonal architecture, adapters handle the specifics of synchronizing domain data with the BPMS as needed, while the data remains owned by the application as if no BPMS were involved. In BPMN, conditions are defined by BPMS specific expressions. Those expressions refer to the attributes of the aggregate:
 
 1. *JUEL:*
     1. `${orderId}`
@@ -80,7 +79,7 @@ Aggregates may be created when needed, loaded when accessed, and saved when chan
 
 A typical scenario is when the BPMS reaches a service task and the associated code must be executed. VanillaBP handles this by automatically calling a method marked with `@WorkflowTask` and passing the aggregate as a parameter. To do so, VanillaBP needs to be able to **load** the aggregate.  
 
-Other situations require VanillaBP to **write** the aggregate — for example, when starting a process, it must ensure that the aggregate's data is persisted for upcoming BPMN tasks.  
+Other situations require VanillaBP to **write** the aggregate — for example, when starting a process, it must ensure that the aggregate's data is persisted before upcoming BPMN tasks.  
 
 Depending on the platform and persistence technology used, you may not need to care about this, as it is handled automatically by VanillaBP (e.g., Spring Boot + JPA). **Check your [supported platform](Platform-integrations) for out-of-the-box implementations!**  
 
@@ -100,8 +99,6 @@ public interface AggregatePersistenceAware<A> {
 All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added — implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID` — validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null` — the serialized `String` is then passed through unchanged.
 
 This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`) — no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
-
-*Note for adapter authors:* interfaces to be implemented by BPMS adapters live in the separate adapter SPI (`io.vanillabp.adapter:migration-adapter-spi`) — they are intentionally not visible to business code.
 
 ## Decoupling BPMN from the data model
 

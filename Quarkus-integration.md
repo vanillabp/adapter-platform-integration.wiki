@@ -80,18 +80,47 @@ Applications using another persistence technology (or an existing outbox infrast
 
 ## Configure the adapters
 
-Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election) — this enables [BPMS migration](BPMS-migration) scenarios without touching business code.
+Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The key is the **adapter ID**, naming one *instance* of a BPMS; its `type` names the [BPMS adapter](BPMS-adapters) serving it.
+
+### One BPMS: convention over configuration
+
+If your application uses exactly one BPMS, name the adapter ID after the adapter's **type** — then neither `type` nor `prioritized-adapters` has to be configured at all:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda8:                          # the ID names the adapter type ...
+      rest-address: http://localhost:8080   # ... only the BPMS' own settings remain
+```
+
+Two conventions are at work:
+
+- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible.
+- **A single configured adapter is the prioritized adapter.** `vanillabp.prioritized-adapters` may be omitted as long as exactly one adapter is configured.
+
+*Quarkus limitation:* the adapter's section has to carry **at least one property** — Quarkus' configuration binder derives the configured IDs from the property names below `vanillabp.adapters`, so an entry without any property (`camunda7:` or `camunda7: {}`) is not seen at all and the startup fails with *"No adapters configured!"*. For an adapter needing no settings of its own, keep the type:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      type: camunda7
+```
+
+### Several BPMS: explicit IDs and priorities
+
+The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election) — this enables [BPMS migration](BPMS-migration) scenarios without touching business code.
 
 ```yaml
 vanillabp:
   prioritized-adapters:
     - camunda8    # new workflows start here
-    - camunda7    # existing workflows complete here
+    - legacy      # existing workflows complete here
   adapters:
     camunda8:
-      type: camunda8
-    camunda7:
-      type: camunda7
+      rest-address: http://localhost:8080   # ID = type, so 'type' can be omitted
+    legacy:
+      type: camunda7    # a custom ID needs its type
       # optional: do not abort booting if deployment to this (non-first-priority)
       # BPMS fails, e.g. because the old BPMS is temporarily unreachable during
       # a migration; 'fail' (the default) aborts booting

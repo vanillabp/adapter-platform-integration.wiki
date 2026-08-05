@@ -98,7 +98,7 @@ Two conventions are at work:
 - **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible.
 - **A single configured adapter is the prioritized adapter.** `vanillabp.prioritized-adapters` may be omitted as long as exactly one adapter is configured.
 
-*Quarkus limitation:* the adapter's section has to carry **at least one property** — Quarkus' configuration binder derives the configured IDs from the property names below `vanillabp.adapters`, so an entry without any property (`camunda7:` or `camunda7: {}`) is not seen at all and the startup fails with *"No adapters configured!"*. For an adapter needing no settings of its own, keep the type:
+*Quarkus limitation:* the adapter's section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`camunda7:` or `camunda7: {}`) contributes no name and is dropped — the ID never reaches VanillaBP, which therefore cannot point at the real cause and reports *"No adapters configured!"* plus a note explaining exactly this. For an adapter needing no settings of its own, keep the type:
 
 ```yaml
 vanillabp:

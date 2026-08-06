@@ -10,7 +10,7 @@ To get the most out of VanillaBP, you should be familiar with the following conc
    In VanillaBP, the term *“process”* refers to the BPMN model itself (e.g. *customer onboarding*), while *“workflow”* refers to a concrete execution of that process (e.g. *onboarding customer “John Doe”*).
 
 1. **SPI for Java:**<br>
-   This is the Java API consisting of interfaces, annotations, and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is where you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
+   This is the Java API consisting of interfaces, annotations, and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is about how you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
 1. **Platform-specific integrations:**<br>
    Beyond the SPI, [platform integrations](Platform-integrations) provide implementations tailored to the platform you are running on.  
@@ -33,6 +33,9 @@ To get the most out of VanillaBP, you should be familiar with the following conc
 
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate - including a uniform error/retry contract across all BPMS. [Learn more...](Workflow-tasks)
+
+1. **Viewing workflows:**<br>
+   The BPMN diagram of a workflow and its execution history are available through the same API for every BPMS - everything a BPMN viewer needs to show users where a workflow stands. [Learn more...](Viewing-workflows)
 
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS (on-prem to SaaS, version upgrades, vendor switch) is therefore just a configuration change. [Learn more...](BPMS-migration)

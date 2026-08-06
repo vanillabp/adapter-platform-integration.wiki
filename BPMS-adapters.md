@@ -24,5 +24,7 @@ Everything which is specific to that BPMS — this wiki covers only what is iden
    tasks are delivered and how the BPMS retries them.
 1. **[Message correlation](Message-correlation):** which technical correlation mechanism is used and what has to be
    modelled for it.
+1. **[Viewing workflows](Viewing-workflows):** which process definitions, BPMN XML and execution history the BPMS
+   can serve, and what it needs for it.
 1. **Transactional behavior and limitations:** whether the BPMS joins your transaction or needs VanillaBP's
    two-phase start, and which features the BPMS cannot provide.

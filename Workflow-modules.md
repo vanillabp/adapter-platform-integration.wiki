@@ -73,6 +73,25 @@ The workflow module ID must not contain characters that are unsupported by any i
 
 ---
 
+## Where VanillaBP looks for BPMN files
+
+The BPMN files of a workflow module are read from a *resources location*, which normally needs **no configuration**: it follows a convention derived from the classpath.
+
+| Situation | BPMN location |
+|---|---|
+| several workflow modules, or a single one shipped as its own artifact | `classpath*:<workflow-module-id>/processes/<adapter-id>` |
+| exactly one workflow module, declared by the application's MAIN artifact | `classpath*:processes/<adapter-id>` |
+
+The location is **adapter-specific** on purpose: BPMN models usually carry BPMS-specific attributes, and keeping one directory per adapter is what makes a later [BPMS migration](BPMS-migration) (both BPMS running side by side) possible without touching the files. The adapter ID directory is the ID, not the type — during a migration `processes/camunda7` and `processes/camunda8` (or `processes/old-bpms` and `processes/new-bpms`) sit next to each other.
+
+Deviating from the convention is a matter of one property, resolved in this order:
+
+1. `vanillabp.workflow-modules.<module>.adapters.<id>.resources-location` — an explicit location for that module and adapter (BPMS-specific BPMN),
+1. `vanillabp.resources-location` — one location for BPMN which is **not** specific to any BPMS,
+1. the convention above.
+
+If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the location which was searched and the property to override it.
+
 ## Configuration
 
 On common application platforms such as Spring Boot or Quarkus, application configuration is typically stored in property files (e.g. `application.yaml`). Usually, there are environment-specific properties (local, development, production) and properties shared across all environments. A runtime *profile* selects the active configuration (e.g. `java -Dspring.profiles.active=prod`), and profile-specific files (e.g. `application-prod.yaml`) add or override common properties.

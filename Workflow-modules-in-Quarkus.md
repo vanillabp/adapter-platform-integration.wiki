@@ -147,6 +147,10 @@ This dependency brings this into your project:
 1. The Jakarta enterprise CDI-API
 1. Helper classes only used during development for the best user expirience
 
+### Where the BPMN files live
+
+Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location — `classpath*:<workflow-module-id>/processes/<adapter-id>`, respectively `classpath*:processes/<adapter-id>` if the application's own artifact declares the single workflow module. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+
 ### Configuration
 
 As mentioned in [Workflow modules](Workflow-modules#configuration) the properties specific to a workflow module should be placed in separate files named using the workflow module ID:

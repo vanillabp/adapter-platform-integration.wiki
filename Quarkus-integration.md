@@ -82,30 +82,49 @@ Applications using another persistence technology (or an existing outbox infrast
 
 Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The key is the **adapter ID**, naming one *instance* of a BPMS; its `type` names the [BPMS adapter](BPMS-adapters) serving it.
 
-### One BPMS: convention over configuration
+### Zero configuration: the classpath IS the configuration
 
-If your application uses exactly one BPMS, name the adapter ID after the adapter's **type** — then neither `type` nor `prioritized-adapters` has to be configured at all:
+An application with **one BPMS adapter extension and one workflow module needs no `vanillabp.*` property at all**. Everything VanillaBP could derive itself, it derives:
+
+- the **adapter** — the single adapter type found in the classpath becomes the one configured adapter (its ID is the adapter type) and, being the only one, the prioritized adapter;
+- the **workflow module** — every module found in the classpath (a `META-INF/workflow-module` descriptor) is known without a section of its own;
+- the **BPMN location** — see [the resources-location convention](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+
+Only settings the BPMS itself needs (e.g. the address of a remote cluster) have to be written, and they live in the adapter's own section:
 
 ```yaml
 vanillabp:
   adapters:
-    camunda8:                          # the ID names the adapter type ...
+    camunda8:                               # the ID names the adapter type ...
       rest-address: http://localhost:8080   # ... only the BPMS' own settings remain
 ```
 
-Two conventions are at work:
+The conventions at work:
 
-- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible.
+- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible — and they can never be derived, so they always need their `type`.
 - **A single configured adapter is the prioritized adapter.** `vanillabp.prioritized-adapters` may be omitted as long as exactly one adapter is configured.
 
-*Quarkus limitation:* the adapter's section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`camunda7:` or `camunda7: {}`) contributes no name and is dropped — the ID never reaches VanillaBP, which therefore cannot point at the real cause and reports *"No adapters configured!"* plus a note explaining exactly this. For an adapter needing no settings of its own, keep the type:
+*Quarkus limitation (only relevant for CUSTOM adapter IDs):* a section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`my-c7:` or `my-c7: {}`) contributes no name and is dropped silently — the ID never reaches VanillaBP, which therefore cannot point at the real cause and appends a note explaining exactly this to its guiding messages. Since an ID which *is* an adapter type is derived from the classpath anyway, this only affects custom IDs — and those need their `type` in any case:
 
 ```yaml
 vanillabp:
   adapters:
-    camunda7:
+    my-c7:
       type: camunda7
 ```
+
+### Several BPMS: naming the order is the whole configuration
+
+With several adapter extensions in the classpath VanillaBP never guesses which one starts new workflows — but as long as the adapter IDs *are* adapter types, naming the order is all it takes:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - camunda8    # new workflows start here
+    - camunda7    # existing workflows complete here
+```
+
+The adapter sections are derived from that list. Anything deviating from the convention has to be written down: a custom ID needs its `type`, and two IDs of the same type have to be distinguishable (what that means is decided by [the adapter](BPMS-adapters), e.g. separate databases or separate cluster endpoints).
 
 ### Several BPMS: explicit IDs and priorities
 

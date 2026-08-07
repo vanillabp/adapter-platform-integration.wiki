@@ -13,6 +13,18 @@ active at the same time, which is the basis of [BPMS migration](BPMS-migration).
 
 An up-to-date list is also published at [https://www.vanillabp.io](https://www.vanillabp.io).
 
+### Adapters are not the only thing that plugs in
+
+Besides the BPMS adapter, an **extension** may take part in deploying your workflow modules: it sees the same BPMN
+models the adapter sees, may wire its own annotations against them and starts and stops alongside the adapter. The
+[VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the reference case — it needs to know
+which workflows and user tasks exist in order to show them.
+
+As a user of an extension you only add its dependency and configure it as its own documentation describes. Building
+one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model matching) is documented for
+contributors in
+[`migration-adapter/README.md`](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/README.md).
+
 ### What is documented in the adapter's wiki?
 
 Everything which is specific to that BPMS — this wiki covers only what is identical everywhere:

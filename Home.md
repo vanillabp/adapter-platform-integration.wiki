@@ -40,9 +40,6 @@ To get the most out of VanillaBP, you should be familiar with the following conc
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS (on-prem to SaaS, version upgrades, vendor switch) is therefore just a configuration change. [Learn more...](BPMS-migration)
 
-1. **Extensions:**<br>
-   Besides the BPMS adapter, other integrations may take part in deploying your workflow modules: they see the same BPMN models, may wire their own annotations against them and start and stop alongside the adapter (the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the reference case). [Learn more...](Extensions)
-
 ## Coming from VanillaBP 1?
 
 Your business code stays as it is — that is the promise of the SPI. What changes are dependencies, configuration and a few behaviors: [Migrating from VanillaBP 1 to 2](Migrating-from-version-1).

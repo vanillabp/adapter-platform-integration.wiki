@@ -193,21 +193,16 @@ This keeps the BPMN expressions stable and intention-revealing, while preventing
 
 ## Fine-grained control over attributes synchronized to the BPMS
 
-**What "in sync" means is the BPMS adapter's business** — and so is the default:
+**Whether an aggregate is synchronized at all — and what "synchronized" even means — is the [BPMS adapter's](BPMS-adapters) business.** As long as your aggregate carries no sync-specific annotation, the adapter decides: some BPMS read the aggregate directly while evaluating BPMN expressions and need nothing handed over, others can only work with what VanillaBP gives them. Look it up in [your adapter's wiki](BPMS-adapters) — it also documents when the data is handed over and what the BPMS does with it.
 
-| BPMS kind | Default | Why |
-|---|---|---|
-| embedded engine reading the aggregate live (e.g. *Camunda 7*) | nothing is shared | BPMN expressions evaluate against the aggregate itself; whatever you DO share is written as process variables purely as **context information for operators** (e.g. Camunda's Cockpit) — VanillaBP never reads those variables back |
-| remote engine (e.g. *Camunda 8*, *Process-Engine-API*) | everything is shared | the engine can only evaluate what VanillaBP pushed as process variables, so the aggregate is pushed at every sync point (workflow start, task completion, message correlation, user-task completion) |
+**You take control with the first annotation.** As soon as one sync-specific annotation appears anywhere on the aggregate, the adapter's default steps back and your annotations decide.
 
-Regardless of the sync model, a BPMS which has no business key of its own (Camunda 8, Process-Engine-API) **always** receives one technical variable: the workflow aggregate's ID, under the name of the aggregate's ID attribute (see [workflow aggregate ID](#the-workflow-aggregates-id)). That is how VanillaBP finds the workflow again — excluding it is not possible.
-
-Sharing the whole aggregate is not the best choice as mentioned in the section [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), but for a remote BPMS it is the straight-forward default (for the reason read [here](https://en.wikipedia.org/wiki/Principle_of_least_astonishment)).
+One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute (see [the workflow aggregate's ID](#the-workflow-aggregates-id)). That is how VanillaBP finds the workflow again — it cannot be excluded.
 
 To minimize the amount of data stored in the BPMS and to decouple your BPMN model from your software as much as possible, you should synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for this purpose:
 
 ```java
-@SyncWithBPMS // on a remote BPMS this is the default and may be skipped
+@SyncWithBPMS // share everything of this aggregate ...
 public class Order {
   ...
   @NoSyncWithBPMS
@@ -263,7 +258,7 @@ public class Order {
 }
 ```
 
-This results in a data structure similar to the following, which can be referenced by BPMN expressions (on a remote BPMS; on an embedded engine the same structure appears as operator context):
+This results in a data structure similar to the following, which is what the BPMS is given:
 
 ```javascript
 {
@@ -288,8 +283,8 @@ This results in a data structure similar to the following, which can be referenc
 
 - **Attributes** are the readable JavaBean properties of your aggregate — including the intention-revealing getters recommended above; a getter's annotation wins over the annotation of a field of the same name.
 - **Values** are converted to plain types every BPMS understands: enums become their name, `java.time` values / UUIDs and similar JDK types their string form, collections and arrays become lists, nested objects become maps. Cyclic object graphs are cut (a workflow aggregate is not a graph database).
-- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. A remote BPMS receives ALL shared values at every sync point — a changed-values-only optimization is deliberately not done (it would make the BPMS' copy a second source of truth).
-- **Never the other way round:** process variables are not read back into the aggregate. The aggregate is the single source of truth; the only variables VanillaBP reads are those a `@TaskParam` explicitly asks for.
+- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point — a changed-values-only optimization is deliberately not done (it would make the BPMS' copy a second source of truth).
+- **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
 
 

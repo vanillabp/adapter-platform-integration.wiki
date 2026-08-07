@@ -197,6 +197,13 @@ This keeps the BPMN expressions stable and intention-revealing, while preventing
 
 **You take control with the first annotation.** As soon as one sync-specific annotation appears anywhere on the aggregate, the adapter's default steps back and your annotations decide.
 
+**If you annotate only attributes, the class' behavior is derived from them** — because naming some attributes only makes sense as a rule about the others:
+
+- attributes marked `@SyncWithBPMS` mean "share exactly these" — the class behaves as if it was annotated `@NoSyncWithBPMS`,
+- attributes marked `@NoSyncWithBPMS` mean "share everything but these" — the class behaves as if it was annotated `@SyncWithBPMS`.
+
+Mixing both annotations on the attributes of a class that is not annotated itself has no such reading — is the rest shared or not? VanillaBP does not guess: **the application does not start** and the message names the class, the conflicting attributes and the fix (annotate the class explicitly). The check runs at startup for every workflow aggregate and every nested type reachable from it, so you learn about it on the next boot and not when a workflow reaches a sync point.
+
 One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute (see [the workflow aggregate's ID](#the-workflow-aggregates-id)). That is how VanillaBP finds the workflow again — it cannot be excluded.
 
 To minimize the amount of data stored in the BPMS and to decouple your BPMN model from your software as much as possible, you should synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for this purpose:
@@ -228,7 +235,7 @@ public class Order {
 }
 ```
 
-**Every attribute inherits the behavior of its owner** until you override it: an attribute of the aggregate inherits from the aggregate class (which in turn inherits from the adapter's default), a nested object's attributes inherit from the attribute holding them, and a collection's elements inherit from the collection. A DTO carrying no annotation therefore behaves exactly like the attribute it is used for — it is never "fully shared" on its own account. Annotating the DTO class itself overrides that wherever the DTO is used, which is how you reduce synchronization to the bare minimum:
+**Every attribute inherits the behavior of its owner** until you override it: an attribute of the aggregate inherits from the aggregate class (which in turn inherits from the adapter's default), a nested object's attributes inherit from the attribute holding them, and a collection's elements inherit from the collection. A DTO carrying no annotation therefore behaves exactly like the attribute it is used for — it is never "fully shared" on its own account. Annotating the DTO class itself overrides that wherever the DTO is used — and so does the behavior derived from its own attributes, since every type decides its base behavior the same way as the aggregate does. This is how you reduce synchronization to the bare minimum:
 
 ```java
 @NoSyncWithBPMS
@@ -282,8 +289,9 @@ This results in a data structure similar to the following, which is what the BPM
 ### What is shared, and when
 
 - **Attributes** are the readable JavaBean properties of your aggregate — including the intention-revealing getters recommended above; a getter's annotation wins over the annotation of a field of the same name.
-- **Values** are converted to plain types every BPMS understands: enums become their name, `java.time` values / UUIDs and similar JDK types their string form, collections and arrays become lists, nested objects become maps. Cyclic object graphs are cut (a workflow aggregate is not a graph database).
-- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point — a changed-values-only optimization is deliberately not done (it would make the BPMS' copy a second source of truth).
+- **Values** are converted to plain types every BPMS understands: enums become their name, `java.time` values / UUIDs and similar JDK types their string form, collections and arrays become lists, nested objects become maps.
+- **Cycles are cut, not followed.** The bidirectional relations ordinary entities have (`order` → `item` → `order`) are the normal case: an object already on the current path is replaced by a harmless reference (its type and identity) instead of being expanded again — which would repeat the entire subtree once per nesting level. Independently of that, nesting is followed at most ten levels deep (a workflow aggregate is not a graph database).
+- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), **the end of a `@WorkflowTask` method** (the task is reported as completed, or as a BPMN error), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point — a changed-values-only optimization is deliberately not done (it would make the BPMS' copy a second source of truth). The sync point at the end of a `@WorkflowTask` matters most for a gateway placed right behind that task: it evaluates what the method produced.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
 

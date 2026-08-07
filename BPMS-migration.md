@@ -92,3 +92,36 @@ per workflow, retention of dispatched entries, and a probe before every RE-dispa
 that checks whether the workflow meanwhile exists), but a small residual window
 remains as an eventual-consistency property — see [your adapter's wiki](BPMS-adapters)
 for the BPMS-specific details.
+
+### Leaving tenants behind
+
+The same mechanism migrates a setup between two [name-clash-avoidance modes](Workflow-modules#how-name-clashes-are-avoided) —
+the practical reason being that BPMS vendors license per tenant, so leaving tenants for prefixed identifiers saves
+money. It cannot be a simple property change: the identifiers the BPMS knows would change and workflows started
+earlier would no longer be found. So migrate instead:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - camunda8-prefixed      # new workflows start here
+    - camunda8-tenants       # workflows started earlier still live here
+  adapters:
+    camunda8-prefixed:
+      type: camunda8
+      rest-address: http://localhost:8080      # the SAME cluster
+      name-clash-avoidance: use-prefix
+    camunda8-tenants:
+      type: camunda8
+      rest-address: http://localhost:8080
+      name-clash-avoidance: by-adapter
+```
+
+Both schemes coexist on one cluster — that is exactly what the prefix buys, since a prefixed deployment cannot clash
+with a tenant-based one. New workflows start in the first-priority adapter, operations on existing workflows are
+routed to the adapter holding them, and once no workflow of the old scheme is left you remove the old adapter id
+(the old tenant can then be deleted in the BPMS).
+
+**Camunda 7 needs one more step.** Two adapter ids of that type are two EMBEDDED engines, and two engines must not
+share one set of engine tables — that has nothing to do with the mode. Give the new adapter id its own
+`table-prefix` (same database) or its own `data-source-name`, exactly as for any other Camunda 7 side-by-side
+setup.

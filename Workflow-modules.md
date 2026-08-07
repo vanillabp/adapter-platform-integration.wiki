@@ -73,6 +73,59 @@ The workflow module ID must not contain characters that are unsupported by any i
 
 ---
 
+## How name clashes are avoided
+
+Two workflow modules may legitimately use the same BPMN process id, message name or task definition — something has to
+scope them apart. Which mechanism is used is **configured per adapter** and resolvable per workflow module and workflow:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda8:
+      name-clash-avoidance: use-prefix     # adapter-wide default
+  workflow-modules:
+    loan-approval:
+      adapters:
+        camunda8:
+          name-clash-avoidance: by-adapter # ... this module keeps its tenant
+```
+
+| Mode | What happens |
+|---|---|
+| `by-adapter` | **the default** — the BPMS' own isolation is used. Camunda 7 and Camunda 8 deploy a workflow module under a *tenant* named after the module (the name can be overridden with the adapter's `tenant-id`). A BPMS without such a mechanism rejects this mode at startup and names the alternatives. |
+| `use-prefix` | VanillaBP **prefixes the identifiers** with the workflow module id before they reach the BPMS and strips the prefix off again on the way back. No tenant is involved — which is the point: BPMS vendors license per tenant. |
+| `none` | nothing is scoped: you guarantee that your identifiers are unique across all of your workflow modules. |
+
+### What prefixing does — and what it does not
+
+Prefixing is **transparent**: your business code, your `ProcessService` calls, your BPMN files and your configuration
+all keep the plain identifiers. Only the BPMS sees the prefixed ones. The separator is `__` (two underscores, legal in
+a BPMN element id):
+
+| Identifier | Deployed as |
+|---|---|
+| BPMN process id `RiskAssessment` | `loan-approval__RiskAssessment` |
+| message name `PaymentReceived` | `loan-approval__PaymentReceived` |
+| error code `PAYMENT_FAILED` | `loan-approval__PAYMENT_FAILED` |
+| signal name / escalation code | prefixed likewise |
+| task definition `scoreApplicant` | `loan-approval__RiskAssessment__scoreApplicant` |
+
+A **task definition additionally carries its BPMN process**, because reusing one task implementation across processes
+is an anti-pattern. If you do it deliberately, switch that part off with
+`prefix-task-definitions-per-process: false` (the module part always stays).
+
+Two guardrails protect you at startup: a workflow module id must not contain `__`, and two different processes must
+not end up under the same prefixed identifier — both fail the boot naming what to rename. Note also that not every
+identifier needs prefixing on every BPMS; each [adapter's wiki](BPMS-adapters) documents what it rewrites and why
+(Camunda 7, for example, leaves task definitions alone because they are process-local there).
+
+### Changing the mode later is a BPMS migration
+
+Switching a running application from `by-adapter` to `use-prefix` is **not** a configuration change: the identifiers
+the BPMS knows would change, and workflows started earlier would no longer be found. Use VanillaBP's
+[BPMS migration](BPMS-migration#leaving-tenants-behind) instead — a second adapter id which differs only in this
+setting.
+
 ## Where VanillaBP looks for BPMN files
 
 The BPMN files of a workflow module are read from a *resources location*, which normally needs **no configuration**: it follows a convention derived from the classpath.

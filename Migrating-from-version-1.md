@@ -205,10 +205,35 @@ The exact keys are the adapter's business — see the adapter wikis:
 | `camunda.client.*` / `zeebe.client.*` (Camunda 8) | `vanillabp.adapters.<id>.*` | `mode`, `rest-address`, `grpc-address`, `prefer-rest-over-grpc`, `tenant-id`, `cluster-id`, `region`, `client-id`, `client-secret` |
 | `…adapters.camunda8.task-timeout` | `job-timeout` | configurable at adapter, workflow-module, workflow and task level |
 | `…adapters.camunda7.use-bpmn-async-definitions` | — | not configurable any more: the adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time, so every task runs in its own transaction ([Camunda 7 transactional behavior](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)) |
-| `…adapters.camunda7.tenant-id` / `use-tenants` | — | not configurable: Camunda 7 always deploys a workflow module under the module id as its tenant (that is how modules are isolated) |
-| `…adapters.camunda8.tenant-id` / `use-tenants` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS instance now, not to the workflow module. Camunda 8 has no tenant-per-module: module isolation relies on unique BPMN process ids across modules |
+| `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS INSTANCE now, not to the workflow module. It only NAMES the tenant; without it the workflow module id is used, exactly as in version 1 |
+| `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it — see below |
 | `vanillabp.allow-connectors`, `…retry-backoff` | not yet in version 2 | tell us if you rely on them |
 | `vanillabp.resilience.*` | removed | never consumed; retry settings return per adapter with their first consumer |
+
+### Keeping workflow modules apart: choose a mode
+
+Version 1 isolated a workflow module by a BPMS tenant and let you switch that off per module (`use-tenants`).
+Version 2 makes it one explicit setting with three values — and its default is version 1's behavior, so an upgrade
+changes nothing unless you want it to:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      name-clash-avoidance: by-adapter   # the DEFAULT: tenant per workflow module (version 1)
+      # name-clash-avoidance: use-prefix # no tenant, VanillaBP prefixes the identifiers
+      # name-clash-avoidance: none       # nothing is scoped (the old 'use-tenants: false')
+```
+
+Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided) before switching to
+`use-prefix`: it changes the identifiers the BPMS sees, so it is a
+[migration](BPMS-migration#leaving-tenants-behind), not a property change. Two notes for upgraders:
+
+- **Camunda 8 users:** if you ran an early VanillaBP 2 version, its Camunda 8 adapter deployed everything into the
+  default tenant regardless of the module. With the default `by-adapter` your modules are deployed into a tenant
+  again — as in version 1. Set `none` if you want to keep the early-V2 behavior.
+- **Process-Engine-API users:** that BPMS has no tenants, so `by-adapter` cannot work there. The adapter fails the
+  boot until you choose `use-prefix` or `none`.
 
 ### What you may now delete
 

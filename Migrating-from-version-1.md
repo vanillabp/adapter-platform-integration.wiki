@@ -1,0 +1,354 @@
+# Migrating from VanillaBP 1 to 2
+
+For a team running a VanillaBP 1 application. It lists every change you have to make, with before/after, and the
+behaviors that differ even where your code does not change.
+
+**The short version:** your business code stays. Dependencies, configuration and a handful of behaviors change.
+
+## 1. What stays as it is
+
+- **Your business code.** `@WorkflowService`, `@WorkflowTask`, `@TaskId`, `@TaskParam`, `@TaskEvent`, the
+  multi-instance annotations and `ProcessService` keep their meaning. Except for the three removed overloads
+  ([below](#removed-processservice-overloads)) no method changed its signature.
+- **Your workflow aggregates**, their persistence and their relation to the workflow (one aggregate per workflow
+  instance, no process variables).
+- **Your BPMN models**, per BPMS. The wiring conventions are unchanged and Camunda 8 models even stay
+  byte-identical: VanillaBP 2 injects the same `zeebe:taskListener`s and subscription correlation keys as version 1
+  did, so upgrading deploys **no new process version**.
+- **Your workflow modules** as a concept, their ids and their per-module configuration files
+  (`<module-id>.yaml`/`.properties`). How a module is DECLARED changes though — see
+  [the descriptor](#workflow-modules-are-declared-by-a-descriptor-file).
+
+## 2. Dependencies
+
+### Runtime
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| Java | 17 | **21** |
+| Spring Boot | 3.x | **4.1** |
+| Quarkus | 3.x | **3.37** |
+
+Spring Boot 4 modularized `spring-boot-autoconfigure`, so some Spring imports of your own code move (e.g.
+`@EntityScan` from `org.springframework.boot.autoconfigure.domain` to
+`org.springframework.boot.persistence.autoconfigure`, and the test slices need explicit dependencies). That is
+Spring's change, not VanillaBP's — follow Spring Boot's own migration guide for it.
+
+### Artifacts
+
+The adapter artifacts were renamed (`<bpms>-spring-boot-adapter` → `<bpms>-adapter-spring-boot`) and a Quarkus
+artifact exists for every adapter now:
+
+```xml
+<!-- before (Spring Boot, Camunda 7) -->
+<dependency>
+  <groupId>org.camunda.community.vanillabp</groupId>
+  <artifactId>camunda7-spring-boot-adapter</artifactId>
+  <version>1.x.x</version>
+</dependency>
+
+<!-- after -->
+<dependency>
+  <groupId>org.camunda.community.vanillabp</groupId>
+  <artifactId>camunda7-adapter-spring-boot</artifactId>
+  <version>2.0.0</version>
+</dependency>
+```
+
+| BPMS | Spring Boot | Quarkus |
+|---|---|---|
+| Camunda 7 | `org.camunda.community.vanillabp:camunda7-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda7-adapter-quarkus` |
+| Camunda 8 | `org.camunda.community.vanillabp:camunda8-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda8-adapter-quarkus` |
+| Process-Engine-API | `io.vanillabp:process-engine-api-adapter-spring-boot` | `io.vanillabp:process-engine-api-adapter-quarkus` |
+
+On **Spring Boot** the adapter pulls the platform integration in transitively — one dependency is enough. On
+**Quarkus** both VanillaBP and the adapter are Quarkus extensions, so both are explicit dependencies (see
+[Quarkus integration](Quarkus-integration)).
+
+Application modules that must not depend on a specific BPMS use the support modules
+`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`, which also bring the
+business SPI (`io.vanillabp:vanillabp-integration-spi`) transitively.
+
+### One import moves (Spring Boot)
+
+Custom aggregate persistence implemented `AggregatePersistenceAware` from a Spring-specific package; the interface
+now exists exactly once, in the business SPI:
+
+```java
+// before
+import io.vanillabp.integration.spi.aggregate.AggregatePersistenceAware;
+// after
+import io.vanillabp.integration.spi.AggregatePersistenceAware;
+```
+
+## 3. Configuration
+
+### `default-adapter` becomes `prioritized-adapters`
+
+Version 1 named *the* adapter of a module; version 2 names an ORDER of adapters, because several BPMS may serve one
+application (that is what makes [BPMS migration](BPMS-migration) a configuration change). The key exists at the same
+three levels as before:
+
+```yaml
+# before
+vanillabp:
+  default-adapter: camunda7
+  workflow-modules:
+    ride:
+      default-adapter: camunda7
+      workflows:
+        RideProcess:
+          default-adapter: camunda7
+
+# after
+vanillabp:
+  prioritized-adapters:
+    - camunda7
+  workflow-modules:
+    ride:
+      prioritized-adapters:
+        - camunda7
+      workflows:
+        RideProcess:
+          prioritized-adapters:
+            - camunda7
+```
+
+The **first** entry starts new workflows; the others are asked for workflows started earlier. The most specific
+non-empty value wins as a whole (a workflow's list replaces the module's, not merges with it).
+
+### Workflow modules are declared by a descriptor file
+
+Version 1 derived the workflow module id from `spring.application.name` (single-module applications) respectively
+from the name of the module's configuration file. Version 2 wants it stated explicitly, so that a module travels
+with its own artifact and is found on both platforms the same way: add a text file **`META-INF/workflow-module`**
+whose content is the module id.
+
+```
+src/main/resources/META-INF/workflow-module      # content: loan-approval
+```
+
+One file per workflow module — in a multi-module project it goes into the artifact implementing that use case
+(details per platform: [Spring Boot](Workflow-modules-in-Spring-Boot), [Quarkus](Workflow-modules-in-Quarkus)).
+An application without any descriptor is treated as one single *global* module, so the file is what turns a
+use case into a module of its own.
+
+Keep the ids you had: they name BPMS tenants and resource directories, and changing one detaches the running
+workflows of that module from their configuration.
+
+### Adapter settings move to `vanillabp.adapters.<id>.*`
+
+In version 1 an adapter's settings lived per workflow module
+(`vanillabp.workflow-modules.<m>.adapters.<adapter>.*`) and its *connection* was configured by the BPMS' own Spring
+integration (`camunda.bpm.*` for Camunda 7, the Camunda Spring SDK's `camunda.client.*`/`zeebe.client.*` for
+Camunda 8). In version 2 an **adapter id names one BPMS instance**, and everything that instance needs lives in its
+own section — VanillaBP owns it, no BPMS-specific Spring configuration is involved:
+
+```yaml
+# before (Camunda 8, connection via the Camunda Spring SDK)
+camunda:
+  client:
+    mode: self-managed
+    zeebe:
+      grpc-address: http://localhost:26500
+vanillabp:
+  default-adapter: camunda8
+  workflow-modules:
+    ride:
+      adapters:
+        camunda8:
+          task-timeout: PT5M
+
+# after
+vanillabp:
+  prioritized-adapters:
+    - camunda8
+  adapters:
+    camunda8:                 # the id; 'type' may be omitted because the id IS the type
+      mode: self-managed
+      rest-address: http://localhost:8080
+      job-timeout: PT5M       # adapter-wide default, overridable per module/workflow/task
+```
+
+An id that is **not** an adapter type needs `vanillabp.adapters.<id>.type` — that is how two instances of the same
+BPMS are told apart:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - saas          # new workflows start here
+    - onprem        # existing workflows may still live here
+  adapters:
+    saas:
+      type: camunda8
+      mode: saas
+      cluster-id: ...
+    onprem:
+      type: camunda8
+      rest-address: http://camunda.internal:8080
+```
+
+The exact keys are the adapter's business — see the adapter wikis:
+[Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration),
+[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration),
+[Process-Engine-API](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration).
+
+### Key by key
+
+| Version 1 | Version 2 | Note |
+|---|---|---|
+| `vanillabp.default-adapter` | `vanillabp.prioritized-adapters` | a list now, at all three levels |
+| `vanillabp.workflow-modules.<m>.default-adapter` | `vanillabp.workflow-modules.<m>.prioritized-adapters` | |
+| `…workflows.<w>.default-adapter` | `…workflows.<w>.prioritized-adapters` | |
+| `vanillabp.workflow-modules.<m>.adapters.<id>.resources-location` | unchanged — but **optional** | derived as `classpath*:<module>/processes/<adapter>` (see [Workflow modules](Workflow-modules#where-vanillabp-looks-for-bpmn-files)) |
+| `camunda.bpm.*` (Camunda 7 engine) | `vanillabp.adapters.<id>.*` | the adapter runs the plain engine itself, so the Camunda Spring Boot starter is gone: `database-schema-update`, `history-time-to-live`, `data-source-name`, `table-prefix` |
+| `camunda.client.*` / `zeebe.client.*` (Camunda 8) | `vanillabp.adapters.<id>.*` | `mode`, `rest-address`, `grpc-address`, `prefer-rest-over-grpc`, `tenant-id`, `cluster-id`, `region`, `client-id`, `client-secret` |
+| `…adapters.camunda8.task-timeout` | `job-timeout` | configurable at adapter, workflow-module, workflow and task level |
+| `…adapters.camunda7.use-bpmn-async-definitions` | — | not configurable any more: the adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time, so every task runs in its own transaction ([Camunda 7 transactional behavior](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)) |
+| `…adapters.camunda7.tenant-id` / `use-tenants` | — | not configurable: Camunda 7 always deploys a workflow module under the module id as its tenant (that is how modules are isolated) |
+| `…adapters.camunda8.tenant-id` / `use-tenants` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS instance now, not to the workflow module. Camunda 8 has no tenant-per-module: module isolation relies on unique BPMN process ids across modules |
+| `vanillabp.allow-connectors`, `…retry-backoff` | not yet in version 2 | tell us if you rely on them |
+| `vanillabp.resilience.*` | removed | never consumed; retry settings return per adapter with their first consumer |
+
+### What you may now delete
+
+An application with **one adapter dependency and one workflow module needs no `vanillabp.*` property at all** — the
+classpath is the configuration. Adapter section, module section and `resources-location` are all derived; only what
+the BPMS itself needs (e.g. a cluster address) remains. Everything you configured explicitly keeps working.
+
+### A new section for remote BPMS: the outbox
+
+Adapters of remote BPMS (Camunda 8, Process-Engine-API) start workflows in two phases through a transaction outbox.
+It works out of the box — the store is created automatically — and is tunable via `vanillabp.outbox.*`. Read
+[what it guarantees](Spring-Boot-integration#what-the-outbox-guarantees) before going to production: monitoring
+blocked entries is an operations duty.
+
+## 4. Code changes
+
+### Removed `ProcessService` overloads
+
+The overloads taking a message **object** (whose class simple name became the message name) are gone — message
+content never travels to the BPMS, so an object serving only as a name carrier earned no API:
+
+```java
+// before
+processService.correlateMessage(ride, rideConfirmation);
+processService.correlateMessage(ride, rideConfirmation, correlationId);
+processService.startWorkflowByMessage(ride, rideRequested);
+
+// after — name the message explicitly (formerly message.getClass().getSimpleName())
+processService.correlateMessage(ride, "RideConfirmation");
+processService.correlateMessage(ride, "RideConfirmation", correlationId);
+processService.startWorkflowByMessage(ride, "RideRequested");
+```
+
+Incorporate the message's data into the aggregate before correlating — as before, the aggregate is the single source
+of truth.
+
+### `@BpmnProcess.primary()` is gone
+
+Whether a process is the primary one follows from where it is declared: `bpmnProcess` is primary,
+`secondaryBpmnProcesses` are not.
+
+```java
+// before
+@WorkflowService(workflowAggregateClass = Ride.class,
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "RideProcess", primary = true),
+    secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "RideCancellation", primary = false))
+// after
+@WorkflowService(workflowAggregateClass = Ride.class,
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "RideProcess"),
+    secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "RideCancellation"))
+```
+
+Note that `secondaryBpmnProcesses` is **honored now** (the version-1 platform integration ignored it): every declared
+BPMN process is wired for task processing. Secondary entries must name an explicit `bpmnProcessId`.
+
+### Remove `@Transactional` from workflow services
+
+Version 1 asked you to write `@Transactional(noRollbackFor = TaskException.class)` on workflow services. VanillaBP 2
+manages the transaction around a `@WorkflowTask` method itself — load aggregate, invoke, save — **including** that
+contract: a `TaskException` commits the aggregate changes and completes the task with a BPMN error.
+
+```java
+// before
+@Service
+@WorkflowService(workflowAggregateClass = Ride.class, ...)
+@Transactional(noRollbackFor = TaskException.class)
+public class RideService { ... }
+
+// after — no transaction annotation of your own
+@Service
+@WorkflowService(workflowAggregateClass = Ride.class, ...)
+public class RideService { ... }
+```
+
+Your own transaction boundary around a handler may change the rollback semantics — that is why it has to go. Code
+CALLING `ProcessService` still needs a transaction: `startWorkflow`, `completeTask`, `cancelTask`,
+`completeUserTask`, `cancelUserTask` and `correlateMessage` require an active one (the read-only viewer methods do
+not).
+
+### Hand-written `ProcessService` / `AggregatePersistenceAware` implementations
+
+Both interfaces gained methods, and both made them `default` so this does not break again:
+
+- `ProcessService`: `getProcessDefinitions`, `getBpmnXml`, `getWorkflowHistory` and
+  `startWorkflowByMessage(A, String)` are `default` (a VanillaBP adapter implements them). Test doubles keep
+  compiling; only `getWorkflowModuleId()` stays abstract.
+- `AggregatePersistenceAware`: all methods are `default` with guiding messages. Implement `loadById(Object)` —
+  VanillaBP loads aggregates itself now (task processing, aggregate sync). If your aggregate's ID does not convert
+  losslessly from/to `String`, either return the ID type from `getAggregateIdType()` or return `null` there to own
+  the serialized form yourself. Remote BPMS additionally need `getAggregateIdName()`.
+
+The platform-provided Spring Data / MongoDB implementations cover all of this — this only concerns your own
+implementations.
+
+## 5. Behaviors that differ
+
+Nothing to change in your code, but worth knowing before you go live.
+
+- **Remote BPMS start workflows in two phases.** `startWorkflow` no longer talks to the BPMS inside your
+  transaction: an outbox entry rides your transaction and the instance is created after the commit. A rolled-back
+  transaction can therefore no longer leave a workflow behind — but the start is visible in the BPMS a moment
+  later, and it is **at-least-once**: a duplicate start is unlikely (VanillaBP probes before re-dispatching) yet not
+  impossible. Embedded BPMS (Camunda 7 on your datasource) still do everything in your transaction.
+- **A uniform error contract for `@WorkflowTask` methods** across all BPMS: a normal return completes the task, a
+  `TaskException` becomes a BPMN error with the aggregate changes committed, any other exception rolls the
+  transaction back and leaves retrying to the BPMS. See [Workflow tasks](Workflow-tasks).
+- **Operations on existing workflows find their BPMS by asking.** `completeTask`, `cancelTask`, the user-task
+  operations and `correlateMessage` probe the prioritized adapters (and remember the answer). A task or workflow no
+  BPMS knows raises a guiding `TaskNotFoundException` / `WorkflowNotFoundException`; one already completed makes the
+  operation a warned no-op. While a BPMS is unreachable the operation fails rather than falling back to another
+  BPMS — silently starting to use the wrong BPMS would be worse.
+- **Configuration defects fail at startup, not at runtime**, and the messages name the property keys to add. An
+  application whose adapter section is missing still boots and tells you what to write; a genuinely inconsistent
+  section fails the boot.
+- **Process definition ids of the viewer API are namespaced** `<adapter id>#<BPMS specific id>` and opaque: pass
+  them back unchanged, never parse or compose them. See [Viewing workflows](Viewing-workflows).
+- **`@SyncWithBPMS`/`@NoSyncWithBPMS` are real now** (they were documented but not shipped in version 1). Without any
+  annotation the adapter decides what the BPMS sees — Camunda 7 shares nothing (it reads the aggregate live),
+  Camunda 8 and the Process-Engine-API share everything. As soon as you annotate one attribute you are in charge;
+  read [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)
+  before annotating, because annotating a single attribute also decides what happens to all the others.
+- **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on 8.8 — the engine has
+  no such command. A guiding error explains it; model the error path explicitly until Camunda's listener support
+  arrives.
+
+## 6. Migrate in five steps
+
+1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
+   moved.
+2. **Swap the dependencies**: adapter artifact renamed; on Quarkus add both extensions. Build — the compiler now
+   points at the three removed overloads, `@BpmnProcess.primary` and the moved
+   `AggregatePersistenceAware` import.
+3. **Declare your workflow modules** with a `META-INF/workflow-module` descriptor each (same ids as before), then
+   **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into
+   `vanillabp.adapters.<id>.*`, and delete what the conventions now derive. Start the application and follow the
+   startup messages — they name every missing key.
+4. **Delete your transaction annotations** on workflow services and check that nothing else wraps a `@WorkflowTask`
+   method in a transaction of its own.
+5. **Verify against your BPMS**: start one workflow of every process, complete an asynchronous task, correlate a
+   message. On a remote BPMS also look into the outbox store once (entries should reach DONE) and decide your
+   `retention`.
+
+Migrating between BPMS — not versions — is a different topic: [BPMS migration](BPMS-migration).

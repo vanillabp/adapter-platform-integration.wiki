@@ -112,6 +112,7 @@ All properties required only by the *loan approval* workflow module should be pl
   external-systems:
     banking:
       hostname: prod.awesomebank.com
+  ```
 - `loan-approval-prod.yaml`:
   ```yaml
   loan-approval:
@@ -119,7 +120,7 @@ All properties required only by the *loan approval* workflow module should be pl
       base-url: https://${external-systems.banking.hostname}/api/v1
   ```
 
-*Hint:* Property loading mechanisms and conventions are platform-specific. Refer to the documentation linked in the [Platforms](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules/_edit#platforms) section for details.
+*Hint:* Property loading mechanisms and conventions are platform-specific. Refer to the documentation linked in the [Platforms](#platforms) section for details.
 
 ### Platforms
 

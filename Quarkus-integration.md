@@ -61,6 +61,9 @@ vanillabp:
     attempt-frequency: PT30S
     # after how many failed attempts an entry is blocked (manual cleanup required)
     block-after-attempts: 10
+    # how long successfully dispatched entries (marked DONE) are kept before
+    # they are deleted asynchronously - see "What the outbox guarantees"
+    retention: P7D
     # whether to create the outbox table automatically; disable if the
     # database schema is managed manually (e.g. Flyway/Liquibase)
     create-schema: true
@@ -77,6 +80,14 @@ vanillabp:
 ```
 
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
+
+
+### What the outbox guarantees
+
+- **Every scheduled operation carries an idempotency key** the store enforces as unique, so scheduling the same operation twice is a no-op. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID — one workflow per aggregate, no matter how often the start is scheduled. Correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again).
+- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps the deduplication window open well beyond the dispatch itself. Shorten it if the store grows too much; do not set it to zero.
+- **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known — which makes a duplicate start unlikely, but the window is minimized, not closed. Never build on exactly-once semantics; your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
+- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention — monitoring the outbox store for blocked entries is an operations duty.
 
 ## Configure the adapters
 

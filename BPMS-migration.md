@@ -1,9 +1,9 @@
 ## BPMS migration
 
-VanillaBP's headline feature: running an application against **more than one BPMS at
-a time** and moving from one BPMS to another **without touching business code** —
-e.g. from an on-premises cluster to SaaS, from an old engine version to a new one,
-or from one vendor to another.
+VanillaBP runs an application against more than one BPMS at a time. That is what
+makes moving from one BPMS to another possible without touching business code: from
+an on-premises cluster to SaaS, from an old engine version to a new one, or from one
+vendor to another.
 
 ### How it works
 
@@ -27,7 +27,7 @@ settings are documented in the adapter's own wiki.
 The same BPMS type may be configured under several ids (e.g. two clusters of the same product).
 The priority list can be overridden per workflow module and per workflow
 (`vanillabp.workflow-modules.<module>.prioritized-adapters` /
-`...workflows.<bpmn-process-id>.prioritized-adapters`) — the most specific non-empty
+`...workflows.<bpmn-process-id>.prioritized-adapters`). The most specific non-empty
 list wins.
 
 Two rules route every operation:
@@ -53,11 +53,11 @@ ready to serve its workflows.
 
 - An adapter answering "the workflow is unknown to me" lets the next adapter of the
   list answer.
-- An adapter that is **unreachable** stops the operation: VanillaBP retries the
-  probe briefly and then fails the business operation — it never "falls back" to
-  the next adapter, because the unreachable BPMS might be the one holding the
-  workflow (executing it elsewhere would be wrong). Retry the business operation
-  once the BPMS is reachable again.
+- An unreachable adapter stops the operation: VanillaBP retries the probe briefly
+  and then fails the business operation. It never falls back to the next adapter,
+  because the unreachable BPMS might be the one holding the workflow, and executing
+  the operation elsewhere would be wrong. Retry the business operation once the
+  BPMS is reachable again.
 - A workflow reported as already completed makes the operation a no-op (logged as
   a warning).
 - If **no** adapter knows the subject, a guiding exception explains the likely
@@ -67,38 +67,38 @@ ready to serve its workflows.
 
 Successful elections are cached (workflow module, BPMN process, aggregate ID →
 adapter ID), so repeated operations on the same workflow skip the probing walk and
-ask the right BPMS directly. Cache entries are **hints, not truth**: if a cached
+ask the right BPMS directly. Cache entries are hints, not truth: if a cached
 adapter no longer knows the workflow, VanillaBP falls back to the full probing walk
-and repairs the entry — a stale entry costs one extra probe, never correctness.
+and repairs the entry. A stale entry costs one extra probe, never correctness.
 
-The default cache is in-memory, bounded (10&nbsp;000 entries) and expiring (1&nbsp;hour) —
-no configuration needed or offered. Applications running as a **cluster** can let
+The default cache is in-memory, bounded (10&nbsp;000 entries) and expiring (1&nbsp;hour).
+No configuration is needed or offered. Applications running as a cluster can let
 all instances share elections by defining a single bean implementing
 `io.vanillabp.integration.spi.WorkflowAdapterCache` (three methods: `get`, `put`,
 `invalidate`) backed by their own caching infrastructure (Redis, Hazelcast, ...).
-The application-provided bean replaces the default automatically — on Spring Boot by
-bean overriding, on Quarkus because the default is a `@DefaultBean`. VanillaBP
-deliberately does not ship a distributed cache implementation: your cache
-infrastructure is your choice.
+The application-provided bean replaces the default automatically: on Spring Boot by
+bean overriding, on Quarkus because the default is a `@DefaultBean`. VanillaBP does
+not ship a distributed cache implementation, since your cache infrastructure is your
+choice.
 
 ### Consistency of workflow starts (remote BPMS)
 
 Starting workflows in a remote BPMS uses a transaction outbox: the start is
 persisted with your local transaction and executed against the BPMS after the
-commit — a crash in between is recovered by re-dispatching the entry. This gives
+commit. A crash in between is recovered by re-dispatching the entry, which gives
 **at-least-once** semantics: in rare crash scenarios the same start may reach the
 BPMS twice. VanillaBP minimizes duplicates on several layers (a unique outbox entry
 per workflow, retention of dispatched entries, and a probe before every RE-dispatch
 that checks whether the workflow meanwhile exists), but a small residual window
-remains as an eventual-consistency property — see [your adapter's wiki](BPMS-adapters)
+remains as an eventual-consistency property. See [your adapter's wiki](BPMS-adapters)
 for the BPMS-specific details.
 
 ### Leaving tenants behind
 
-The same mechanism migrates a setup between two [name-clash-avoidance modes](Workflow-modules#how-name-clashes-are-avoided) —
-the practical reason being that BPMS vendors license per tenant, so leaving tenants for prefixed identifiers saves
-money. It cannot be a simple property change: the identifiers the BPMS knows would change and workflows started
-earlier would no longer be found. So migrate instead:
+The same mechanism migrates a setup between two [name-clash-avoidance modes](Workflow-modules#how-name-clashes-are-avoided).
+The practical reason: BPMS vendors license per tenant, so leaving tenants behind for prefixed identifiers saves
+money. It cannot be a simple property change, because the identifiers the BPMS knows would change and workflows
+started earlier would no longer be found. So migrate instead:
 
 ```yaml
 vanillabp:
@@ -116,12 +116,12 @@ vanillabp:
       name-clash-avoidance: by-adapter
 ```
 
-Both schemes coexist on one cluster — that is exactly what the prefix buys, since a prefixed deployment cannot clash
+Both schemes coexist on one cluster, which is exactly what the prefix buys: a prefixed deployment cannot clash
 with a tenant-based one. New workflows start in the first-priority adapter, operations on existing workflows are
 routed to the adapter holding them, and once no workflow of the old scheme is left you remove the old adapter id
 (the old tenant can then be deleted in the BPMS).
 
 **Camunda 7 needs one more step.** Two adapter ids of that type are two EMBEDDED engines, and two engines must not
-share one set of engine tables — that has nothing to do with the mode. Give the new adapter id its own
+share one set of engine tables, which has nothing to do with the mode. Give the new adapter id its own
 `table-prefix` (same database) or its own `data-source-name`, exactly as for any other Camunda 7 side-by-side
 setup.

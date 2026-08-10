@@ -2,7 +2,7 @@
 
 ### Classloader isolation
 
-In Quarkus, there is **no classloader isolation** between workflow modules. Therefore, developers must take care to avoid classpath conflicts. This applies to both classes and resources.
+In Quarkus there is **no classloader isolation** between workflow modules, so you have to avoid classpath conflicts yourself, for classes as well as for resources.
 
 For each workflow module, you must use:
 - a unique Java package for all classes, and
@@ -23,22 +23,22 @@ Examples of resources belonging to the workflow module and sharing a common dire
 
 ## Defining a workflow module
 
-A workflow module is defined by creating a marker text file named `META-INF/workflow-module` containing the workflow module ID.
+A workflow module is defined by a marker text file `META-INF/workflow-module` containing the workflow module ID.
 
-Depending on your project setup, the file must be placed in different locations:
+Where that file belongs depends on your project setup:
 
 1. **Single-module project:**<br>
    Create the file in `src/main/resources/META-INF`.
 
 1. **Multi-module project:**
    1. *The multi-module project represents a single use case:*<br>
-      Place the file in `src/main/resources/META-INF` of the main Spring Boot application module.
+      Place the file in `src/main/resources/META-INF` of the main Quarkus application module.
    1. *The multi-module project represents multiple use cases:*<br>
-      Place one file per use case in `src/main/resources/META-INF` of each use case module to mark it as a separate workflow module.
+      Place one file per use case in `src/main/resources/META-INF` of each use case module to mark it as a workflow module of its own.
 
 Examples: *Microservice for online banking processes*
 1. Project name `online-banking`
-1. Single module project:
+1. Single-module project:
    ```
    pom.xml
    src/
@@ -48,7 +48,7 @@ Examples: *Microservice for online banking processes*
            workflow-module    -> with the text 'online-banking' in it
    ...
    ```
-1. Multi module project containing all processes in on workflow module:
+1. Multi-module project having all processes in one workflow module:
    ```
    pom.xml
    main-application/            -> main application
@@ -72,7 +72,7 @@ Examples: *Microservice for online banking processes*
             ...
    ...
    ```
-1. Multi module project having a workflow module for each use case:
+1. Multi-module project having one workflow module per use case:
    ```
    pom.xml
    main-application/            -> main application
@@ -103,7 +103,7 @@ Examples: *Microservice for online banking processes*
 
 ### Provide index for workflow modules
 
-In a Maven/Gradle multi-module setup, a workflow module is typically a separate sub-module and therefor not processed by `quarkus-maven-plugin`. One has to build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of all the classes provided by the sub-module.
+In a Maven/Gradle multi-module setup a workflow module is typically a separate sub-module and therefore not processed by `quarkus-maven-plugin`. Build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of the classes the sub-module provides.
 
 *Note:* The Jandex index is only necessary for the discovery of `@WorkflowService` annotated classes (and other classes, like `AggregatePersistenceAware` implementations) inside sub-modules. It is *not* necessary for the detection of the workflow module itself: the `META-INF/workflow-module` file is registered as an application-archive marker, so sub-modules containing only the descriptor and resources (e.g. BPMN files and configuration) are detected even without an index. This also means Gradle users, who cannot use the `jandex-maven-plugin`, only need to provide an index (e.g. using the [Jandex Gradle plugin](https://github.com/kordamp/jandex-gradle-plugin)) if the sub-module contains classes to be discovered.
 
@@ -130,7 +130,7 @@ Add this to your sub-module:
   </build>
 ```
 
-With this plugin in place, the sub-module needs only those dependencies to make the compiler happy. For *VanillaBP* this is, next to your workflow module's dependencies:
+With the plugin in place, the sub-module needs only the dependencies which make the compiler happy. For *VanillaBP* that is, next to your workflow module's own dependencies:
 
 ```xml
   <dependencies>
@@ -142,29 +142,29 @@ With this plugin in place, the sub-module needs only those dependencies to make 
   </dependencies>
 ```
 
-This dependency brings this into your project:
+The dependency brings into your project:
 1. The [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)
 1. The Jakarta enterprise CDI-API
-1. Helper classes only used during development for the best user expirience
+1. Helper classes used during development only, for the best developer experience
 
 ### Where the BPMN files live
 
-Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location — `classpath*:<workflow-module-id>/processes/<adapter-id>`, respectively `classpath*:processes/<adapter-id>` if the application's own artifact declares the single workflow module. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`, respectively `classpath*:processes/<adapter-id>` if the application's own artifact declares the single workflow module. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
 
 ### Configuration
 
-As mentioned in [Workflow modules](Workflow-modules#configuration) the properties specific to a workflow module should be placed in separate files named using the workflow module ID:
+As described in [Workflow modules](Workflow-modules#configuration), properties specific to a workflow module belong in separate files named after the workflow module ID:
 
 - `loan-approval.properties`
 - `loan-approval-prod.properties`
 - `loan-approval.yaml`
 - `loan-approval-prod.yaml`
 
-Everything about those files is the same as standard application property files (see [Quarkus docs](https://quarkus.io/guides/config-reference)). Supported formats are `.properties` and, if Quarkus extension `quarkus-config-yaml` is added, `.yaml` files.
+Those files behave exactly like standard application property files (see [Quarkus docs](https://quarkus.io/guides/config-reference)). `.properties` is supported out of the box, `.yaml` once the Quarkus extension `quarkus-config-yaml` is added.
 
 #### File locations
 
-Configuration files are searched in multiple classpath locations. In a single-module project, placing the file at the classpath root (i.e. `src/main/resources/`) is sufficient. In multi-module projects, the file should be placed in a subdirectory named after the workflow module ID, following the same convention used for all other workflow module resources. This avoids classpath conflicts between modules.
+Configuration files are searched in several classpath locations. In a single-module project the classpath root (i.e. `src/main/resources/`) is sufficient. In multi-module projects put the file into a subdirectory named after the workflow module ID, the same convention as for all other workflow module resources, which keeps the modules free of classpath conflicts.
 
 The following locations are searched (shown for `loan-approval.yaml`):
 
@@ -175,7 +175,7 @@ The same applies to `.properties` files and profile-specific variants.
 
 #### Priority
 
-Within the workflow module those properties can be used as if they were defined in the global `application.yaml` or `application.properties` files. Properties defined in those workflow module specific files override equally named properties defined in any application properties file. This order of evaluation is:
+Within the workflow module those properties are used as if they were defined in the global `application.yaml` or `application.properties`. A property defined in a workflow module file overrides the one of the same name in any application property file. This is the resulting order (lowest priority first):
 
 1. `application.properties`
 1. `application-prod.properties`

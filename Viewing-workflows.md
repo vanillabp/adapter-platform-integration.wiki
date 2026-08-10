@@ -1,6 +1,6 @@
 Business applications often want to *show* a workflow: the BPMN diagram of the process and, coloured on top of it,
 what already happened in that concrete workflow. VanillaBP provides everything a BPMN viewer (e.g.
-[bpmn.io](https://bpmn.io/)) needs — from every BPMS, through the same three methods of `ProcessService`:
+[bpmn.io](https://bpmn.io/)) needs, from every BPMS, through the same three methods of `ProcessService`:
 
 ```java
 List<ProcessDefinition> getProcessDefinitions(A workflowAggregate, String historyContext);
@@ -17,7 +17,7 @@ the [SPI's README](https://github.com/vanillabp/spi-for-java#viewing-bpmn-and-ex
 1. **`getProcessDefinitions(aggregate, null)`** returns the definition the workflow runs on (its `usedByElements`
    is `null`) plus the definitions its **call activities** would call next, each naming the call-activity elements
    using it. Simple processes without call activities therefore return exactly one entry.
-1. **`getBpmnXml(processDefinitionId)`** returns the BPMN XML of one of those definitions — feed it to the viewer.
+1. **`getBpmnXml(processDefinitionId)`** returns the BPMN XML of one of those definitions: feed it to the viewer.
 1. **`getWorkflowHistory(aggregate, null)`** returns when the workflow started, when it ended (if it did) and the
    history of its elements in execution order: element id, start/end time, whether it was canceled and an error
    message if the element is currently in error. Use the element ids to colour the diagram.
@@ -32,14 +32,14 @@ element history. That way a viewer lets users drill down the tree of processes l
 ## Process definition ids are opaque
 
 Never parse, compose or shorten a `ProcessDefinition#id()` (nor the `processDefinitionId` inside a
-`WorkflowHistory`). VanillaBP namespaces the BPMS' own id with the adapter id that can resolve it — a workflow may
-run in any of the [configured BPMS](BPMS-migration), and `getBpmnXml` has no workflow aggregate to derive the BPMS
-from. Pass the id back unchanged (a viewer may of course carry it in a URL).
+`WorkflowHistory`). VanillaBP namespaces the BPMS' own id with the adapter id that can resolve it, because a
+workflow may run in any of the [configured BPMS](BPMS-migration) and `getBpmnXml` has no workflow aggregate to
+derive the BPMS from. Pass the id back unchanged (a viewer may of course carry it in a URL).
 
 ## Ended workflows
 
 Viewing is not limited to running workflows: as long as the BPMS still holds the workflow's data, definitions and
-history are served for ended workflows too — that is what most viewers show. Once the BPMS cleaned it up (history
+history are served for ended workflows too, which is what most viewers show. Once the BPMS cleaned it up (history
 retention), a guiding `WorkflowNotFoundException` explains it.
 
 ## Errors
@@ -51,9 +51,9 @@ retention), a guiding `WorkflowNotFoundException` explains it.
 
 ## BPMS specifics
 
-*Which* data a BPMS can serve differs — some record every flow node, some only activities, some record no element
-history at all; remote BPMS may also lag behind (eventual consistency) or require additional infrastructure. The
-details are documented on each [adapter's](BPMS-adapters) *Viewing workflows* page:
+*Which* data a BPMS can serve differs: some record every flow node, some only activities, some no element history
+at all. Remote BPMS may also lag behind (eventual consistency) or require additional infrastructure. The details
+are documented on each [adapter's](BPMS-adapters) *Viewing workflows* page:
 
 1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Viewing-workflows)
 1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Viewing-workflows)

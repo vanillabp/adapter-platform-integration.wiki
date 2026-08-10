@@ -1,11 +1,11 @@
 # Using VanillaBP in Quarkus Projects
 
-This section explains the minimum you need to know to get VanillaBP running in a Quarkus project. No theory, no ceremony — just structure and dependencies.
+This section explains the minimum you need to know to get VanillaBP running in a Quarkus project: structure and dependencies, no theory.
 
 1. [Choose an appropriate project structure](#choose-an-appropriate-project-structure)<br>
    VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
 2. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
-   VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add them where they belong — no more, no less.
+   VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add each of them where it belongs.
 3. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
    Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
 4. [Configure the adapters](#configure-the-adapters)<br>
@@ -15,7 +15,7 @@ This section explains the minimum you need to know to get VanillaBP running in a
 
 VanillaBP supports business process applications built as a monolith or as microservices. Both approaches work for single-module setups as well as for large, multi-module Maven or Gradle projects.
 
-If you use multiple modules, you will typically separate *workflow modules* from the main Quarkus application. Concrete examples can be found on the [workflow modules explanation](Workflow-modules-in-Quarkus#defining-a-workflow-module) page.
+If you use multiple modules, you typically separate *workflow modules* from the main Quarkus application. You find concrete examples on the [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) page.
 
 To increase decoupling, each workflow module can provide its own configuration files (YAML and/or `.properties`) named after the [workflow module ID](Workflow-modules#workflow-module-id). These files are automatically loaded and merged into the Quarkus configuration, with higher priority than `application.yaml` / `application.properties`. Profile-specific variants (e.g. `loan-approval-prod.yaml`) are supported as well. In multi-module projects, the configuration files can be placed in a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`), following the same convention used for all other workflow module resources.
 
@@ -29,15 +29,15 @@ Depending on your project structure, you need to add the following dependencies.
    This is the core VanillaBP Quarkus extension. Add it to the main application module (in multi-module setups) or to the single module that builds the Quarkus application. It performs validation and wires your business code to the BPMS APIs at build time.
 
 2. VanillaBP adapter dependencies:<br>
-   For each BPMS used by your application, you must add exactly one corresponding VanillaBP adapter. Adapters are provided as separate Quarkus extensions and belong in the same module as the Quarkus application build. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
+   For each BPMS your application uses, add exactly one corresponding VanillaBP adapter. Adapters are separate Quarkus extensions and belong in the same module which builds the Quarkus application. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
 
 3. `io.vanillabp:vanillabp-quarkus-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).  
-   By using this dependency, workflow modules remain independent of the concrete BPMS. BPMS-specific APIs are intentionally not available, preventing accidental violations of the hexagonal architecture. Details about the included APIs can be found [here](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support).
+   It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support) lists the APIs it includes.
 
 ### Aligning versions: the VanillaBP BOM
 
-All VanillaBP artifacts an application uses are version-managed by `io.vanillabp:vanillabp-bom`. Import it once in the parent POM — next to the Quarkus BOM — and omit the `<version>` of every VanillaBP dependency:
+All VanillaBP artifacts an application uses are version-managed by `io.vanillabp:vanillabp-bom`. Import it once in the parent POM, next to the Quarkus BOM, and omit the `<version>` of every VanillaBP dependency:
 
 ```xml
 <dependencyManagement>
@@ -58,11 +58,11 @@ For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
 Two things are worth knowing about it:
 
 - **BPMS adapters are not part of the BOM.** Each adapter is released independently of the platform integration, so its dependency carries its own version (see [Available BPMS adapters](BPMS-adapters)).
-- **The BOM must never be older than your adapters.** A version managed by your build always wins over the version an adapter needs transitively — Maven applies this silently, even when it means a downgrade, and the build stays green while the application would fail at runtime. Adapters therefore verify the platform version at startup and abort with a message naming the artifacts to raise. Raising the BOM to the version reported fixes it.
+- **The BOM must never be older than your adapters.** A version managed by your build always wins over the version an adapter needs transitively, and Maven applies this silently, even when it means a downgrade: the build stays green while the application would fail at runtime. Adapters therefore verify the platform version at startup and abort with a message naming the artifacts to raise. Raising the BOM to the version reported fixes it.
 
 ## Configure the transaction outbox
 
-Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local (JTA) transaction as the workflow aggregate and processed reliably after the commit — even if the application crashes and is restarted in between.
+Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local (JTA) transaction as the workflow aggregate and processed reliably after the commit, even if the application crashes and is restarted in between.
 
 This works out of the box:
 
@@ -71,7 +71,7 @@ This works out of the box:
 
 The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
 
-The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>` — unlike Spring Boot, Quarkus has no platform-side knowledge of which persistence manages an aggregate (aggregate persistence is always provided by the application), so this attribution is explicit.
+The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. Unlike Spring Boot, Quarkus has no platform-side knowledge of which persistence manages an aggregate (aggregate persistence is always provided by the application), so this attribution is explicit.
 
 The outbox can be tuned using these properties (defaults shown):
 
@@ -104,15 +104,15 @@ vanillabp:
       collection: vanillabp-phase-two-outbox
 ```
 
-Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. To assign an outbox to specific aggregates — required when several outboxes exist, and the way to isolate a *high-load process* onto a dedicated store — define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
+Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
 
 ### What the outbox guarantees
 
-- **Every scheduled operation carries an idempotency key** the store enforces as unique, so scheduling the same operation twice is a no-op. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID — one workflow per aggregate, no matter how often the start is scheduled. Correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again).
+- **Every scheduled operation carries an idempotency key** the store enforces as unique, so scheduling the same operation twice is a no-op. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate, no matter how often the start is scheduled. Correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again).
 - **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps the deduplication window open well beyond the dispatch itself. Shorten it if the store grows too much; do not set it to zero.
-- **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known — which makes a duplicate start unlikely, but the window is minimized, not closed. Never build on exactly-once semantics; your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
-- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention — monitoring the outbox store for blocked entries is an operations duty.
+- **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
+- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention. Monitoring the outbox store for blocked entries is an operations duty.
 
 ## Configure the adapters
 
@@ -122,9 +122,9 @@ Each BPMS used by the application is configured as a named adapter below `vanill
 
 An application with **one BPMS adapter extension and one workflow module needs no `vanillabp.*` property at all**. Everything VanillaBP could derive itself, it derives:
 
-- the **adapter** — the single adapter type found in the classpath becomes the one configured adapter (its ID is the adapter type) and, being the only one, the prioritized adapter;
-- the **workflow module** — every module found in the classpath (a `META-INF/workflow-module` descriptor) is known without a section of its own;
-- the **BPMN location** — see [the resources-location convention](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+- the **adapter**: the single adapter type found in the classpath becomes the one configured adapter (its ID is the adapter type) and, being the only one, the prioritized adapter;
+- the **workflow module**: every module found in the classpath (a `META-INF/workflow-module` descriptor) is known without a section of its own;
+- the **BPMN location**: see [the resources-location convention](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
 
 Only settings the BPMS itself needs (e.g. the address of a remote cluster) have to be written, and they live in the adapter's own section:
 
@@ -137,10 +137,10 @@ vanillabp:
 
 The conventions at work:
 
-- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible — and they can never be derived, so they always need their `type`.
+- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible, and they can never be derived, so they always need their `type`.
 - **A single configured adapter is the prioritized adapter.** `vanillabp.prioritized-adapters` may be omitted as long as exactly one adapter is configured.
 
-*Quarkus limitation (only relevant for CUSTOM adapter IDs):* a section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`my-c7:` or `my-c7: {}`) contributes no name and is dropped silently — the ID never reaches VanillaBP, which therefore cannot point at the real cause and appends a note explaining exactly this to its guiding messages. Since an ID which *is* an adapter type is derived from the classpath anyway, this only affects custom IDs — and those need their `type` in any case:
+*Quarkus limitation (only relevant for CUSTOM adapter IDs):* a section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`my-c7:` or `my-c7: {}`) contributes no name and is dropped silently. The ID never reaches VanillaBP, which therefore cannot point at the real cause and appends a note explaining exactly this to its guiding messages. Since an ID which *is* an adapter type is derived from the classpath anyway, this only affects custom IDs, and those need their `type` in any case:
 
 ```yaml
 vanillabp:
@@ -151,7 +151,7 @@ vanillabp:
 
 ### Several BPMS: naming the order is the whole configuration
 
-With several adapter extensions in the classpath VanillaBP never guesses which one starts new workflows — but as long as the adapter IDs *are* adapter types, naming the order is all it takes:
+With several adapter extensions in the classpath VanillaBP never guesses which one starts new workflows, but as long as the adapter IDs *are* adapter types, naming the order is all it takes:
 
 ```yaml
 vanillabp:
@@ -164,7 +164,7 @@ The adapter sections are derived from that list. Anything deviating from the con
 
 ### Several BPMS: explicit IDs and priorities
 
-The order in which adapters are used is defined by `vanillabp.prioritized-adapters` (overridable per workflow module and per single workflow — the most specific non-empty list wins): new workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election) — this enables [BPMS migration](BPMS-migration) scenarios without touching business code.
+The order in which adapters are used is defined by `vanillabp.prioritized-adapters`, overridable per workflow module and per single workflow, where the most specific non-empty list wins. New workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election). That is what enables [BPMS migration](BPMS-migration) scenarios without touching business code.
 
 ```yaml
 vanillabp:
@@ -184,14 +184,14 @@ vanillabp:
 
 Adapter-specific settings (e.g. the connection to a remote BPMS) live in the SAME
 section: each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see
-[your adapter's wiki](BPMS-adapters) for its keys) - there is no separate
+[your adapter's wiki](BPMS-adapters) for its keys). There is no separate
 per-adapter namespace.
 Adapter properties which vary by scope may additionally be configured per workflow
 module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workflow
-(`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`) -
-the most specific configured value wins.
+(`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`).
+The most specific configured value wins.
 
-*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list — neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
+*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
 
 ### Migrating a single workflow (workflow-level overrides)
 
@@ -216,14 +216,14 @@ vanillabp:
 
 Two things happen automatically:
 
-- **Deployment union:** the workflow module's resources are deployed to every adapter named at the module level *or* at any workflow level (each such adapter receives the module's full resources — deployment is file-granular while the election is process-granular). An adapter named only for a single workflow therefore still gets the deployment it needs to start that workflow.
+- **Deployment union:** the workflow module's resources are deployed to every adapter named at the module level *or* at any workflow level (each such adapter receives the module's full resources, because deployment is file-granular while the election is process-granular). An adapter named only for a single workflow therefore still gets the deployment it needs to start that workflow.
 - **Validation:** a workflow ID configured below `workflows` which matches no executable BPMN process of the module does not prevent booting (the BPMN may arrive later during a migration) but is reported by a startup warning naming the known BPMN process IDs. A workflow-level `prioritized-adapters` entry referencing an unknown adapter ID aborts booting, like on the other levels.
 
 ### BPMN resources
 
 On startup VanillaBP reads all `.bpmn` files below each workflow module's configured
 resources location, wires them to the business code and deploys them to every
-prioritized adapter's BPMS — exactly like on Spring Boot. Quarkus specifics:
+prioritized adapter's BPMS, exactly like on Spring Boot. Quarkus specifics:
 
 - Only **classpath** locations are supported (e.g. `classpath:processes/loan-approval`):
   the BPMN files are indexed at build time because a packaged Quarkus application
@@ -238,4 +238,4 @@ prioritized adapter's BPMS — exactly like on Spring Boot. Quarkus specifics:
 
 ### Overriding configuration via environment variables
 
-All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file — it cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
+All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file. It cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.

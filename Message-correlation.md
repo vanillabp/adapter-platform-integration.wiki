@@ -1,6 +1,6 @@
 # Message correlation
 
-BPMN message events connect a workflow to the outside world. VanillaBP's API is deliberately small: the **message's content never travels to the BPMS** — the workflow aggregate is the single source of truth. Incorporate any data of an incoming message into the aggregate first, then correlate; BPMN expressions read the aggregate, not message payloads.
+BPMN message events connect a workflow to the outside world. VanillaBP's API for this is small on purpose: the message's content never travels to the BPMS, because the workflow aggregate is the single source of truth. Incorporate the data of an incoming message into the aggregate first, then correlate. BPMN expressions read the aggregate, not message payloads.
 
 ## Correlating with a running workflow
 
@@ -13,19 +13,19 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 }
 ```
 
-- **Call within a transaction** — on remote BPMS the actual correlation runs AFTER your commit (transaction-outbox pattern); a rollback takes it with it. On an embedded BPMS the correlation joins your transaction directly.
-- **The BPMS running the instance is located automatically** by probing the prioritized adapters (cached after the first successful lookup) — the [migration feature](BPMS-migration) applies to correlation, too.
+- **Call within a transaction:** on remote BPMS the actual correlation runs AFTER your commit (transaction-outbox pattern), so a rollback takes it with it. On an embedded BPMS the correlation joins your transaction directly.
+- **The BPMS running the workflow is located automatically** by probing the prioritized adapters (cached after the first successful lookup), so the [migration feature](BPMS-migration) applies to correlation, too.
 - **Unknown workflow:** a guiding `WorkflowNotFoundException` explains the causes (never started, started elsewhere, already ended) and points to `startWorkflowByMessage` if starting was intended. A workflow reported as completed makes correlating a warned no-op.
-- The technical correlation key is the **workflow aggregate's ID** — no modelling gymnastics needed (see the BPMS specifics below).
+- The technical correlation key is the workflow aggregate's ID, so nothing has to be modelled for it (see the BPMS specifics below).
 
 ## Correlation ids: several occurrences of the same message
 
-`correlateMessage(aggregate, messageName, correlationId)` disambiguates BETWEEN waiting occurrences of the same message within one workflow (e.g. one catch event per ordered item). How the id is matched against the waiting occurrence — and whether the BPMN model has to be prepared for it — is BPMS-specific (see below).
+`correlateMessage(aggregate, messageName, correlationId)` disambiguates BETWEEN waiting occurrences of the same message within one workflow (e.g. one catch event per ordered item). Whether the BPMN model has to be prepared for it, and how the id is matched against the waiting occurrence, is BPMS-specific (see below).
 
 ## Idempotency
 
 - **With a correlation id** the operation deduplicates: scheduling the same correlation twice is a no-op, and some BPMS additionally reject redelivered publishes engine-side.
-- **Without one there is deliberately NO deduplication** — the same message may legitimately arrive multiple times over an instance's lifetime. Consequence: a crash between dispatch and acknowledgement may correlate twice (at-least-once); model catch events idempotently or use correlation ids where this matters.
+- **Without one there is NO deduplication**, on purpose: the same message may legitimately arrive several times over a workflow's lifetime. As a consequence, a crash between dispatch and acknowledgement may correlate twice (at-least-once). Model catch events idempotently or use correlation ids where this matters.
 
 ## Starting a workflow by message
 

@@ -2,7 +2,7 @@
 
 A *BPMS adapter* connects VanillaBP to a concrete business process management system. Your business code never
 depends on it: you add the adapter as a dependency, configure it below `vanillabp.adapters.<id>` and reference it
-in `vanillabp.prioritized-adapters` — everything else stays identical across all BPMS. Several adapters may be
+in `vanillabp.prioritized-adapters`. Everything else stays identical across all BPMS. Several adapters may be
 active at the same time, which is the basis of [BPMS migration](BPMS-migration).
 
 | BPMS | Adapter type | Characteristics | Documentation |
@@ -17,8 +17,8 @@ An up-to-date list is also published at [https://www.vanillabp.io](https://www.v
 
 Besides the BPMS adapter, an **extension** may take part in deploying your workflow modules: it sees the same BPMN
 models the adapter sees, may wire its own annotations against them and starts and stops alongside the adapter. The
-[VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the reference case — it needs to know
-which workflows and user tasks exist in order to show them.
+[VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the reference case: it needs to know
+which workflows and user tasks exist to show them.
 
 As a user of an extension you only add its dependency and configure it as its own documentation describes. Building
 one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model matching) is documented for
@@ -27,11 +27,11 @@ contributors in
 
 ### What is documented in the adapter's wiki?
 
-Everything which is specific to that BPMS — this wiki covers only what is identical everywhere:
+Everything which is specific to that BPMS. This wiki covers only what is identical everywhere:
 
 1. **Getting started:** the dependencies to add and the minimal configuration.
 1. **Configuration:** the adapter's own keys below `vanillabp.adapters.<id>.*` (and, where a key varies by scope,
-   below workflow module, workflow and task — see [Configure the adapters](Spring-Boot-integration#configure-the-adapters)).
+   below workflow module, workflow and task, see [Configure the adapters](Spring-Boot-integration#configure-the-adapters)).
 1. **[Workflow tasks](Workflow-tasks):** how a BPMN task is wired to a `@WorkflowTask` method in the model, how
    tasks are delivered and how the BPMS retries them.
 1. **[Message correlation](Message-correlation):** which technical correlation mechanism is used and what has to be

@@ -12,7 +12,7 @@ public void processPayment(final Ride ride) {
 
 ## The execution contract
 
-Whenever the BPMS delivers a task, VanillaBP runs the handler within one transaction: the workflow aggregate is loaded by its ID, the method is invoked with bound parameters and the aggregate is saved. You never manage the transaction or persistence yourself - and the same contract applies on every BPMS adapter and platform.
+Whenever the BPMS delivers a task, VanillaBP runs the handler within one transaction: the workflow aggregate is loaded by its ID, the method is invoked with bound parameters and the aggregate is saved. You never manage the transaction or persistence yourself, and the same contract applies on every BPMS adapter and platform.
 
 ## What happens when my handler throws?
 
@@ -22,13 +22,13 @@ There are exactly three outcomes:
 |---|---|---|---|
 | returns normally | completed | committed | the regular case |
 | throws `TaskException` | completed with a **BPMN error** (the exception's error code) | **committed** | expected business errors modeled as error boundary events in the BPMN |
-| throws anything else | **not** completed | **rolled back** | unexpected technical failures - the BPMS' retry semantics apply |
+| throws anything else | **not** completed | **rolled back** | unexpected technical failures, where the BPMS' retry semantics apply |
 
 Notes:
 
-- `TaskException` is *not* a failure: the error code routes the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this required `@Transactional(noRollbackFor = TaskException.class)` on the service - in version 2 the transaction is managed by VanillaBP and this behavior is built in; do not add your own `@Transactional` to `@WorkflowTask` methods.)
-- Any other exception rolls the transaction back - the aggregate stays untouched and the task remains open. What happens next is defined by the BPMS (typically a retry with the same task): see the adapter's documentation for its retry configuration. The contract "exception = retry, no partial state" is identical across all adapters.
-- Handlers on remote BPMS may be invoked *at least once* - write them idempotently (key completion on aggregate state, not on call count). Whether this applies is a property of the BPMS - see [your adapter's wiki](BPMS-adapters).
+- `TaskException` is *not* a failure: the error code routes the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this required `@Transactional(noRollbackFor = TaskException.class)` on the service. In version 2 the transaction is managed by VanillaBP and this behavior is built in, so do not add your own `@Transactional` to `@WorkflowTask` methods.)
+- Any other exception rolls the transaction back: the aggregate stays untouched and the task remains open. What happens next is defined by the BPMS (typically a retry with the same task), see the adapter's documentation for its retry configuration. The contract "exception = retry, no partial state" is identical across all adapters.
+- Handlers on remote BPMS may be invoked *at least once*, so write them idempotently (key completion on aggregate state, not on call count). Whether this applies is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
 
 ## Parameters
 
@@ -38,27 +38,27 @@ Beside the workflow aggregate (matched by type, no annotation) these parameter a
 |---|---|---|
 | `@TaskParam("name")` | any | a local variable mapped in the BPMN (input mapping) |
 | `@TaskId` | `String` | the BPMS-side ID of this task instance |
-| `@TaskEvent` | `TaskEvent.Event` | the event processed (`CREATED` on delivery; `CANCELED` when the open task's activity is canceled - see below) |
+| `@TaskEvent` | `TaskEvent.Event` | the event processed (`CREATED` on delivery, `CANCELED` when the open task's activity is canceled, see below) |
 | `@MultiInstanceIndex("element")` | `int` | the current index of the multi-instance iteration |
 | `@MultiInstanceTotal("element")` | `int` | the total number of iterations |
 | `@MultiInstanceElement("element")` | any | the current element (alternatively via `resolverBean`) |
 
-A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns - complete it later via `ProcessService#completeTask(...)` using that ID.
+A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID.
 
 ## Completing and canceling asynchronous tasks
 
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
 
-- **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and on remote BPMS the actual completion runs AFTER your commit (transaction-outbox pattern) - a rollback takes the completion with it, on every BPMS.
-- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order - the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured; the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails - it never guesses another BPMS.
+- **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and on remote BPMS the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it, on every BPMS.
+- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails. It never guesses another BPMS.
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
-- **Already completed:** the operation is a no-op logged as a warning - calling `completeTask` twice (e.g. after a retry) is safe.
+- **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe.
 
-`@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`; when the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event - methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
+`@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
 
 ## User tasks
 
-`@WorkflowTask` methods may also be wired to BPMN USER tasks - as **optional notification handlers**: the method is invoked when the task is CREATED (e.g. to send an email or feed an own task list) and receives the task's ID via `@TaskId` - the handle for completing or canceling the task later:
+`@WorkflowTask` methods may also be wired to BPMN USER tasks, as optional notification handlers: the method is invoked when the task is CREATED (e.g. to send an email or feed an own task list) and receives the task's ID via `@TaskId`, the handle for completing or canceling the task later:
 
 ```java
 @WorkflowTask(taskDefinition = "approveRequest")
@@ -68,10 +68,10 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 }
 ```
 
-- **Task definition by convention:** which BPMN attribute of a user task carries the task definition is BPMS-specific (typically the form reference) - see [your adapter's wiki](BPMS-adapters).
-- **Optional:** a user task without a handler is fine - it is processed through forms/task lists (e.g. the VanillaBP Business Cockpit); the wiring validation does not complain.
-- **Never completes on return:** business code completes the task with `processService.completeUserTask(aggregate, taskId)` or cancels it by BPMN error with `cancelUserTask(aggregate, taskId, errorCode)` - same rules as completing asynchronous tasks (transaction required, BPMS located by probing, `TaskNotFoundException`, idempotent no-op if already completed).
-- **Do not throw `TaskException` in notification handlers** - there is nothing to complete by BPMN error at creation/cancellation time; use `cancelUserTask` instead.
+- **Task definition by convention:** which BPMN attribute of a user task carries the task definition is BPMS-specific (typically the form reference), see [your adapter's wiki](BPMS-adapters).
+- **Optional:** a user task without a handler is fine. It is processed through forms or task lists (e.g. the VanillaBP Business Cockpit), and the wiring validation does not complain.
+- **Never completes on return:** business code completes the task with `processService.completeUserTask(aggregate, taskId)` or cancels it by BPMN error with `cancelUserTask(aggregate, taskId, errorCode)`. The rules are those of completing asynchronous tasks (transaction required, BPMS located by probing, `TaskNotFoundException`, idempotent no-op if already completed).
+- **Do not throw `TaskException` in notification handlers.** There is nothing to complete by BPMN error at creation or cancellation time, so use `cancelUserTask` instead.
 
 ## Wiring validation at startup
 

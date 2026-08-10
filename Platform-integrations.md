@@ -8,4 +8,4 @@ Currently supported platforms are:
 
 *Not to be confused with BPMS adapters:* a platform integration binds VanillaBP to the runtime platform of your
 application (dependency injection, configuration, transactions), while a [BPMS adapter](BPMS-adapters) binds it to
-a concrete workflow engine. Every adapter runs on every supported platform.
+a concrete workflow engine. Every adapter runs on every platform listed above.

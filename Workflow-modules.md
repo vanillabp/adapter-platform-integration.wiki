@@ -1,13 +1,13 @@
 ## What is a workflow module?
 
-For each use case, the BPMN model and its implementation form a unit called a *workflow module*. A simple application may consist of only one workflow module. Typically, an application consists of multiple workflow modules, each representing a distinct use case.  
+For each use case, the BPMN model and its implementation form a unit called a *workflow module*. A simple application consists of a single workflow module. Typically, an application has several, each representing a distinct use case.  
 
-Examples include different workflows of a taxi ride, such as the main ride workflow and secondary workflows like changing the pickup time or canceling the ride.  
+Take a taxi ride: the ride itself is the main workflow, while changing the pickup time or canceling the ride are secondary ones.  
 
-In terms of hexagonal architecture, each use case should interact with others through interfaces, if interaction is required at all. It is therefore up to you to decide which parts of your application form independent workflow modules.  
-*Rule of thumb: If different teams could implement the use cases independently, they should be separate workflow modules.*
+In hexagonal architecture, use cases interact through interfaces — if they interact at all. Which parts of your application form independent workflow modules is therefore your decision.  
+*Rule of thumb: if different teams could implement two use cases independently, they belong to separate workflow modules.*
 
-To encapsulate a workflow module in its runtime environment (e.g. a Spring Boot container or a Jakarta EE application server), all required configuration and dependencies are bundled as if it were a standalone application. For this reason, each workflow module should be an independent Maven or Gradle module (JAR) containing its own classes and resources (e.g. BPMN files).
+A workflow module bundles everything it needs to run in its environment (e.g. a Spring Boot container or a Jakarta EE application server) — configuration and dependencies alike — as if it were a standalone application. Each workflow module should therefore be an independent Maven or Gradle module (JAR) carrying its own classes and resources (e.g. BPMN files).
 
 *Hint:* Encapsulation at the workflow-module level does **not** imply separation at runtime. Runtime isolation depends on the platform.
 
@@ -16,24 +16,24 @@ To encapsulate a workflow module in its runtime environment (e.g. a Spring Boot 
 ## What is a workflow module good for?
 
 1. **Encapsulation:**  
-   A workflow module must not directly interact with other workflow modules. Instead, interaction happens via well-defined APIs. The workflow-module concept makes this separation explicit and forces you to think about clear boundaries between use cases. This improves application stability, since changes to one use case are less likely to affect others. This is a core goal of hexagonal architecture.
+   A workflow module never interacts with another one directly, only through well-defined APIs. The concept makes that boundary explicit and forces you to think about where one use case ends and the next one begins. Changes to one use case are then less likely to break another — a core goal of hexagonal architecture.
 
 1. **Avoiding name clashes:**  
-   When multiple teams develop multiple processes, BPMN object names (process IDs, event names, etc.) may accidentally collide. Traditionally, this requires inter-team coordination. Workflow modules eliminate this by mapping names to a dedicated scope of visibility (e.g. via multi-tenancy) or by transparently prefixing them to avoid clashes.
+   When several teams build several processes, BPMN identifiers (process IDs, message names, etc.) collide sooner or later. Traditionally, that calls for coordination between teams. Workflow modules remove the need: identifiers are mapped to a dedicated scope of visibility (e.g. multi-tenancy) or transparently prefixed.
 
 1. **Scopes of visibility:**  
-   Some BPMSs support scopes of visibility. Each workflow module can map to its own scope. For DevOps teams, this allows users to see only the workflows they are responsible for, which simplifies operations.
+   Some BPMS support scopes of visibility, and each workflow module maps to its own. Operators then see only the workflows they are responsible for, which simplifies their daily business.
 
 1. **Runtime separation:**  
-   A workflow module may be isolated at runtime using a dedicated classloader. Whether this is possible depends on the platform used with VanillaBP. Currently, no platform supports this, but it may be introduced in the future.
+   A workflow module may be isolated at runtime by a dedicated classloader. Whether that is possible depends on the platform VanillaBP runs on: currently none of them does it, but this may change.
 
 ---
 
 ## Do I need to define a workflow module?
 
-Yes. A workflow module is required for communication with the underlying BPMS. At a minimum, your entire business process application forms a single workflow module. This concept exists in other systems for similar reasons (e.g. Kafka uses consumer group IDs for coordination).
+Yes. Communication with the underlying BPMS needs one. At a minimum, your entire business process application forms a single workflow module. Other systems know the same idea for similar reasons — Kafka's consumer group IDs, for example.
 
-If your application covers multiple business use cases, it is up to you whether to split them into separate workflow modules. However, for readability and maintainability, you should strongly consider introducing modules with clearly defined boundaries (internal APIs, etc.). If this aligns with your mental model, you can mark those modules as workflow modules.
+If your application covers several business use cases, splitting them into separate workflow modules is your decision. For readability and maintainability you should introduce modules with clearly defined boundaries (internal APIs and the like) anyway — and wherever that matches your mental model, mark them as workflow modules.
 
 ---
 
@@ -41,7 +41,7 @@ If your application covers multiple business use cases, it is up to you whether 
 
 ### Maven / Gradle
 
-Each workflow module is an independent Maven or Gradle module (JAR). If the module represents only a single use case rather than the entire application (e.g. in a multi-module setup), the following rules should be followed:
+Each workflow module is an independent Maven or Gradle module (JAR). If it represents a single use case rather than the entire application (e.g. in a multi-module setup), follow these rules:
 
 1. Only add dependencies required to satisfy the compiler. Runtime dependencies must be provided by the main application module.
 1. Runtime dependencies used exclusively for tests must have scope `test`.
@@ -56,7 +56,7 @@ Each workflow module is an independent Maven or Gradle module (JAR). If the modu
 
 Each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name clashes. Choose an ID that clearly names the use case implemented by the module.
 
-The workflow module ID is visible to users in certain contexts (e.g. DevOps teams). Therefore, it should not only uniquely identify the module but also convey its purpose without requiring additional context. Abbreviations are sometimes unavoidable; in that case, use a well-known prefix that provides sufficient context. This helps people unfamiliar with the abbreviation find the relevant documentation within your organization.
+The ID is visible to people in some contexts (e.g. to operators). It should therefore not only identify the module uniquely but also convey its purpose without further context. Where abbreviations are unavoidable, combine them with a prefix well known in your organization, so that people unfamiliar with the abbreviation can still find the documentation behind it.
 
 Examples for the use case *loan approval* in the *online banking* department:
 
@@ -65,7 +65,7 @@ Examples for the use case *loan approval* in the *online banking* department:
 1. *onlinebanking-la* — context prefix with shortcut `la`, which must be well known within the online banking team  
 1. *ob-la* — shortcuts `ob` (online banking) and `la` (loan approval), both of which must be well known within the organization  
 
-The workflow module ID must not contain characters that are unsupported by any involved system. Therefore, it is recommended to use only alphanumeric characters, hyphens, and underscores. Relevant systems include:
+The ID must not contain characters any of the involved systems rejects — stick to alphanumeric characters, hyphens and underscores. The systems involved are:
 
 1. *File system:* The ID may be used as a directory name.
 1. *BPMS tenant ID:* The ID may be used as a tenant identifier in the BPMS.
@@ -75,8 +75,8 @@ The workflow module ID must not contain characters that are unsupported by any i
 
 ## How name clashes are avoided
 
-Two workflow modules may legitimately use the same BPMN process id, message name or task definition — something has to
-scope them apart. Which mechanism is used is **configured per adapter** and resolvable per workflow module and workflow:
+Two workflow modules may legitimately use the same BPMN process id, message name or task definition, so something has
+to scope them apart. Which mechanism is used is **configured per adapter** and resolvable per workflow module and workflow:
 
 ```yaml
 vanillabp:
@@ -92,8 +92,8 @@ vanillabp:
 
 | Mode | What happens |
 |---|---|
-| `by-adapter` | **the default** — the BPMS' own isolation is used. Camunda 7 and Camunda 8 deploy a workflow module under a *tenant* named after the module (the name can be overridden with the adapter's `tenant-id`). A BPMS without such a mechanism rejects this mode at startup and names the alternatives. |
-| `use-prefix` | VanillaBP **prefixes the identifiers** with the workflow module id before they reach the BPMS and strips the prefix off again on the way back. No tenant is involved — which is the point: BPMS vendors license per tenant. |
+| `by-adapter` | **the default:** the BPMS' own isolation is used. Camunda 7 and Camunda 8 deploy a workflow module under a *tenant* named after the module (the name can be overridden with the adapter's `tenant-id`). A BPMS without such a mechanism rejects this mode at startup and names the alternatives. |
+| `use-prefix` | VanillaBP **prefixes the identifiers** with the workflow module id before they reach the BPMS and strips the prefix off again on the way back. No tenant is involved, which is the point: BPMS vendors license per tenant. |
 | `none` | nothing is scoped: you guarantee that your identifiers are unique across all of your workflow modules. |
 
 ### What prefixing does — and what it does not
@@ -115,15 +115,15 @@ is an anti-pattern. If you do it deliberately, switch that part off with
 `prefix-task-definitions-per-process: false` (the module part always stays).
 
 Two guardrails protect you at startup: a workflow module id must not contain `__`, and two different processes must
-not end up under the same prefixed identifier — both fail the boot naming what to rename. Note also that not every
-identifier needs prefixing on every BPMS; each [adapter's wiki](BPMS-adapters) documents what it rewrites and why
-(Camunda 7, for example, leaves task definitions alone because they are process-local there).
+not end up under the same prefixed identifier. Both fail the boot naming what to rename. Not every identifier needs
+prefixing on every BPMS either: each [adapter's wiki](BPMS-adapters) documents what it rewrites and why (Camunda 7,
+for example, leaves task definitions alone because they are process-local there).
 
 ### Changing the mode later is a BPMS migration
 
 Switching a running application from `by-adapter` to `use-prefix` is **not** a configuration change: the identifiers
 the BPMS knows would change, and workflows started earlier would no longer be found. Use VanillaBP's
-[BPMS migration](BPMS-migration#leaving-tenants-behind) instead — a second adapter id which differs only in this
+[BPMS migration](BPMS-migration#leaving-tenants-behind) instead: a second adapter id which differs only in this
 setting.
 
 ## Where VanillaBP looks for BPMN files
@@ -135,7 +135,7 @@ The BPMN files of a workflow module are read from a *resources location*, which 
 | several workflow modules, or a single one shipped as its own artifact | `classpath*:<workflow-module-id>/processes/<adapter-id>` |
 | exactly one workflow module, declared by the application's MAIN artifact | `classpath*:processes/<adapter-id>` |
 
-The location is **adapter-specific** on purpose: BPMN models usually carry BPMS-specific attributes, and keeping one directory per adapter is what makes a later [BPMS migration](BPMS-migration) (both BPMS running side by side) possible without touching the files. The adapter ID directory is the ID, not the type — during a migration `processes/camunda7` and `processes/camunda8` (or `processes/old-bpms` and `processes/new-bpms`) sit next to each other.
+The location is **adapter-specific** on purpose: BPMN models usually carry BPMS-specific attributes, and keeping one directory per adapter is what makes a later [BPMS migration](BPMS-migration) (both BPMS running side by side) possible without touching the files. The adapter ID directory carries the ID, not the type: during a migration `processes/camunda7` and `processes/camunda8` (or `processes/old-bpms` and `processes/new-bpms`) sit next to each other.
 
 Deviating from the convention is a matter of one property, resolved in this order:
 
@@ -147,18 +147,18 @@ If a location contains no BPMN file, booting is not aborted (the module may deli
 
 ## Configuration
 
-On common application platforms such as Spring Boot or Quarkus, application configuration is typically stored in property files (e.g. `application.yaml`). Usually, there are environment-specific properties (local, development, production) and properties shared across all environments. A runtime *profile* selects the active configuration (e.g. `java -Dspring.profiles.active=prod`), and profile-specific files (e.g. `application-prod.yaml`) add or override common properties.
+Application platforms such as Spring Boot or Quarkus keep their configuration in property files (e.g. `application.yaml`): some properties are shared across all environments, others are specific to one (local, development, production). A runtime *profile* selects the active configuration (e.g. `java -Dspring.profiles.active=prod`), and profile-specific files (e.g. `application-prod.yaml`) add to or override the common ones.
 
-Since a workflow module is effectively an encapsulated application for a specific use case, configuration used exclusively by that module should remain within the workflow module. Otherwise, configuration becomes scattered across multiple Maven or Gradle modules, making it harder to understand and maintain.
+Since a workflow module is an encapsulated application for one use case, configuration used only by that module should stay inside it. Otherwise the configuration of a use case is scattered across Maven or Gradle modules and becomes hard to understand and maintain.
 
-VanillaBP platform integrations extend the default configuration mechanism to load additional property files bundled with the workflow module. Instead of the `application` prefix, the workflow module ID is used as the file name. Profiles are supported as well. Examples:
+VanillaBP platform integrations extend the platform's configuration mechanism to load additional property files shipped with the workflow module. Such a file is named after the workflow module ID instead of `application`. Profiles work as usual. Examples:
 
 - `loan-approval.properties`
 - `loan-approval-prod.properties`
 - `loan-approval.yaml`
 - `loan-approval-prod.yaml`
 
-All properties required only by the *loan approval* workflow module should be placed in one of these files. If a property is derived from a common property (e.g. a URL where only the hostname differs between environments), property substitution can be used:
+Every property only the *loan approval* workflow module needs belongs in one of these files. Properties derived from a common one (e.g. a URL whose hostname differs per environment) are built by substitution:
 
 - `application-prod.yaml`:
   ```yaml

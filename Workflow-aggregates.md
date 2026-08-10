@@ -2,7 +2,7 @@
 
 ## What is an "Aggregate"?
 
-Typically, a workflow requires data to fulfill its purpose, such as customer IDs, order IDs, items ordered. Additionally, during processing new data appears - e.g. like the shipping status. This data has a 1:1 relationship with a particular workflow instance (i.e. a running BPMN process). The VanillaBP SPI uses one dedicated entity per workflow to store this data. In terms of DDD, this entity is called an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
+A workflow needs data to fulfill its purpose: customer IDs, order IDs, the items ordered. More data appears while it runs — the shipping status, for example. All of it has a 1:1 relationship to one workflow (i.e. a running BPMN process), and the VanillaBP SPI stores it in one dedicated entity per workflow. In terms of DDD, that entity is an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
 
 ```java
 @Entity
@@ -19,7 +19,7 @@ public class Order {
 }
 ```
 
-When using JPA for persistence, the aggregate may be split into multiple sub-entities (e.g. one-to-many or many-to-one relationships), but the workflow aggregate root remains the entity directly associated with the workflow:
+When you use JPA for persistence, the aggregate may be split across several sub-entities (e.g. one-to-many or many-to-one relationships), but the aggregate root stays the entity directly associated with the workflow:
 
 ```java
 @Entity
@@ -52,17 +52,17 @@ public class Order {
 }
 ```
 
-*Heads up:* In this example, JPA is used to define the entities. This is not a requirement by VanillaBP. Any Java class can be used, and any persistence technology. The section [Aggregate persistence](#aggregate-persistence) provides details about this.
+*Heads up:* the example defines its entities with JPA, but VanillaBP does not require it. Any Java class and any persistence technology will do. See [Aggregate persistence](#aggregate-persistence) for details.
 
 ## Why is this concept used in VanillaBP?
 
-BPM systems need data to make decisions while running a workflow. For example, if a BPMN model provides two paths after a customer's payment, the BPMS needs to know which path to take. This information is maintained by the application processing the business events (e.g., payment successfully completed) and must be passed to the BPMS. Different BPMS provide different mechanisms for this — some use a list of attributes, others an object tree per workflow.  
+BPM systems need data to make decisions while running a workflow. If a BPMN model provides two paths after a customer's payment, for example, the BPMS has to know which one to take. The application processing the business events (e.g. payment completed) owns that information and has to pass it to the BPMS. Each BPMS offers its own mechanism for this — a list of attributes here, an object tree per workflow there.  
 
-Since the goal of VanillaBP is to follow hexagonal architecture, a generic, consistent way to handle this data is required.  
+VanillaBP follows hexagonal architecture and therefore needs one generic, consistent way of handling this data.  
 
-This is where the concept of the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data needed to run a workflow. And there’s already a well-known way to handle such data structures: entities. This is also the way how typical applications (without a BPMS) store data.  
+This is where the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data a workflow needs. Handling such data structures is a solved problem, namely entities, the very same way applications without a BPMS store their data.  
 
-VanillaBP leverages this by using the same entities for persistence. In the spirit of hexagonal architecture, adapters handle the specifics of synchronizing domain data with the BPMS as needed, while the data remains owned by the application as if no BPMS were involved. In BPMN, conditions are defined by BPMS specific expressions. Those expressions refer to the attributes of the aggregate:
+VanillaBP uses those entities for persistence. In the spirit of hexagonal architecture the adapters deal with synchronizing the data to the BPMS wherever that is needed, while the data stays owned by the application as if no BPMS were involved. Conditions in BPMN are BPMS-specific expressions, and they refer to the aggregate's attributes:
 
 1. *JUEL:*
     1. `${orderId}`
@@ -75,15 +75,15 @@ VanillaBP leverages this by using the same entities for persistence. In the spir
 
 ## Persistence technologies supported
 
-Aggregates may be created when needed, loaded when accessed, and saved when changed by the application. However, there are situations where VanillaBP has to handle this on behalf of the application.  
+Your application creates aggregates when needed, loads them when accessed and saves them when changed. In some situations, though, VanillaBP has to do this on its behalf.  
 
-A typical scenario is when the BPMS reaches a service task and the associated code must be executed. VanillaBP handles this by automatically calling a method marked with `@WorkflowTask` and passing the aggregate as a parameter. To do so, VanillaBP needs to be able to **load** the aggregate.  
+The typical case: the BPMS reaches a service task and the code behind it has to run. VanillaBP calls the method annotated with `@WorkflowTask` and passes the aggregate as a parameter, which means it must be able to **load** the aggregate.  
 
-Other situations require VanillaBP to **write** the aggregate — for example, when starting a process, it must ensure that the aggregate's data is persisted before upcoming BPMN tasks.  
+Other situations require VanillaBP to **save** the aggregate. When starting a workflow, for example, its data has to be persisted before the first BPMN task runs.  
 
-Depending on the platform and persistence technology used, you may not need to care about this, as it is handled automatically by VanillaBP (e.g., Spring Boot + JPA). **Check your [supported platform](Platform-integrations) for out-of-the-box implementations!**  
+Depending on platform and persistence technology you may not have to care at all, because VanillaBP does it for you (e.g. Spring Boot + JPA). **Check your [platform integration](Platform-integrations) for out-of-the-box implementations.**  
 
-If your persistence technology is not currently supported, you must provide a component (Spring bean / CDI bean) implementing the interface `io.vanillabp.integration.spi.AggregatePersistenceAware<A>`, which is specific to the given aggregate:
+If your persistence technology is not supported yet, provide a component (Spring bean / CDI bean) implementing the interface `io.vanillabp.integration.spi.AggregatePersistenceAware<A>` for the aggregate in question:
 
 ```java
 public interface AggregatePersistenceAware<A> {
@@ -96,23 +96,23 @@ public interface AggregatePersistenceAware<A> {
 }
 ```
 
-All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added — implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID` — validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null` — the serialized `String` is then passed through unchanged.
+All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added. Implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID`, validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null`, and the serialized `String` is passed through unchanged.
 
-This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`) — no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
+This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`), so no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
 
 ## Decoupling BPMN from the data model
 
-As mentioned earlier, BPM systems need data to make decisions while executing a workflow. As shown in the examples in [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp), BPMN expressions can directly reference attributes of an aggregate. While this works, it tightly couples your application’s data model to the BPMN. In effect, you create a contract between your code and the process definition that must be kept in sync. This is usually fine during the initial implementation, but it becomes problematic once requirements change.
+As shown in [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp), BPMN expressions can reference the attributes of an aggregate directly. That works, but it couples your application's data model tightly to the BPMN: you create a contract between your code and the process definition which has to be kept in sync. During the initial implementation this is fine. It becomes a problem once requirements change.
 
-Consider a process for packaging items for shipment. For years, your shipping partner only distinguished between *normal* and *big* packages. Your aggregate therefore contains a property `boolean bigItem`, and the BPMN uses expressions like `${bigItem}` and `${not bigItem}` to route the flow. This works well — until the pricing model changes and the shipping partner now differentiates between *normal*, *medium*, and *big* packages.
+Consider a process packaging items for shipment. For years your shipping partner distinguished *normal* from *big* packages only. Your aggregate therefore has a property `boolean bigItem`, and the BPMN routes the flow by expressions like `${bigItem}` and `${not bigItem}`. This works well — until the pricing model changes and the shipping partner starts to differentiate between *normal*, *medium* and *big* packages.
 
-Since you already know the item sizes, you update your aggregate from `boolean bigItem` to `ItemSize size`, where `ItemSize` is an enum with values `Normal`, `Medium`, and `Big`. Updating the database is straightforward, for example using a changeset in [Liquibase](https://www.liquibase.com/). But what about running workflows?
+Since you know the item sizes anyway, you change your aggregate from `boolean bigItem` to `ItemSize size`, where `ItemSize` is an enum with the values `Normal`, `Medium` and `Big`. Updating the database is straightforward, e.g. by a changeset in [Liquibase](https://www.liquibase.com/). But what about the workflows already running?
 
-When you roll out the new version of your software, there will likely be orders already in progress. Their active workflows still expect the old attribute `bigItem`. At this point, you start hoping that your BPMS supports process data migrations. Unfortunately, this is neither standardized nor easy to use. Typically, you must stop BPMN processing, deploy the new software version, migrate existing workflow instances, and then resume execution—assuming your BPMS supports all of this. **This procedure is error-prone and should be avoided.**
+When you roll out the new version of your software, orders will be in progress and their workflows still expect the old attribute `bigItem`. At this point you start hoping that your BPMS supports migrating workflow data. Unfortunately that is neither standardized nor easy to use: typically you have to stop BPMN processing, deploy the new version, migrate the existing workflows and resume execution afterwards, assuming your BPMS supports all of this. **The procedure is error-prone and should be avoided.**
 
-The problem can be avoided by rethinking what kind of data a BPMS actually needs to execute a workflow. In practice, it only needs boolean decisions. Every gateway boils down to the question: *“Should this specific path be taken?”*. An exclusive gateway with three outgoing paths represents three such decisions.
+You avoid the problem by rethinking what kind of data a BPMS needs to execute a workflow. In practice it needs boolean decisions only: every gateway boils down to the question *"should this path be taken?"*. An exclusive gateway with three outgoing paths represents three such decisions.
 
-Instead of referencing raw aggregate properties, you can express these decisions explicitly by adding getters to your aggregate:
+Instead of referencing raw aggregate properties, express those decisions explicitly by adding getters to your aggregate:
 
 ```java
 public class Order {
@@ -124,7 +124,7 @@ public class Order {
 }
 ```
 
-Your BPMN then references these getters, for example `${shippedAsNormalItem}`. When you later switch the data model to use `ItemSize`, the change becomes trivial:
+Your BPMN then references those getters, e.g. `${shippedAsNormalItem}`. Switching the data model to `ItemSize` later becomes trivial:
 
 ```java
 public class Order {
@@ -137,9 +137,9 @@ public class Order {
 }
 ```
 
-As you can see, the existing BPMN expression ${shippedAsNormalItem} continues to work, even though the underlying data model has changed. At the same time, the decision logic in your BPMN becomes more readable and intention-revealing. **We strongly recommend using this simple technique.**
+The existing BPMN expression `${shippedAsNormalItem}` keeps working although the underlying data model changed. On top of that, the decision logic in your BPMN becomes readable and intention-revealing. **We strongly recommend this simple technique.**
 
-However, there is one exception to this pattern when it comes to BPMN *multi-instance* constructs. Some BPMS are satisfied with a simple number that defines how many times a *multi-instance* task should be executed. To use an expression like `${numberOfItems}` in BPMN, the following getter is sufficient:
+There is one exception to the pattern: BPMN *multi-instance* constructs. Some BPMS are satisfied with a plain number defining how often a *multi-instance* task is executed. For an expression like `${numberOfItems}` this getter is sufficient:
 
 ```java
 public class Order {
@@ -150,7 +150,7 @@ public class Order {
 }
 ```
 
-Other BPMS require an actual collection to work with. To use an expression like `${itemIds}` in BPMN, you can expose a getter returning a list:
+Other BPMS require an actual collection to work with. For an expression like `${itemIds}` expose a getter returning a list:
 
 ```java
 public class Order {
@@ -164,7 +164,7 @@ public class Order {
 }
 ```
 
-When this approach is used to drive a BPMN *multi-instance embedded subprocess*, you may need to evaluate expressions against individual items, for example `${orderItems[1].shippedAsNormalItem}`. In this case, it is recommended to introduce dedicated data transfer objects (DTOs) and mappers:
+If this drives a BPMN *multi-instance embedded subprocess*, expressions may have to be evaluated against individual items, e.g. `${orderItems[1].shippedAsNormalItem}`. Introduce dedicated data transfer objects (DTOs) and mappers for that:
 
 ```java
 public class Order {
@@ -189,24 +189,24 @@ public class Order {
 }
 ```
 
-This keeps the BPMN expressions stable and intention-revealing, while preventing the workflow from depending directly on internal domain model details.
+This keeps the BPMN expressions stable and intention-revealing, and it keeps the workflow from depending on the details of your domain model.
 
 ## Fine-grained control over attributes synchronized to the BPMS
 
-**Whether an aggregate is synchronized at all — and what "synchronized" even means — is the [BPMS adapter's](BPMS-adapters) business.** As long as your aggregate carries no sync-specific annotation, the adapter decides: some BPMS read the aggregate directly while evaluating BPMN expressions and need nothing handed over, others can only work with what VanillaBP gives them. Look it up in [your adapter's wiki](BPMS-adapters) — it also documents when the data is handed over and what the BPMS does with it.
+**Whether an aggregate is synchronized at all, and what "synchronized" even means, is the [BPMS adapter's](BPMS-adapters) business.** As long as your aggregate carries no sync-specific annotation, the adapter decides: some BPMS read the aggregate directly while evaluating BPMN expressions and need nothing handed over, others can only work with what VanillaBP gives them. Look it up in [your adapter's wiki](BPMS-adapters), which also documents when the data is handed over and what the BPMS does with it.
 
 **You take control with the first annotation.** As soon as one sync-specific annotation appears anywhere on the aggregate, the adapter's default steps back and your annotations decide.
 
-**If you annotate only attributes, the class' behavior is derived from them** — because naming some attributes only makes sense as a rule about the others:
+**If you annotate only attributes, the class' behavior is derived from them,** because naming some attributes only makes sense as a rule about the others:
 
-- attributes marked `@SyncWithBPMS` mean "share exactly these" — the class behaves as if it was annotated `@NoSyncWithBPMS`,
-- attributes marked `@NoSyncWithBPMS` mean "share everything but these" — the class behaves as if it was annotated `@SyncWithBPMS`.
+- attributes marked `@SyncWithBPMS` mean "share exactly these", so the class behaves as if it was annotated `@NoSyncWithBPMS`,
+- attributes marked `@NoSyncWithBPMS` mean "share everything but these", so the class behaves as if it was annotated `@SyncWithBPMS`.
 
-Mixing both annotations on the attributes of a class that is not annotated itself has no such reading — is the rest shared or not? VanillaBP does not guess: **the application does not start** and the message names the class, the conflicting attributes and the fix (annotate the class explicitly). The check runs at startup for every workflow aggregate and every nested type reachable from it, so you learn about it on the next boot and not when a workflow reaches a sync point.
+Mixing both annotations on the attributes of a class that is not annotated itself has no such reading: is the rest shared or not? VanillaBP does not guess. The application does not start, and the message names the class, the conflicting attributes and the fix (annotate the class explicitly). The check runs at startup for every workflow aggregate and every nested type reachable from it, so you learn about it on the next boot and not when a workflow reaches a sync point.
 
-One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute (see [the workflow aggregate's ID](#the-workflow-aggregates-id)). That is how VanillaBP finds the workflow again — it cannot be excluded.
+One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute (see [the workflow aggregate's ID](#the-workflow-aggregates-id)). That is how VanillaBP finds the workflow again, so it cannot be excluded.
 
-To minimize the amount of data stored in the BPMS and to decouple your BPMN model from your software as much as possible, you should synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for this purpose:
+To minimize the data stored in the BPMS and to decouple your BPMN model from your software as far as possible, synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for that:
 
 ```java
 @SyncWithBPMS // share everything of this aggregate ...
@@ -221,7 +221,7 @@ public class Order {
 }
 ```
 
-The example explicitly excludes selected values from synchronization. Next example is a good fit if you want to follow the guidelines described in [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), since it explicitly includes values to synchronization:
+The example above excludes selected values from synchronization explicitly. The next one fits better if you follow [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model), because it includes the values to be synchronized explicitly:
 
 ```java
 @NoSyncWithBPMS
@@ -235,7 +235,7 @@ public class Order {
 }
 ```
 
-**Every attribute inherits the behavior of its owner** until you override it: an attribute of the aggregate inherits from the aggregate class (which in turn inherits from the adapter's default), a nested object's attributes inherit from the attribute holding them, and a collection's elements inherit from the collection. A DTO carrying no annotation therefore behaves exactly like the attribute it is used for — it is never "fully shared" on its own account. Annotating the DTO class itself overrides that wherever the DTO is used — and so does the behavior derived from its own attributes, since every type decides its base behavior the same way as the aggregate does. This is how you reduce synchronization to the bare minimum:
+**Every attribute inherits the behavior of its owner** until you override it: an attribute of the aggregate inherits from the aggregate class (which in turn inherits from the adapter's default), a nested object's attributes inherit from the attribute holding them, and a collection's elements inherit from the collection. A DTO carrying no annotation therefore behaves exactly like the attribute it is used for, never "fully shared" on its own account. Annotating the DTO class itself overrides that wherever the DTO is used, and so does the behavior derived from its own attributes, since every type decides its base behavior the same way as the aggregate does. This is how you reduce synchronization to the bare minimum:
 
 ```java
 @NoSyncWithBPMS
@@ -265,7 +265,7 @@ public class Order {
 }
 ```
 
-This results in a data structure similar to the following, which is what the BPMS is given:
+The BPMS is then given a data structure along these lines:
 
 ```javascript
 {
@@ -288,10 +288,10 @@ This results in a data structure similar to the following, which is what the BPM
 
 ### What is shared, and when
 
-- **Attributes** are the readable JavaBean properties of your aggregate — including the intention-revealing getters recommended above; a getter's annotation wins over the annotation of a field of the same name.
+- **Attributes** are the readable JavaBean properties of your aggregate, including the intention-revealing getters recommended above. A getter's annotation wins over the annotation of a field of the same name.
 - **Values** are converted to plain types every BPMS understands: enums become their name, `java.time` values / UUIDs and similar JDK types their string form, collections and arrays become lists, nested objects become maps.
-- **Cycles are cut, not followed.** The bidirectional relations ordinary entities have (`order` → `item` → `order`) are the normal case: an object already on the current path is replaced by a harmless reference (its type and identity) instead of being expanded again — which would repeat the entire subtree once per nesting level. Independently of that, nesting is followed at most ten levels deep (a workflow aggregate is not a graph database).
-- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), **the end of a `@WorkflowTask` method** (the task is reported as completed, or as a BPMN error), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point — a changed-values-only optimization is deliberately not done (it would make the BPMS' copy a second source of truth). The sync point at the end of a `@WorkflowTask` matters most for a gateway placed right behind that task: it evaluates what the method produced.
+- **Cycles are cut, not followed.** The bidirectional relations ordinary entities have (`order` → `item` → `order`) are the normal case: an object already on the current path is replaced by a harmless reference (its type and identity) instead of being expanded again, which would repeat the entire subtree once per nesting level. Independently of that, nesting is followed at most ten levels deep (a workflow aggregate is not a graph database).
+- **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), **the end of a `@WorkflowTask` method** (the task is reported as completed, or as a BPMN error), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point. A changed-values-only optimization is not done on purpose, because it would make the BPMS' copy a second source of truth. The sync point at the end of a `@WorkflowTask` matters most for a gateway placed right behind that task: it evaluates what the method produced.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
 

@@ -313,6 +313,19 @@ CALLING `ProcessService` still needs a transaction: `startWorkflow`, `completeTa
 `completeUserTask`, `cancelUserTask` and `correlateMessage` require an active one (the read-only viewer methods do
 not).
 
+**Keeping the version-1 annotation is valid too.** The startup check accepts a rollback rule that excludes
+`TaskException`, so the version-1 line `@Transactional(noRollbackFor = TaskException.class)` boots and behaves as
+before. What fails the boot is an annotation joining VanillaBP's transaction WITHOUT such a rule, because a
+`TaskException` would then discard the aggregate changes instead of committing them. The check also reports an
+annotation inherited from a superclass or an interface and one hidden inside a custom annotation of yours. If the
+annotation sits on a bean the handler CALLS, no startup check can see it and the task fails at runtime with a message
+naming the workflow, the task and the same two remedies. See
+[Workflow tasks](Workflow-tasks#your-own-transaction-annotation-breaks-this-contract).
+
+A `javax.transaction.Transactional` carried over from Spring Boot 2 is honored by neither Spring Framework 7 nor
+Quarkus 3. It does not break the contract, it simply does nothing, and VanillaBP warns about it at startup so the
+transaction boundary you believe in does not stay imaginary.
+
 ### Hand-written `ProcessService` / `AggregatePersistenceAware` implementations
 
 Both interfaces gained methods, and both made them `default` so this does not break again:

@@ -30,6 +30,16 @@ Notes:
 - Any other exception rolls the transaction back: the aggregate stays untouched and the task remains open. What happens next is defined by the BPMS (typically a retry with the same task), see the adapter's documentation for its retry configuration. The contract "exception = retry, no partial state" is identical across all adapters.
 - Handlers on remote BPMS may be invoked *at least once*, so write them idempotently (key completion on aggregate state, not on call count). Whether this applies is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
 
+### Your own transaction annotation breaks this contract
+
+The three outcomes above hold as long as VanillaBP owns the transaction of the handler. A transaction annotation of your application joins that transaction, and its interceptor marks the transaction rollback-only the moment an exception passes it. A `TaskException` is an ordinary `RuntimeException` for the interceptor, so the aggregate changes VanillaBP promises to commit are gone. The mark cannot be cleared afterwards, neither in Spring nor in JTA, so VanillaBP cannot repair the situation. It makes it visible instead:
+
+- **The application does not boot** when a `@WorkflowTask` method is covered by `@Transactional` (Spring or `jakarta.transaction`) or by `@TransactionAttribute`, whether the annotation sits on the method, the class, a superclass, an interface or a custom annotation of yours carrying it. The message names the class, the method and the remedies. Methods calling `ProcessService` still need a transaction of their own, so annotate those instead of the whole class.
+- **A rollback rule excluding `TaskException` is accepted** instead of removing the annotation, which is what a VanillaBP 1 application already carries: `@Transactional(noRollbackFor = TaskException.class)` for the Spring annotation, `@Transactional(dontRollbackOn = TaskException.class)` for the `jakarta.transaction` one. A propagation that does not join an existing transaction (`REQUIRES_NEW`, `NEVER`, `NOT_SUPPORTED`) passes as well, because your rollback then stays inside your own transaction.
+- **The task fails with a guiding message** when the annotation sits on a bean the handler calls, where no startup check can see it. VanillaBP asks the transaction for its state after the handler ran and turns the silent data loss into an error naming the workflow module, the BPMN process, the task and the handler method. This also covers the case without any `TaskException`: a handler that catches the exception of a nested transactional call and returns normally would otherwise report the task as completed while nothing was persisted.
+
+`javax.transaction.Transactional` is honored by neither Spring Framework 7 nor Quarkus 3 since the move to the Jakarta namespace. It declares no transaction boundary at all, so it does not break the contract, and VanillaBP logs a warning naming the method rather than failing the boot.
+
 ## Parameters
 
 Beside the workflow aggregate (matched by type, no annotation) these parameter annotations are bound per invocation:

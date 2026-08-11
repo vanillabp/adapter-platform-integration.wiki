@@ -213,25 +213,30 @@ The exact keys are the adapter's business, see the adapter wikis:
 ### Keeping workflow modules apart: choose a mode
 
 Version 1 isolated a workflow module by a BPMS tenant and let you switch that off per module (`use-tenants`).
-Version 2 makes it one explicit setting with three values, and its default is version 1's behavior, so an upgrade
-changes nothing unless you want it to:
+Version 2 makes it one explicit setting with three values:
 
 ```yaml
 vanillabp:
   adapters:
     camunda7:
-      name-clash-avoidance: by-adapter   # the DEFAULT: tenant per workflow module (version 1)
+      name-clash-avoidance: by-adapter   # tenant per workflow module (version 1's behavior)
       # name-clash-avoidance: use-prefix # no tenant, VanillaBP prefixes the identifiers
       # name-clash-avoidance: none       # nothing is scoped (the old 'use-tenants: false')
 ```
+
+If you configure nothing, the adapter's default applies: `by-adapter` for Camunda 7, so an upgrade changes nothing
+there, but `none` for Camunda 8, because a cluster without multi-tenancy rejects tenant ids and an unconfigured
+application should still boot. **A Camunda 8 application upgraded from version 1 therefore has to configure
+`by-adapter` to keep its tenants**. The adapter logs a WARN per workflow module as long as `none` applies, naming
+the alternatives.
 
 Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided) before switching to
 `use-prefix`: it changes the identifiers the BPMS sees, so it is a
 [migration](BPMS-migration#leaving-tenants-behind), not a property change. Two notes for upgraders:
 
 - **Camunda 8 users:** if you ran an early VanillaBP 2 version, its Camunda 8 adapter deployed everything into the
-  default tenant regardless of the module. With the default `by-adapter` your modules are deployed into a tenant
-  again, as in version 1. Set `none` if you want to keep the early-V2 behavior.
+  default tenant regardless of the module, which is what `none` does, so nothing changes for you unless you ask for
+  a tenant with `by-adapter` (only on a cluster with multi-tenancy enabled) or for prefixes with `use-prefix`.
 - **Process-Engine-API users:** that BPMS has no tenants, so `by-adapter` cannot work there. The adapter fails the
   boot until you choose `use-prefix` or `none`.
 

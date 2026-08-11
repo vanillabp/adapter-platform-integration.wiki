@@ -92,9 +92,23 @@ vanillabp:
 
 | Mode | What happens |
 |---|---|
-| `by-adapter` | **the default:** the BPMS' own isolation is used. Camunda 7 and Camunda 8 deploy a workflow module under a *tenant* named after the module (the name can be overridden with the adapter's `tenant-id`). A BPMS without such a mechanism rejects this mode at startup and names the alternatives. |
+| `by-adapter` | the BPMS' own isolation is used. Camunda 7 and Camunda 8 deploy a workflow module under a *tenant* named after the module (the name can be overridden with the adapter's `tenant-id`). A BPMS without such a mechanism rejects this mode at startup and names the alternatives. |
 | `use-prefix` | VanillaBP **prefixes the identifiers** with the workflow module id before they reach the BPMS and strips the prefix off again on the way back. No tenant is involved, which is the point: BPMS vendors license per tenant. |
 | `none` | nothing is scoped: you guarantee that your identifiers are unique across all of your workflow modules. |
+
+### What applies if you configure nothing
+
+The default belongs to the **adapter**, because what a BPMS can do out of the box differs:
+
+| Adapter | Default | Why |
+|---|---|---|
+| Camunda 7 | `by-adapter` | the engine is multi-tenant out of the box, so version 1's behavior keeps working |
+| Camunda 8 | `none` | a cluster started from the stock image has multi-tenancy switched off and rejects a deploy command carrying a tenant id, so `by-adapter` would fail the boot of an application which configured nothing |
+
+`none` protects nothing, so each adapter reports it at startup with a WARN per workflow module naming the options its
+BPMS offers instead. The warning is not a defect to silence by configuring something at random: if your identifiers
+really are unique across all workflow modules, `none` is a valid answer, and if they are not, the log line tells you
+which property to set.
 
 ### What prefixing does — and what it does not
 

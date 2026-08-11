@@ -98,17 +98,37 @@ vanillabp:
 
 ### What applies if you configure nothing
 
-The default belongs to the **adapter**, because what a BPMS can do out of the box differs:
+The default belongs to the **adapter**, and both Camunda adapters default to `none`:
 
 | Adapter | Default | Why |
 |---|---|---|
-| Camunda 7 | `by-adapter` | the engine is multi-tenant out of the box, so version 1's behavior keeps working |
+| Camunda 7 | `none` | the engine can isolate by a tenant, but a module may just as well get an engine of its own (`data-source-name`, `table-prefix`), so no mechanism is presumed |
 | Camunda 8 | `none` | a cluster started from the stock image has multi-tenancy switched off and rejects a deploy command carrying a tenant id, so `by-adapter` would fail the boot of an application which configured nothing |
+| Process-Engine-API | `by-adapter`, and rejected | that BPMS has no isolation of its own, so the adapter fails the boot until you choose `use-prefix` or `none` |
 
 `none` protects nothing, so each adapter reports it at startup with a WARN per workflow module naming the options its
-BPMS offers instead. The warning is not a defect to silence by configuring something at random: if your identifiers
-really are unique across all workflow modules, `none` is a valid answer, and if they are not, the log line tells you
-which property to set.
+BPMS offers instead. If your identifiers really are unique across all workflow modules, `none` is a valid answer -
+say so once with the adapter's `accept-unscoped-identifiers: true` and the warning is gone. That property is an
+acknowledgement, not a log-level setting: the decision stays visible in the configuration instead of being drowned in
+a log filter.
+
+### A configured tenant which no mode uses
+
+`vanillabp.adapters.<id>.tenant-id` only names the tenant of `by-adapter`. Configuring one while the mode resolves to
+`none` or `use-prefix` everywhere is a contradiction: the deployment would use no tenant at all and silently ignore
+the name. The boot **fails** then, naming both ways out - remove the tenant property, or set the mode to `by-adapter`
+(adapter-wide or for a single workflow module, which is enough to put the tenant to use).
+
+### And what the BPMS says about the tenant
+
+Where `by-adapter` applies, the adapter asks the BPMS about the tenant before deploying:
+
+- **Camunda 8** looks the tenant up in the cluster. A cluster with multi-tenancy switched off, or one which does not
+  know the tenant, fails the boot with a message naming the property to change instead of the engine's raw rejection.
+  Anything that is not an answer of the cluster (an unreachable cluster, a timeout) is left to the deployment.
+- **Camunda 7** needs no tenant to exist: a tenant id is an attribute of the deployment, so the engine accepts any
+  name and creates nothing. Registered tenants (`ACT_ID_TENANT`) matter for tenant memberships and authorization
+  only, so the adapter merely WARNs if the identity service knows tenants but not this one.
 
 ### What prefixing does — and what it does not
 

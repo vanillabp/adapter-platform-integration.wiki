@@ -49,6 +49,7 @@ A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it an
 processService.sendSignal("DriversStrikeStarted");
 ```
 
+- **Its scope is the workflow module of the `ProcessService` you called.** A signal is a broadcast across PROCESSES, not across modules: a workflow module is a scope of its own, isolated by a tenant or by prefixed identifiers, and VanillaBP addresses exactly that scope - with the client and the tenant configured for the adapter, and with the module's prefix applied to the signal name where the module prefixes its identifiers. If you want a signal in several modules, send it through the `ProcessService` of each of them: which modules are meant is a business question, not one VanillaBP can answer for you.
 - **It reaches every BPMS the workflow module is deployed to**, not only the one a particular workflow runs in. While a migration is under way, the workflows waiting for the signal are spread across the BPMS, and a broadcast reaching half of them would be worse than none.
 - **It needs a transaction**, like every operation which reaches a BPMS: an embedded BPMS broadcasts inside it, a remote one gets an outbox entry which rides it. A rolled-back transaction broadcasts nothing.
 - **It cannot be deduplicated.** A signal carries no key a BPMS could recognize a repetition by, so the at-least-once dispatch of the outbox may broadcast a second time after a crash. Model your processes to tolerate that, or use a message where you need one delivery to one workflow.
@@ -58,6 +59,8 @@ There is deliberately no way to send a signal to a single workflow. Camunda 7 co
 
 | BPMS | How it broadcasts |
 |------|-------------------|
-| Camunda 7 | `RuntimeService.createSignalEvent` inside the caller's transaction, scoped to the workflow module's tenant (or tenant-free where identifiers are prefixed). |
-| Camunda 8 | `BroadcastSignal` after the commit, through the outbox. |
+| Camunda 7 | `RuntimeService.createSignalEvent` inside the caller's transaction, on the engine of that adapter id, for the module's tenant (or tenant-free with the prefixed signal name where identifiers are prefixed). |
+| Camunda 8 | `BroadcastSignal` after the commit, through the outbox, with the client and tenant of that adapter id (or the prefixed signal name where identifiers are prefixed). |
 | Process-Engine-API | `SignalApi.sendSignal` after the commit. An engine implementation without that API says so instead of dropping the signal. |
+
+One consequence of the mode `none`: it scopes nothing, so neither a tenant nor a prefix separates the workflow modules in the BPMS - a signal then reaches every subscription of that BPMS which uses the same name, whatever module it belongs to. That is the price of the mode, and the reason the default is not `none`.

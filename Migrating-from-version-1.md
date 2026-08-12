@@ -359,6 +359,10 @@ implementations.
 
 Nothing to change in your code, but worth knowing before you go live.
 
+- **BPMN signals can be sent.** Version 1 had no API for it, so a signal event was only usable between two
+  elements of the same model. `ProcessService.sendSignal(name)` broadcasts one now
+  (see [Message correlation](Message-correlation#signals-are-not-messages)); a signal is a broadcast, so it takes
+  no workflow aggregate.
 - **Workflows the BPMS starts on its own now get a workflow aggregate.** A timer, signal or conditional start
   event could not be used in version 1: the workflow had no aggregate, so nothing could be routed to it.
   VanillaBP 2 builds the aggregate itself, and an optional `@WorkflowStartedByBpms` method lets your code have a

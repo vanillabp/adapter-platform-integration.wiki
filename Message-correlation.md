@@ -39,3 +39,25 @@ matched is documented on each [adapter's](BPMS-adapters) *Message correlation* p
 1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Message-correlation)
 1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Message-correlation)
 1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Message-correlation)
+
+
+## Signals are not messages
+
+A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it and correlates there. A signal is a broadcast - every subscription in the workflow module's scope reacts, and processes with a signal start event are started by it. Consequently `sendSignal` takes no workflow aggregate:
+
+```java
+processService.sendSignal("DriversStrikeStarted");
+```
+
+- **It reaches every BPMS the workflow module is deployed to**, not only the one a particular workflow runs in. While a migration is under way, the workflows waiting for the signal are spread across the BPMS, and a broadcast reaching half of them would be worse than none.
+- **It needs a transaction**, like every operation which reaches a BPMS: an embedded BPMS broadcasts inside it, a remote one gets an outbox entry which rides it. A rolled-back transaction broadcasts nothing.
+- **It cannot be deduplicated.** A signal carries no key a BPMS could recognize a repetition by, so the at-least-once dispatch of the outbox may broadcast a second time after a crash. Model your processes to tolerate that, or use a message where you need one delivery to one workflow.
+- **The name you pass is the name you modelled.** Where the workflow module prefixes its identifiers, VanillaBP scopes the signal name on the way out - your code never sees a prefix.
+
+There is deliberately no way to send a signal to a single workflow. Camunda 7 could do it, Camunda 8 cannot, and an API which works on one BPMS and silently does something else on another is worse than none. Use a message for that case - that is what messages are for.
+
+| BPMS | How it broadcasts |
+|------|-------------------|
+| Camunda 7 | `RuntimeService.createSignalEvent` inside the caller's transaction, scoped to the workflow module's tenant (or tenant-free where identifiers are prefixed). |
+| Camunda 8 | `BroadcastSignal` after the commit, through the outbox. |
+| Process-Engine-API | `SignalApi.sendSignal` after the commit. An engine implementation without that API says so instead of dropping the signal. |

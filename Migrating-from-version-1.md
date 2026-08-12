@@ -359,6 +359,10 @@ implementations.
 
 Nothing to change in your code, but worth knowing before you go live.
 
+- **Workflows the BPMS starts on its own now get a workflow aggregate.** A timer, signal or conditional start
+  event could not be used in version 1: the workflow had no aggregate, so nothing could be routed to it.
+  VanillaBP 2 builds the aggregate itself, and an optional `@WorkflowStartedByBpms` method lets your code have a
+  say (see [Starting workflows](Starting-workflows)). Nothing changes for the workflows you start yourself.
 - **Remote BPMS start workflows in two phases.** `startWorkflow` no longer talks to the BPMS inside your
   transaction: an outbox entry rides your transaction and the instance is created after the commit. A rolled-back
   transaction can therefore no longer leave a workflow behind. In exchange the start is visible in the BPMS a moment

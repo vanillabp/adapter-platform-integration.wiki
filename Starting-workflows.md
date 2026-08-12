@@ -1,0 +1,70 @@
+# Starting workflows
+
+A workflow is started in one of two ways, and they differ in who owns the workflow aggregate.
+
+## Your application starts it
+
+This is the common case: your code builds the workflow aggregate, fills it with the data the process needs and hands it to the `ProcessService`.
+
+```java
+final var ride = new Ride();
+ride.setPickup(request.getPickup());
+processService.startWorkflow(ride);
+```
+
+The aggregate carries the ID that identifies the workflow from then on, and `startWorkflowByMessage` does the same for a process whose start event waits for a message. Everything about this is your decision, including what the aggregate's ID is.
+
+## The BPMS starts it
+
+A process may also start without anybody asking: a **timer** start event fires (once or on a cycle), a **signal** start event receives a broadcast, or a **conditional** start event's condition becomes true. Nobody handed VanillaBP an aggregate here, yet the workflow needs one: tasks are routed by the aggregate's ID and BPMN expressions read its attributes.
+
+VanillaBP builds it for you. Without a line of application code it
+
+- creates an instance of the workflow aggregate (the class needs a constructor without arguments),
+- assigns its ID,
+- copies the process variables the model set into attributes of the same name, and
+- saves it before anything else of the process runs.
+
+### Which ID the aggregate gets
+
+The ID is the most stable identity available, in this order:
+
+1. **What the BPMS identifies the start by.** A remote BPMS reports its process instance key, and using it means a repeated notification finds the aggregate instead of building a second one.
+2. **The timer's trigger time**, where the BPMS reports it. An embedded engine writes aggregate and instance in one transaction, so a repetition cannot happen and the meaningful value wins.
+3. **A generated ID**, for signals and conditions, which have no natural identity: two workflows started by the same broadcast are two workflows.
+
+The value is converted into whatever type your ID attribute has (`String`, `Instant`, `Long`, `UUID` and the usual date types). Where none of them fits - a numeric ID your database generates - VanillaBP assigns nothing and your persistence layer does it while saving, exactly as it does for `@GeneratedValue` IDs.
+
+### Having a say
+
+Annotate a method of your workflow service if the aggregate needs more than that:
+
+```java
+@WorkflowStartedByBpms
+public Settlement buildAggregate(final BpmsStartTrigger trigger) {
+  return new Settlement(trigger.time(), Region.NORTH);
+}
+```
+
+or enrich the aggregate VanillaBP built:
+
+```java
+@WorkflowStartedByBpms(id = "DailySettlementTimer")
+public void enrich(final Settlement settlement, @TaskParam("region") final String region) {
+  settlement.setRegion(region);
+}
+```
+
+The method may take the workflow aggregate, a `BpmsStartTrigger` (kind, time, signal name, start event id) and process variables via `@TaskParam`, in any order. Name the start event with `id` when a process has several; without it the method serves every BPMS-initiated start event of its process. It runs in the transaction VanillaBP opened for the start, and throwing means the workflow does not start: the aggregate is rolled back and the BPMS retries.
+
+A method for a process whose model has no such start event fails the boot with a message naming both, which is usually a renamed start event or a method on the wrong workflow service.
+
+### What the BPMS has to support
+
+| BPMS | How it works |
+|------|--------------|
+| Camunda 7 | An execution listener on the start event builds the aggregate inside the engine's own transaction and stores its ID as the instance's business key. Aggregate and process instance commit together. |
+| Camunda 8 | VanillaBP adds an execution listener to the start event; the listener job builds the aggregate and writes its ID (plus the values shared per `@SyncWithBPMS`) into the instance. The listener gates the workflow, so nothing runs before the aggregate exists. |
+| Process-Engine-API | Not supported: the API never reports a start the application did not ask for. Deploying such a process fails with a message naming the element - a workflow without an aggregate could never be processed. |
+
+Message start events are not part of this: those are triggered through `startWorkflowByMessage`, which carries your aggregate.

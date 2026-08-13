@@ -71,6 +71,19 @@ ask the right BPMS directly. Cache entries are hints, not truth: if a cached
 adapter no longer knows the workflow, VanillaBP falls back to the full probing walk
 and repairs the entry. A stale entry costs one extra probe, never correctness.
 
+Elections are not the only thing that fills the cache: VanillaBP also records what it
+knows without asking anybody, namely after it started a workflow in a BPMS and whenever
+a BPMS delivers something of that workflow (a task, a user task, the end of the workflow,
+a start the BPMS performed itself).
+
+That record is what lets an operation shortly after a start succeed on a BPMS which
+answers from an eventually consistent read model. Such a BPMS honestly reports a workflow
+it created moments ago as unknown, so VanillaBP keeps asking the BPMS it recorded, for as
+long as that BPMS says it may need (Camunda 8:
+[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts),
+10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID fails
+immediately, as it should.
+
 The default cache is in-memory, bounded (10&nbsp;000 entries) and expiring (1&nbsp;hour).
 No configuration is needed or offered. Applications running as a cluster can let
 all instances share elections by defining a single bean implementing

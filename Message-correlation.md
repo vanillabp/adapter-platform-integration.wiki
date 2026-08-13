@@ -16,6 +16,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 - **Call within a transaction:** on remote BPMS the actual correlation runs AFTER your commit (transaction-outbox pattern), so a rollback takes it with it. On an embedded BPMS the correlation joins your transaction directly.
 - **The BPMS running the workflow is located automatically** by probing the prioritized adapters (cached after the first successful lookup), so the [migration feature](BPMS-migration) applies to correlation, too.
 - **Unknown workflow:** a guiding `WorkflowNotFoundException` explains the causes (never started, started elsewhere, already ended) and points to `startWorkflowByMessage` if starting was intended. A workflow reported as completed makes correlating a warned no-op.
+- **Correlating right after the start is fine**, also on a BPMS which needs a moment before it can find a workflow it just created: VanillaBP knows where it started that workflow and keeps asking there, see [the election cache](BPMS-migration#the-election-cache).
 - The technical correlation key is the workflow aggregate's ID, so nothing has to be modelled for it (see the BPMS specifics below).
 
 ## Correlation ids: several occurrences of the same message

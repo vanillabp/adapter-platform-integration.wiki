@@ -359,6 +359,10 @@ implementations.
 
 Nothing to change in your code, but worth knowing before you go live.
 
+- **An application can learn that a workflow ended.** Version 1 offered nothing for it, so applications modelled a
+  service task in front of every end event. `@WorkflowEnded` replaces that
+  (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is
+  something to simplify at leisure, not a migration step.
 - **BPMN signals can be sent.** Version 1 had no API for it, so a signal event was only usable between two
   elements of the same model. `ProcessService.sendSignal(name)` broadcasts one now
   (see [Message correlation](Message-correlation#signals-are-not-messages)); a signal is a broadcast, so it takes

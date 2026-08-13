@@ -68,3 +68,35 @@ A method for a process whose model has no such start event fails the boot with a
 | Process-Engine-API | Not supported: the API never reports a start the application did not ask for. Deploying such a process fails with a message naming the element - a workflow without an aggregate could never be processed. |
 
 Message start events are not part of this: those are triggered through `startWorkflowByMessage`, which carries your aggregate.
+
+
+## When a workflow ends
+
+The other end of the same story: your application may want to know that a workflow finished, and modelling a service task in front of every end event just to learn it is BPMN noise. Annotate a method instead:
+
+```java
+@WorkflowEnded
+public void rideFinished(final Ride ride, final WorkflowEnd end) {
+  ride.setClosedAt(end.time());
+}
+```
+
+VanillaBP loads the workflow aggregate, calls the method and saves it. Name an end event with `@WorkflowEnded(id = "Event_Rejected")` where a process ends in several places and you care which one it was; without an id the method serves every end.
+
+Nothing about it is mandatory, and **a model pays nothing where no method exists**: every adapter attaches its listener only for processes whose workflow service declares one.
+
+### What you can rely on
+
+- **At-least-once.** A redelivered notification calls the method again, so make it idempotent - recording a status is.
+- **The transaction depends on the BPMS.** An embedded engine ends the workflow and calls your method in ONE transaction, so a failure rolls both back. A remote BPMS delivers the notification afterwards; a failure there means the BPMS retries the delivery, not the workflow.
+- **An aggregate you already deleted is not an error.** VanillaBP logs it and skips the notification.
+
+### What each BPMS reports
+
+| BPMS | Kind | End event |
+|------|------|-----------|
+| Camunda 7 | `COMPLETED` and `TERMINATED` - the engine's delete reason tells a cancelled or terminated instance from one which reached an end event | the end event reached, for a regular end |
+| Camunda 8 | `COMPLETED` only - the cluster runs end listeners of completed instances, a cancelled instance is removed without them | not reported: the listener sits on the process, not on the end event |
+| Process-Engine-API | not supported - the API delivers tasks and reports nothing about an instance which ended. A `@WorkflowEnded` method for a process running there yields a WARN naming it; the workflow itself runs normally |
+
+The table is the honest state, not a promise: an adapter reports the kinds its BPMS can tell apart and nothing more.

@@ -41,6 +41,10 @@ matched is documented on each [adapter's](BPMS-adapters) *Message correlation* p
 1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Message-correlation)
 
 
+## Neither is a changed aggregate
+
+Correlating a message advances a workflow waiting for it. If all you want is that the BPMS SEES the current state of your aggregate - because a conditional event waits for it, or a gateway is evaluated before your next task runs - push the aggregate instead of inventing a message for it: [Telling the BPMS that the aggregate changed](Workflow-aggregates#telling-the-bpms-that-the-aggregate-changed).
+
 ## Signals are not messages
 
 A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it and correlates there. A signal is a broadcast - every subscription in the workflow module's scope reacts, and processes with a signal start event are started by it. Consequently `sendSignal` takes no workflow aggregate:

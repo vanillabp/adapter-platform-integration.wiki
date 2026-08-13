@@ -294,5 +294,33 @@ The BPMS is then given a data structure along these lines:
 - **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), **the end of a `@WorkflowTask` method** (the task is reported as completed, or as a BPMN error), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point. A changed-values-only optimization is not done on purpose, because it would make the BPMS' copy a second source of truth. The sync point at the end of a `@WorkflowTask` matters most for a gateway placed right behind that task: it evaluates what the method produced.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
+### Telling the BPMS that the aggregate changed
 
+The sync points above are the moments VanillaBP talks to the BPMS anyway. Between them the BPMS holds the state of the last push, and now and then that is one state too old: a conditional event waits for exactly the change your code just made, or a gateway would be evaluated before the next task of yours runs. Say so:
 
+```java
+@Transactional
+public void driverArrived(final String rideId) {
+    final var ride = rides.findById(rideId).orElseThrow();
+    ride.setDriverArrived(true);
+    processService.aggregateChanged(ride);
+}
+```
+
+Nothing about WHAT is pushed changes here - it is the same shared part of the aggregate, decided by `@SyncWithBPMS`. The call only says "look again".
+
+The second overload picks the scope:
+
+```java
+processService.aggregateChanged(ride, taskId);      // the scope of THAT task instance
+```
+
+That is what multi-instance work needs, where every instance of an activity has a scope of its own and a workflow-wide write would be a lost update between siblings. The task id is the one reported to your `@TaskId` parameter.
+
+**A task-scoped push does not additionally write the global scope.** A value written in a task's scope shadows the global one there, and writing both would change what the OTHER instances see - the one thing multi-instance code must not do by accident. So the workflow's global values stay as they were, and a gateway AFTER the multi-instance evaluates the older state unless you push globally as well.
+
+The rest follows the rules of every operation reaching a BPMS. Call it within a transaction: an embedded BPMS writes inside it, a remote one gets an outbox entry riding it. The BPMS holding the workflow is found by probing. A workflow which already ended makes the push a warned no-op, one no BPMS knows raises a guiding `WorkflowNotFoundException`, and in both cases your aggregate is saved. Repeating a push does no harm either, since the values are read when the push actually happens.
+
+On a remote BPMS the order is not guaranteed. Everything scheduled in one transaction is dispatched after the commit, and the outbox picks entries by their due time without ordering them against each other - so a push and a task completion of the same workflow may reach the BPMS in the other order. Where the order matters, do not schedule both in one transaction: an embedded BPMS keeps your call order, a remote one does not promise it.
+
+What a BPMS DOES with new values is its own business: Camunda 7 re-evaluates the conditions of waiting conditional events (which is what makes conditional events usable there at all), Camunda 8 has no conditional events and simply holds the values until something reads them. Each [adapter's](BPMS-adapters) wiki says which.

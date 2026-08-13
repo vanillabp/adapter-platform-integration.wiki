@@ -27,16 +27,14 @@ contributors in
 
 ### What is documented in the adapter's wiki?
 
-Everything which is specific to that BPMS. This wiki covers only what is identical everywhere:
+Two things, both of which only that adapter can tell you. Everything else, the behavior which is identical on every
+BPMS, is described here in this wiki and not repeated per adapter.
 
-1. **Getting started:** the dependencies to add and the minimal configuration.
-1. **Configuration:** the adapter's own keys below `vanillabp.adapters.<id>.*` (and, where a key varies by scope,
-   below workflow module, workflow and task, see [Configure the adapters](Spring-Boot-integration#configure-the-adapters)).
-1. **[Workflow tasks](Workflow-tasks):** how a BPMN task is wired to a `@WorkflowTask` method in the model, how
-   tasks are delivered and how the BPMS retries them.
-1. **[Message correlation](Message-correlation):** which technical correlation mechanism is used and what has to be
-   modelled for it.
-1. **[Viewing workflows](Viewing-workflows):** which process definitions, BPMN XML and execution history the BPMS
-   can serve, and what it needs for it.
-1. **Transactional behavior and limitations:** whether the BPMS joins your transaction or needs VanillaBP's
-   two-phase start, and which features the BPMS cannot provide.
+1. **Configuration:** the dependencies to add, the minimal configuration, the adapter's own keys below
+   `vanillabp.adapters.<id>.*` (and, where a key varies by scope, below workflow module, workflow and task, see
+   [Configure the adapters](Spring-Boot-integration#configure-the-adapters)), plus what your BPMN model has to look
+   like for that BPMS: which attribute names a task definition, what a message event needs, and what of the
+   workflow aggregate reaches the BPMS.
+1. **Deviations:** where that adapter does not deliver what this wiki promises, one sentence each, with an outlook
+   where there is one. The reasoning behind a deviation lives in the adapter repository's `README.md`, which the
+   entry links.

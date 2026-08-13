@@ -91,12 +91,12 @@ On every start VanillaBP validates both directions: every executable BPMN task h
 ## BPMS specifics
 
 How a BPMN task names its task definition, how tasks are delivered and retried, and whether cancellations can be
-delivered at all is a property of the BPMS. Each [adapter](BPMS-adapters) documents it on its own *Workflow tasks*
-page:
+delivered at all is a property of the BPMS. Each [adapter](BPMS-adapters) documents it on its own *Configuration*
+page, and what it cannot deliver on its *Deviations* page:
 
-1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Workflow-tasks)
-1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Workflow-tasks)
-1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Workflow-tasks)
+1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
+1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-bpmn-model-for-this-adapter)
 
 ## Versions of a process
 

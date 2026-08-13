@@ -53,8 +53,9 @@ retention), a guiding `WorkflowNotFoundException` explains it.
 
 *Which* data a BPMS can serve differs: some record every flow node, some only activities, some no element history
 at all. Remote BPMS may also lag behind (eventual consistency) or require additional infrastructure. The details
-are documented on each [adapter's](BPMS-adapters) *Viewing workflows* page:
+are documented on each [adapter's](BPMS-adapters) *Deviations* page, where an adapter serves less than the API
+offers:
 
-1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Viewing-workflows)
-1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Viewing-workflows)
-1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Viewing-workflows)
+1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Deviations)
+1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Deviations)

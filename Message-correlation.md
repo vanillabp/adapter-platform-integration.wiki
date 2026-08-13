@@ -34,11 +34,11 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 ## BPMS specifics
 
 Which technical mechanism carries the correlation, what has to be modelled for it and how correlation ids are
-matched is documented on each [adapter's](BPMS-adapters) *Message correlation* page:
+matched is documented on each [adapter's](BPMS-adapters) *Configuration* page:
 
-1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Message-correlation)
-1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Message-correlation)
-1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Message-correlation)
+1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
+1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-bpmn-model-for-this-adapter)
 
 
 ## Neither is a changed aggregate

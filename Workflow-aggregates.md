@@ -312,12 +312,14 @@ Nothing about WHAT is pushed changes here - it is the same shared part of the ag
 The second overload picks the scope:
 
 ```java
-processService.aggregateChanged(ride, taskId);      // the scope of THAT task instance
+processService.aggregateChanged(ride, taskId);      // the scope THAT task runs in
 ```
 
-That is what multi-instance work needs, where every instance of an activity has a scope of its own and a workflow-wide write would be a lost update between siblings. The task id is the one reported to your `@TaskId` parameter.
+The scope a task runs in is the process, an embedded subprocess, or the one iteration of a multi-instance embedded subprocess it belongs to. That is what multi-instance work needs, where every iteration has a scope of its own and a workflow-wide write would be a lost update between them. It is also what an event subprocess with a conditional start event listens on. The task id is the one reported to your `@TaskId` parameter.
 
-**A task-scoped push does not additionally write the global scope.** A value written in a task's scope shadows the global one there, and writing both would change what the OTHER instances see - the one thing multi-instance code must not do by accident. So the workflow's global values stay as they were, and a gateway AFTER the multi-instance evaluates the older state unless you push globally as well.
+Not the task's own context, by the way: where a model gives a task a scope of its own - a boundary event attached to it, one instance of a multi-instance activity - values written there would serve that activity alone and vanish with it. VanillaBP writes around it.
+
+**A task-scoped push does not additionally write the global scope.** A value written in an inner scope shadows the global one there, and writing both would change what the OTHER iterations see - the one thing multi-instance code must not do by accident. So the workflow's global values stay as they were, and a gateway AFTER the multi-instance evaluates the older state unless you push globally as well.
 
 The rest follows the rules of every operation reaching a BPMS. Call it within a transaction: an embedded BPMS writes inside it, a remote one gets an outbox entry riding it. The BPMS holding the workflow is found by probing. A workflow which already ended makes the push a warned no-op, one no BPMS knows raises a guiding `WorkflowNotFoundException`, and in both cases your aggregate is saved. Repeating a push does no harm either, since the values are read when the push actually happens.
 

@@ -395,6 +395,15 @@ Nothing to change in your code, but worth knowing before you go live.
   section fails the boot.
 - **Process definition ids of the viewer API are namespaced** `<adapter id>#<BPMS specific id>` and opaque: pass
   them back unchanged, never parse or compose them. See [Viewing workflows](Viewing-workflows).
+- **`version` does what version 1 only documented.** The attribute of `@WorkflowTask` (and now of
+  `@WorkflowStartedByBpms` and `@WorkflowEnded`) exists since version 1 and was never evaluated, so every method
+  served every version. VanillaBP 2 matches it against the version of the deployed process definition the BPMS
+  reports, and a boundary may also name a version tag of the model
+  (see [Workflow tasks](Workflow-tasks#versions-of-a-process)). Two consequences for an application which already
+  carries the attribute: methods whose ranges were meant to be disjoint really are disjoint now, so a version served
+  by none of them fails the delivery instead of running the first method; and two methods wired to one task with
+  OVERLAPPING ranges fail the boot, where version 1 accepted them. Applications without the attribute see no
+  change.
 - **`@SyncWithBPMS`/`@NoSyncWithBPMS` are real now** (they were documented but not shipped in version 1). Without any
   annotation the adapter decides what the BPMS sees: Camunda 7 shares nothing (it reads the aggregate live),
   Camunda 8 and the Process-Engine-API share everything. As soon as you annotate one attribute you are in charge;

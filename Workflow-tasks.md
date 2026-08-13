@@ -98,6 +98,60 @@ page:
 1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Workflow-tasks)
 1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Workflow-tasks)
 
+## Versions of a process
+
+A BPMN model changes over time, and a change may be one older workflows cannot follow. `@WorkflowTask(version = ...)`
+tells VanillaBP which versions of the process a method serves, so both can run side by side while the old workflows
+finish:
+
+```java
+@WorkflowTask(taskDefinition = "chargeCreditCard", version = "<10")
+public void chargeCreditCardUpToTen(final Ride ride) { ... }
+
+@WorkflowTask(taskDefinition = "chargeCreditCard", version = ">=10")
+public void chargeCreditCard(final Ride ride) { ... }
+```
+
+The version is the version of the deployed process **definition** as the BPMS counts it, not a version your
+application invents: Camunda 7 and Camunda 8 both count integers upwards per BPMN process id, and the workflow keeps
+running on the version it was started with. Instead of that number a boundary may name a **version tag** the model
+carries (`camunda:versionTag` in Camunda 7, `zeebe:versionTag` in Camunda 8), which is where a release name usually
+lives:
+
+| Specification | Serves |
+|---|---|
+| missing or `*` | every version |
+| `3` | version 3 |
+| `release-2024` | every version tagged `release-2024` |
+| `1-3`, `v1.0..v2.0` | a range, both boundaries included |
+| `<3`, `<=3`, `>3`, `>=3` | open ended, the boundary excluded respectively included |
+
+Ranges accept `..` as well as `-` as their separator; a boundary naming a tag which contains a `-` has to use `..`,
+otherwise there is no telling a range from a tag. "Greater" and "less" mean the deployment order, which for a BPMS
+counting versions upwards is the numeric order.
+
+Several methods may serve one BPMN task as long as their versions do not overlap. Overlapping specifications are a
+mistake VanillaBP reports when the application starts, naming both methods, and where no method serves the version of
+a delivered task, the delivery fails with a message naming that version. The same attribute exists on
+[`@WorkflowStartedByBpms` and `@WorkflowEnded`](Starting-workflows) and means the same there.
+
+### What this costs, and what a BPMS has to support
+
+A specification made of numbers is compared to the version the BPMS reports with the task, so it costs nothing. A
+specification naming a version TAG needs a BPMS which can be asked which version carries which tag: VanillaBP asks
+once per process while the application starts (after the deployment, so a tag deployed by this very start is
+included) and caches the answer. It asks again only for a version it has never seen, which is what happens during a
+rolling deployment when another node has already deployed a newer version.
+
+| BPMS | Version | Version tags |
+|---|---|---|
+| Camunda 7 | yes, with every task, start and end | yes |
+| Camunda 8 | yes, with every job | yes, if the cluster has its query API (secondary storage) |
+| bpm-crafters Process-Engine-API | no | only the tag of the current task, where the engine behind the API supplies it |
+
+An application whose methods carry no `version` is unaffected by all of this. A BPMS reporting no version serves
+every method, so an adapter which cannot report one is still a complete adapter.
+
 ## Task-scoped adapter configuration
 
 Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins:

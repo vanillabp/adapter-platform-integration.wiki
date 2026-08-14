@@ -28,7 +28,7 @@ Notes:
 
 - `TaskException` is *not* a failure: the error code routes the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this required `@Transactional(noRollbackFor = TaskException.class)` on the service. In version 2 the transaction is managed by VanillaBP and this behavior is built in, so do not add your own `@Transactional` to `@WorkflowTask` methods.)
 - Any other exception rolls the transaction back: the aggregate stays untouched and the task remains open. What happens next is defined by the BPMS (typically a retry with the same task), see the adapter's documentation for its retry configuration. The contract "exception = retry, no partial state" is identical across all adapters.
-- Handlers on remote BPMS may be invoked *at least once*, so write them idempotently (key completion on aggregate state, not on call count). Whether this applies is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
+- Handlers on remote BPMS may be invoked *at least once*. VanillaBP remembers what it processed and answers a repeated delivery from that record, see [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again) - the rule to key business decisions on aggregate state still holds for everything a record cannot cover. Whether the case applies at all is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
 
 ### Your own transaction annotation breaks this contract
 
@@ -40,6 +40,48 @@ The three outcomes above hold as long as VanillaBP owns the transaction of the h
 - **The task fails with a guiding message** when the annotation sits on a bean the handler calls, where no startup check can see it. VanillaBP asks the transaction for its state after the handler ran and turns the silent data loss into an error naming the workflow module, the BPMN process, the task and the handler method. This also covers the case without any `TaskException`: a handler that catches the exception of a nested transactional call and returns normally would otherwise report the task as completed while nothing was persisted.
 
 `javax.transaction.Transactional`, carried over from Spring Boot 2, is the most common case of an annotation nobody honors any more: it fell out with the move to the Jakarta namespace. VanillaBP names the method in a warning, and it is worth checking the rest of your application for the same annotation, where it does nothing just as silently.
+
+## A repeated delivery does not run your handler again
+
+A remote BPMS hands a task out again whenever it did not learn the result: your handler committed, the process
+crashed before the result reached the BPMS, and the task is still open as far as the BPMS can tell. VanillaBP
+therefore writes a record of every processed delivery **in the transaction of the handler**, and answers a
+repeated delivery from that record instead of invoking the method a second time. The BPMS gets the recorded
+outcome again, which is what it was missing.
+
+```yaml
+vanillabp:
+  adapters:
+    my-bpms:
+      deduplicate-deliveries: false        # default: true
+```
+
+The switch is [adapter-scoped](#task-scoped-adapter-configuration), so it may be set for a single workflow or a
+single task as well. Turn it off where your handlers are idempotent anyway and you would rather see them run.
+
+The records are stored in the database your workflow aggregates live in, in a table `VANILLABP_TASK_DELIVERY`
+respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. Both keep a deduplication window
+open, so the records use the settings of the transaction outbox (`vanillabp.outbox.create-schema`,
+`vanillabp.outbox.retention`, see your [platform integration](Platform-integrations)): once the retention period
+passed, seven days by default, the record is gone and a delivery repeated later than that reaches your handler
+again.
+
+Three things this does not cover, and they matter more than the feature itself:
+
+- A handler which threw leaves no record. The transaction rolled back and took the record with it, so the BPMS'
+  retry runs the handler once more. That is unchanged behaviour, and the reason a record is never written before
+  the work it stands for.
+- Two deliveries of the same task running at the SAME time both find no record and both run - the BPMS handed the
+  task out again while your handler was still working, and a record can only speak about work which is committed.
+  Everything a handler does outside its transaction, a mail for instance, therefore stays your business, and the
+  rule to key such decisions on the state of the workflow aggregate is what carries it.
+- A BPMS which cannot name its deliveries keeps the old behaviour. VanillaBP needs an identity which stays the
+  same across a redelivery, and an adapter which has none reports nothing. Camunda 7 is the case where none is
+  needed: it delivers tasks inside its own transaction, so a redelivery there proves that nothing was committed.
+
+Without a store nothing is remembered either. An application whose aggregates live in a persistence VanillaBP
+brings no store for gets one WARNING at startup naming both ways out, a `TaskDeliveryLog` bean of its own or the
+switch above, and behaves as it did before this existed.
 
 ## Parameters
 

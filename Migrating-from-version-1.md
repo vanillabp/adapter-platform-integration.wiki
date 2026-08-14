@@ -382,6 +382,12 @@ Nothing to change in your code, but worth knowing before you go live.
   transaction can therefore no longer leave a workflow behind. In exchange the start is visible in the BPMS a moment
   later, and it is **at-least-once**: a duplicate start is unlikely (VanillaBP probes before re-dispatching) yet not
   impossible. Embedded BPMS (Camunda 7 on your datasource) still do everything in your transaction.
+- **A repeated delivery of a task no longer runs your handler again.** Version 1 passed the at-least-once delivery
+  of remote BPMS straight through, so a redelivery invoked the `@WorkflowTask` method a second time and every
+  handler had to guard itself. VanillaBP 2 records what it processed and answers a repeated delivery from that
+  record (see [Workflow tasks](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). The guards in
+  your handlers stay correct and still cover what a record cannot: two deliveries running at the same time, and
+  everything a handler does outside its transaction.
 - **A uniform error contract for `@WorkflowTask` methods** across all BPMS: a normal return completes the task, a
   `TaskException` becomes a BPMN error with the aggregate changes committed, any other exception rolls the
   transaction back and leaves retrying to the BPMS. See [Workflow tasks](Workflow-tasks).

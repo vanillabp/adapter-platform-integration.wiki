@@ -116,6 +116,29 @@ A custom store persists what the call carries and nothing more: the operation NA
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention. Monitoring the outbox store for blocked entries is an operations duty.
 
+## What VanillaBP remembers about delivered tasks
+
+The inbound counterpart of the outbox: a remote BPMS may hand the same task out again, and VanillaBP records what
+it processed so a repeated delivery is answered from that record instead of running the handler twice (see
+[Workflow tasks](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). The store is picked per
+workflow aggregate, exactly like the outbox, so a record always rides the aggregate's own transaction:
+
+- With `quarkus-agroal` the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is acquired within
+  the running JTA transaction, so it is enlisted there.
+- With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
+  `quarkus.mongodb.database`, keyed by the delivery. MongoDB is no JTA resource here, so a record is written
+  immediately and removed again when the transaction does not commit, the same best-effort compensation the MongoDB
+  outbox does.
+- The store settings are the outbox' ones: `vanillabp.outbox.create-schema` decides whether VanillaBP creates table
+  respectively index itself, `vanillabp.outbox.retention` how long a record is kept, and
+  `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off.
+- Any other persistence is served by a bean of your own implementing
+  `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
+  `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active in one application
+  that assignment is required, because Quarkus cannot tell which persistence manages an aggregate. Without any
+  store the startup says that deliveries are not deduplicated and names the way out.
+
+
 ## Configure the adapters
 
 Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The key is the **adapter ID**, naming one *instance* of a BPMS; its `type` names the [BPMS adapter](BPMS-adapters) serving it.

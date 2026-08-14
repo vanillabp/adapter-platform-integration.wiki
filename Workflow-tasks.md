@@ -191,8 +191,12 @@ rolling deployment when another node has already deployed a newer version.
 | Camunda 8 | yes, with every job | yes, if the cluster has its query API (secondary storage) |
 | bpm-crafters Process-Engine-API | no | only the tag of the current task, where the engine behind the API supplies it |
 
-An application whose methods carry no `version` is unaffected by all of this. A BPMS reporting no version serves
-every method, so an adapter which cannot report one is still a complete adapter.
+An application whose methods carry no `version` is unaffected by all of this: the default `*` serves every version,
+reported or not. A BPMS reporting NO version reaches methods specified that way only. A method naming versions stays
+unused there, and if every method of a task names versions, the delivery fails with a message saying so. Whether a
+version nobody reported lies within `1-3` cannot be answered, and deciding it by the order the methods happen to be
+reflected in would differ between two starts of the same application. An adapter which cannot report a version is
+still a complete adapter; combining it with version ranges is what does not work.
 
 ## Task-scoped adapter configuration
 

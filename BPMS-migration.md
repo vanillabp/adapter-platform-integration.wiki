@@ -84,15 +84,50 @@ long as that BPMS says it may need (Camunda 8:
 10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID fails
 immediately, as it should.
 
-The default cache is in-memory, bounded (10&nbsp;000 entries) and expiring (1&nbsp;hour).
-No configuration is needed or offered. Applications running as a cluster can let
-all instances share elections by defining a single bean implementing
-`io.vanillabp.integration.spi.WorkflowAdapterCache` (three methods: `get`, `put`,
-`invalidate`) backed by their own caching infrastructure (Redis, Hazelcast, ...).
-The application-provided bean replaces the default automatically: on Spring Boot by
-bean overriding, on Quarkus because the default is a `@DefaultBean`. VanillaBP does
-not ship a distributed cache implementation, since your cache infrastructure is your
-choice.
+The default cache is in-memory, bounded and expiring. Nothing has to be configured;
+if your application keeps more workflows hot than the cache holds, raise its bounds:
+
+| Property | Default | Meaning |
+|---|---|---|
+| `vanillabp.workflow-adapter-cache.max-entries` | 10&nbsp;000 | how many records are kept, the least recently used one is dropped beyond that |
+| `vanillabp.workflow-adapter-cache.time-to-live` | `PT1H` | how long a record is kept |
+
+A record costs roughly 300 bytes, so the default cache fills about 3&nbsp;MB and
+100&nbsp;000 records about 30&nbsp;MB. The bound is hard on purpose: a lost record
+costs one extra round of asking the BPMS, never a wrong answer.
+
+Applications running as a cluster can let all instances share elections by defining a
+single bean implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` (three
+methods: `get`, `put`, `invalidate`) backed by their own caching infrastructure
+(Redis, Hazelcast, ...). The application-provided bean replaces the default
+automatically: on Spring Boot by bean overriding, on Quarkus because the default is a
+`@DefaultBean`. VanillaBP does not ship a distributed cache implementation, since your
+cache infrastructure is your choice.
+
+### Watching the cache
+
+If your application uses [Micrometer](https://micrometer.io) (on Spring Boot the
+Actuator exposes whatever Micrometer knows, on Quarkus the Micrometer extension does),
+VanillaBP reports these meters:
+
+| Meter | Meaning |
+|---|---|
+| `vanillabp.workflow.adapter.cache.size` | records currently held |
+| `vanillabp.workflow.adapter.cache.hits` | operations answered from the cache |
+| `vanillabp.workflow.adapter.cache.misses` | operations which had to ask the BPMS |
+| `vanillabp.workflow.adapter.cache.evictions` | records dropped because the cache was full |
+| `vanillabp.workflow.adapter.cache.evictions.unused` | records dropped before they were ever used |
+| `vanillabp.workflow.adapter.cache.lost.hints` | operations which would have been a hit with a bigger cache |
+
+Without Micrometer nothing of this is published and your application runs as before.
+Hits and misses are reported for your own cache bean as well; size and evictions are
+not, because only the cache itself knows them.
+
+Whether the cache is too small shows in the last row, not in a full cache: a full
+cache is normal, and a record of a workflow nobody ever asks about again is no loss.
+Once ten records were dropped for lack of space and looked up afterwards within an
+hour, VanillaBP logs a warning naming the number and the property to raise. A healthy
+application never sees it.
 
 ### Consistency of workflow starts (remote BPMS)
 

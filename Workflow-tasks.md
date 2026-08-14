@@ -130,6 +130,8 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 
 On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
 
+The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS (on Camunda 7 it is the *Expression* wiring, where *Delegate expression* is the remedy), so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
+
 ## BPMS specifics
 
 How a BPMN task names its task definition, how tasks are delivered and retried, and whether cancellations can be

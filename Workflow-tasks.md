@@ -200,6 +200,62 @@ version nobody reported lies within `1-3` cannot be answered, and deciding it by
 reflected in would differ between two starts of the same application. An adapter which cannot report a version is
 still a complete adapter; combining it with version ranges is what does not work.
 
+### The versions your BPMS still holds
+
+Your BPMS keeps every version of a process it was ever given, and workflows keep running on them, while your
+application only brings its newest model with it. On every start VanillaBP therefore looks at the versions still
+deployed, reads the models of the older ones and tells you which of their task definitions no method of yours serves
+any more:
+
+```
+WARN  Version '1' of BPMN process 'TaxiRide' (workflow module 'taxi-ride') is still deployed at adapter
+      'camunda7' and its task definition(s) 'chargeCreditCard' are served by NO @WorkflowTask method of this
+      application, no workflow runs on it right now. Add a @WorkflowTask method whose version range covers
+      version '1', or declare that version obsolete by adding e.g. '1' to
+      'vanillabp.adapters.camunda7.outfaded-versions'.
+```
+
+Where workflows still run on that version the same finding is reported as an error, naming how many: each of them
+will fail with an incident at its next task nobody serves. A method kept for an older version needs no task in your
+current model, which is exactly what its version range says, and the start does not complain about it.
+
+A method whose version range matches no version your BPMS holds is reported too, for all three annotations carrying
+the attribute. It never runs, and the message names what it names ("held: 1, 2, 3"), so a typo, a version deleted
+from the BPMS and code shipped before its model all become visible at the start rather than never.
+
+### Declaring versions obsolete
+
+Sooner or later an old version is one you do not want to serve any more. Name it, and VanillaBP stops asking for it:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    taxi-ride:
+      workflows:
+        TaxiRide:
+          adapters:
+            camunda7:
+              outfaded-versions:
+                - "<4"          # every version older than 4
+```
+
+The specifications use the grammar of the `version` attribute above, several of them are a union, and the key is
+adapter-scoped like every other one: it can sit at the workflow, the workflow module or the adapter. That it belongs
+to ONE adapter is not a formality - every BPMS counts its own versions, so during a [BPMS migration](BPMS-migration)
+the old BPMS fades its versions out while the new one runs the current model.
+
+Two things VanillaBP insists on:
+
+- **The version your start deploys can never be faded out.** A specification covering it is a configuration error and
+  the application does not start, because the process would be left without a served version.
+- **Workflows still running on a faded-out version are reported as an error**, naming how many. Set
+  `vanillabp.adapters.<id>.outfaded-versions-in-use: FAIL` if you would rather have the application not start at all
+  than have those workflows walk into an incident. The default is `LOG`: whether living with old workflows or with an
+  application which refuses to start is the smaller evil is your call, not VanillaBP's.
+
+Where a BPMS cannot answer - it does not count versions, or its query API is unavailable - VanillaBP says so once per
+process and carries on. The check is off there, and outfading still applies.
+
 ## Task-scoped adapter configuration
 
 Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins:

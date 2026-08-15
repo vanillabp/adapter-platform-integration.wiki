@@ -352,8 +352,12 @@ Both interfaces gained methods, and both made them `default` so this does not br
   losslessly from/to `String`, either return the ID type from `getAggregateIdType()` or return `null` there to own
   the serialized form yourself. Remote BPMS additionally need `getAggregateIdName()`.
 
-The platform-provided Spring Data / MongoDB implementations cover all of this, so this only concerns your own
-implementations.
+The platform-provided implementations cover all of this, so this only concerns your own ones. On Quarkus that
+circle is wider now than in version 1: an aggregate managed by a Panache repository, written as a Panache active
+record (JPA or MongoDB) or managed by a Spring Data repository is persisted by VanillaBP itself, so the
+`AggregatePersistenceAware` a version-1 Quarkus application had to write for exactly that can be deleted. Keep it
+where it does more than store and load, and keep in mind that your own implementation always wins over the
+built-in one.
 
 ## 5. Behaviors that differ
 

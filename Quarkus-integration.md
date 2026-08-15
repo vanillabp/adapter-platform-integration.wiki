@@ -6,9 +6,11 @@ This section explains the minimum you need to know to get VanillaBP running in a
    VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
 2. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
    VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add each of them where it belongs.
-3. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
+3. [Persisting workflow aggregates](#persisting-workflow-aggregates)<br>
+   VanillaBP saves and loads your aggregate on your behalf. Panache (JPA and MongoDB, repository and active record) and Spring Data repositories are served out of the box; any other persistence is a bean of yours.
+4. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
    Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
-4. [Configure the adapters](#configure-the-adapters)<br>
+5. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 
 ## Choose an appropriate project structure
@@ -60,6 +62,28 @@ Two things are worth knowing about it:
 - **BPMS adapters are not part of the BOM.** Each adapter is released independently of the platform integration, so its dependency carries its own version (see [Available BPMS adapters](BPMS-adapters)).
 - **The BOM must never be older than your adapters.** A version managed by your build always wins over the version an adapter needs transitively, and Maven applies this silently, even when it means a downgrade: the build stays green while the application would fail at runtime. Adapters therefore verify the platform version at startup and abort with a message naming the artifacts to raise. Raising the BOM to the version reported fixes it.
 
+## Persisting workflow aggregates
+
+VanillaBP loads and saves your [workflow aggregate](Workflow-aggregates) on your behalf: before the first BPMN task of a started workflow it has to be saved, and every task delivered by the BPMS starts by loading it. Quarkus has no single persistence idiom, so VanillaBP asks the aggregate which one it is written in and serves that:
+
+| The aggregate is | What VanillaBP uses |
+|---|---|
+| managed by a Panache repository (`PanacheRepository`/`PanacheRepositoryBase`) | that repository |
+| managed by a MongoDB Panache repository (`PanacheMongoRepository`/`PanacheMongoRepositoryBase`) | that repository |
+| a Panache active record (extends `PanacheEntity`/`PanacheEntityBase` or `PanacheMongoEntity`/`PanacheMongoEntityBase`) | the entity manager respectively Panache's operations |
+| managed by a Spring Data repository (extension `quarkus-spring-data-jpa`) | that repository |
+
+A repository for the aggregate wins over the aggregate being an active record, and Spring Data answers last. Nothing has to be configured for this: the decision is made at build time on the Jandex index, and the build log names the idiom and the repository chosen per aggregate. Mind that classes of a workflow module in its own Maven module have to be indexed (see [workflow modules in Quarkus](Workflow-modules-in-Quarkus)), otherwise the repository is invisible.
+
+Anything else is yours to provide: a CDI bean implementing `io.vanillabp.integration.spi.AggregatePersistenceAware<MyAggregate>` (see [aggregate persistence](Workflow-aggregates#aggregate-persistence)). Such a bean **always wins** over the built-in ones, which is also the way to change what saving means for one aggregate while all others keep the default.
+
+Two situations end the build instead of picking something:
+
+- two repositories manage the same aggregate, so keep one of them or write the `AggregatePersistenceAware` deciding it,
+- the aggregate uses none of the idioms above, and the message names what was looked for plus where to read about each of them.
+
+The ID of the aggregate is read by reflection: a member annotated with `@Id`, `@EmbeddedId` or `@BsonId`, otherwise one named `id`. That is also the name adapters storing the ID in the BPMS use for their variable (e.g. Camunda 8), so an aggregate whose ID property is called `loanRequestId` shows up under that name in the BPMS.
+
 ## Configure the transaction outbox
 
 Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local (JTA) transaction as the workflow aggregate and processed reliably after the commit, even if the application crashes and is restarted in between.
@@ -71,7 +95,7 @@ This works out of the box:
 
 The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
 
-The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. Unlike Spring Boot, Quarkus has no platform-side knowledge of which persistence manages an aggregate (aggregate persistence is always provided by the application), so this attribution is explicit.
+The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. Unlike Spring Boot, where the aggregate's Spring Data repository decides it, the attribution of an aggregate to an outbox is explicit here: a Quarkus application may store its aggregate in ways the platform never sees, so VanillaBP does not derive the transaction domain from the persistence it picked.
 
 The outbox can be tuned using these properties (defaults shown):
 
@@ -135,7 +159,7 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
 - Any other persistence is served by a bean of your own implementing
   `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
   `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active in one application
-  that assignment is required, because Quarkus cannot tell which persistence manages an aggregate. Without any
+  that assignment is required, for the same reason the outbox needs it. Without any
   store the startup says that deliveries are not deduplicated and names the way out.
 
 

@@ -81,7 +81,7 @@ The typical case: the BPMS reaches a service task and the code behind it has to 
 
 Other situations require VanillaBP to **save** the aggregate. When starting a workflow, for example, its data has to be persisted before the first BPMN task runs.  
 
-Depending on platform and persistence technology you may not have to care at all, because VanillaBP does it for you (e.g. Spring Boot + JPA). **Check your [platform integration](Platform-integrations) for out-of-the-box implementations.**  
+Depending on platform and persistence technology you may not have to care at all, because VanillaBP does it for you: Spring Boot applications using Spring Data (JPA or MongoDB) and Quarkus applications using Panache (JPA or MongoDB, repository or active record) or Spring Data repositories are served out of the box. **Check your [platform integration](Platform-integrations) for the details.**  
 
 If your persistence technology is not supported yet, provide a component (Spring bean / CDI bean) implementing the interface `io.vanillabp.integration.spi.AggregatePersistenceAware<A>` for the aggregate in question:
 

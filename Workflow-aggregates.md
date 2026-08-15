@@ -326,3 +326,49 @@ The rest follows the rules of every operation reaching a BPMS. Call it within a 
 On a remote BPMS the order is not guaranteed. Everything scheduled in one transaction is dispatched after the commit, and the outbox picks entries by their due time without ordering them against each other - so a push and a task completion of the same workflow may reach the BPMS in the other order. Where the order matters, do not schedule both in one transaction: an embedded BPMS keeps your call order, a remote one does not promise it.
 
 What a BPMS DOES with new values is its own business: Camunda 7 re-evaluates the conditions of waiting conditional events (which is what makes conditional events usable there at all), Camunda 8 has no conditional events and simply holds the values until something reads them. Each [adapter's](BPMS-adapters) wiki says which.
+
+# Two writers on one aggregate
+
+## Where the second writer comes from
+
+A workflow aggregate belongs to one workflow, so it looks like a single writer. That holds as long as the process runs one token at a time. It stops holding at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess.
+
+The classic case is the reminder:
+
+```
+      ┌──────────────────────┐
+      │  Wait for approval   │─────────► approved
+      └──────────┬───────────┘
+            ╭────┴────╮  non-interrupting timer, every 2 days
+            │  timer  │───────────────► send reminder, count it
+            ╰─────────╯
+```
+
+While the approval task is open, the reminder branch runs. Both branches change the same aggregate: the reminder branch in the transaction VanillaBP opens for its `@WorkflowTask` method, the approval in the transaction your application opens around the API call answering the task. Each of them loads the aggregate, changes what it is about and saves it.
+
+A persistence layer writes the whole record. So the transaction committing second writes back the values it read when it started, and what the other branch committed in between is gone. Nothing reports it: no exception, no log line, and the process runs exactly as modelled. That is why this is usually found late, and on the BPMS where the branches overlap longest.
+
+## Four ways to deal with it
+
+Which one fits depends on what the branches do, not on preference:
+
+1. One entity per phase, so the branches do not share a record at all: the reminder branch counts in its own entity related to the aggregate. The collision cannot happen, at the price of a data model which says what the workflow does.
+2. `@DynamicUpdate` (JPA/Hibernate), which writes only the columns a transaction actually changed. Branches writing DIFFERENT attributes then no longer overwrite each other. Two branches writing the SAME attribute still do.
+3. A version attribute plus a retry of your own: `@Version` (JPA as well as Spring Data) turns the silent overwrite into an optimistic locking exception, and the transaction which lost has to run again - in your code, where the retry belongs (see below).
+4. An additive relation instead of a mutated attribute: the reminder branch adds a row ("reminder sent at ...") rather than incrementing a counter, and whoever needs the number counts the rows. Two writers never touch one value.
+
+## What VanillaBP does
+
+It tells you while the application starts. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite.
+
+It reports the conflict where it owns the transaction, which is a `@WorkflowTask` method, a workflow the BPMS started by itself and the `@WorkflowEnded` notification. When the commit of one of those fails on a version conflict, one ERROR names the workflow module, the BPMN process, the aggregate and the task, and says that whatever the run changed is gone.
+
+It never retries. The exception is passed on unchanged, so the BPMS applies its retry semantics: the job is retried as configured and ends in an incident once the attempts are used up. The reason not to retry inside the framework is the handler itself. It may have called a remote API before the commit failed, and a quiet retry would repeat that call while hiding that anything went wrong. What each BPMS does with such a job is described in [its wiki](BPMS-adapters).
+
+A retried delivery runs your handler again. The record of a processed delivery ([a repeated delivery does not run your handler again](Workflow-tasks)) is written in the same transaction as the aggregate change, so a run which failed on a conflict leaves none behind. That is not a hole in that feature: a handler with side effects has to survive repetition anyway, and a version conflict is one of the ways it happens.
+
+Where the BPMS owns the transaction, VanillaBP sees nothing of it. An embedded engine (Camunda 7) delivers tasks inside its own transaction, so the conflict fails that transaction and the engine decides what happens next - the same story, seen from the engine's side.
+
+## Your side of it
+
+The transaction your application opens around an API call is yours, and so is the retry in it. VanillaBP has no say in that code: it neither knows that the call belongs to a workflow nor when repeating it is safe. Read the aggregate again inside the retry rather than reusing the instance that lost - the whole point of the version attribute is that the instance is stale.

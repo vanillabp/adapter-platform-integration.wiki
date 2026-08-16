@@ -167,7 +167,9 @@ The BPMN files of a workflow module are read from a *resources location*, which 
 | Situation | BPMN location |
 |---|---|
 | several workflow modules, or a single one shipped as its own artifact | `classpath*:<workflow-module-id>/processes/<adapter-id>` |
-| exactly one workflow module, declared by the application's MAIN artifact | `classpath*:processes/<adapter-id>` |
+| exactly one workflow module, declared by the application's MAIN artifact | `classpath*:<workflow-module-id>/processes/<adapter-id>`, and `classpath*:processes/<adapter-id>` if the first holds nothing |
+
+The second row names two locations for one reason: a workflow module tested inside **its own** Maven module is the main artifact of that test, while its files sit where the packaged application needs them — below the module ID. Both are searched, the module's own location first, and the first one holding BPMN files wins, so a process is never deployed twice. It is the same rule the module's [configuration files](#configuration) follow.
 
 The location is **adapter-specific** on purpose: BPMN models usually carry BPMS-specific attributes, and keeping one directory per adapter is what makes a later [BPMS migration](BPMS-migration) (both BPMS running side by side) possible without touching the files. The adapter ID directory carries the ID, not the type: during a migration `processes/camunda7` and `processes/camunda8` (or `processes/old-bpms` and `processes/new-bpms`) sit next to each other.
 
@@ -177,7 +179,7 @@ Deviating from the convention is a matter of one property, resolved in this orde
 1. `vanillabp.resources-location` — one location for BPMN which is **not** specific to any BPMS,
 1. the convention above.
 
-If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the location which was searched and the property to override it.
+If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the locations which were searched and the property to override them. A workflow module **none** of its adapters found files for is reported as an error, because nothing of that module can run and the failure would otherwise arrive much later, from the BPMS, as an unknown process.
 
 ## Configuration
 

@@ -149,7 +149,9 @@ The dependency brings into your project:
 
 ### Where the BPMN files live
 
-Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`, respectively `classpath*:processes/<adapter-id>` if the application's own artifact declares the single workflow module. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`. Where the application's own artifact declares the single workflow module, `classpath*:processes/<adapter-id>` is searched as well, whichever of the two holds files. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
+
+That second location matters for testing: a workflow module tested inside its own Maven module is the root application archive of that test, so it counts as "the application IS the workflow module" - while its BPMN files sit below the module ID, where the packaged application needs them. Both are searched, so the module's own test needs no `resources-location` property.
 
 ### Configuration
 

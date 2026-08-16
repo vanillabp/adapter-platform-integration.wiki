@@ -82,6 +82,8 @@ Two situations end the build instead of picking something:
 - two repositories manage the same aggregate, so keep one of them or write the `AggregatePersistenceAware` deciding it,
 - the aggregate uses none of the idioms above, and the message names what was looked for plus where to read about each of them.
 
+VanillaBP calls your persistence from its own threads as well: a task delivered by the BPMS arrives on an adapter thread, and the second phase of a workflow start runs on the outbox dispatcher's thread. On both, VanillaBP opens a JTA transaction and activates the CDI request context before calling you, so an entity manager works there the same way it does in your REST endpoint. Applications written against version 1 or against an earlier 2.0 snapshot may carry a `@Transactional` on their persistence for exactly this reason; it can go.
+
 The ID of the aggregate is read by reflection: a member annotated with `@Id`, `@EmbeddedId` or `@BsonId`, otherwise one named `id`. That is also the name adapters storing the ID in the BPMS use for their variable (e.g. Camunda 8), so an aggregate whose ID property is called `loanRequestId` shows up under that name in the BPMS.
 
 ## Configure the transaction outbox

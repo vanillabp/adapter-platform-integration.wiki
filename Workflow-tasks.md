@@ -97,6 +97,8 @@ Beside the workflow aggregate (matched by type, no annotation) these parameter a
 | `@MultiInstanceTotal("element")` | `int` | the total number of iterations |
 | `@MultiInstanceElement("element")` | any | the current element (alternatively via `resolverBean`) |
 
+The resolver named by `@MultiInstanceElement(resolverBean = MyResolver.class)` is a component of your application (a Spring bean, a CDI bean) which nothing injects: VanillaBP asks the container for it while the task runs. That is all you have to do, on both platforms - on Quarkus the build keeps such a bean although nothing injects it, and it says while building when the class is no bean at all.
+
 A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID.
 
 ## Completing and canceling asynchronous tasks

@@ -303,6 +303,12 @@ Whether a process is the primary one follows from where it is declared: `bpmnPro
 Note that `secondaryBpmnProcesses` is **honored now** (the version-1 platform integration ignored it): every declared
 BPMN process is wired for task processing. Secondary entries must name an explicit `bpmnProcessId`.
 
+A version-1 application which spread the processes of one workflow aggregate over several classes, each with its own
+`bpmnProcess`, has to move them together: one class declares the process `startWorkflow` starts, the others belong
+into its `secondaryBpmnProcesses`. Handlers may still live in separate classes as long as each of them declares that
+same `bpmnProcess`. Version 2 says so while starting (Quarkus: while building) instead of picking one of the
+processes by the order classes were found in.
+
 ### Remove `@Transactional` from workflow services
 
 Version 1 asked you to write `@Transactional(noRollbackFor = TaskException.class)` on workflow services. VanillaBP 2

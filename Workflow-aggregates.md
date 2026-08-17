@@ -100,7 +100,59 @@ All methods are `default` methods throwing an exception with a guiding message, 
 
 **When VanillaBP calls you, it owns a transaction.** Your implementation is called from three kinds of threads: the one your API call runs on, the adapter thread delivering a BPMN task, and the transaction outbox's dispatcher thread completing the second phase of a workflow start. On the latter two the thread belongs to VanillaBP, so VanillaBP opens the transaction (on Quarkus additionally the CDI request context, without which an entity manager cannot be touched) before calling you. You never have to annotate your persistence with `@Transactional` for VanillaBP's sake.
 
-Two limits are worth knowing. The transaction is the platform's own: JTA on Quarkus, the Spring transaction manager on Spring Boot. A persistence which does not take part in it (MongoDB is the common one, it has no JTA integration) is written outside of it, and a persistence bringing transactions of its own (a message log, an event store) is not asked to open one - if that matters for your case, say so, it is on the roadmap rather than in the code.
+**Whose transaction it is, is yours to decide.** By default it is the platform's: JTA on Quarkus, the transaction manager of your application on Spring Boot. Where your aggregates live in a system the platform does not manage, you provide the unit of work yourself by implementing `TransactionRunner` and contributing it as a bean, which then serves every aggregate of the application:
+
+```java
+@ApplicationScoped   // or @Bean on Spring Boot
+public class LedgerTransactions implements TransactionRunner {
+
+  public <T> T requireNew(Supplier<T> work) { /* open, run, commit, roll back on exception */ }
+
+  public <T> T inCurrent(Supplier<T> work) { /* join what is already open */ }
+
+  public boolean isRollbackOnly() { return false; }
+
+  public boolean isTransactionActive() { /* is one of mine open on this thread? */ }
+
+}
+```
+
+An application with more than one kind of persistence attributes them per aggregate instead, with a `TransactionRunnerAware` bean. The aggregate class it names may be a superclass or an interface all aggregates of a workflow module implement, and the most specific bean wins - so one bean can serve a whole module while another one names a single aggregate:
+
+```java
+@ApplicationScoped
+public class OrderTransactions implements TransactionRunnerAware<HasWorkflowState> {
+
+  public Class<HasWorkflowState> getAggregateClass() { return HasWorkflowState.class; }
+
+  public TransactionRunner getTransactionRunner() { return ledgerTransactions; }
+
+}
+```
+
+Two beans covering the same aggregate at the same distance end the startup naming both of them: a transaction boundary must not depend on the order beans are found in.
+
+**What the platforms bring, and what they need.** The table names the condition of each way and what VanillaBP tells you at startup:
+
+| Persistence | Transaction | Condition |
+|---|---|---|
+| JPA, JDBC (Spring Boot), Hibernate/Panache (Quarkus) | the platform's, nothing to do | a transaction manager exists, which comes with the starter respectively the extension |
+| MongoDB on Quarkus (Panache) | MongoDB Panache starts a MongoDB transaction inside the JTA one, and VanillaBP's outbox and delivery log write in that same session | the deployment is a replica set (a single-node replica set is enough); on a standalone server every write inside a transaction fails, and VanillaBP warns about it at startup |
+| MongoDB on Spring Boot | the `MongoTransactionManager`, which `MongoTemplate` and the MongoDB repositories take part in | you define that bean - Spring Boot auto-configures none - and the deployment is a replica set. Without the bean the startup ends with a message naming it, and a MongoDB aggregate in an application whose only manager is a JPA one ends it as well |
+| a storage of your own (event store, ledger, message producer, an API) | yours, through `TransactionRunner` | nothing else: no data source and no MongoDB are needed anywhere in the application |
+| several of the above in one application | one runner per aggregate | attribute them with `TransactionRunnerAware` beans - with two managers around, neither of them can be picked automatically |
+
+Where VanillaBP can see that a store is not covered, it says so at startup: a WARN where the guarantees are merely weaker, and a refusal to start where the combination cannot work and the fix has a name. An application which wants the weaker behaviour states that by setting `vanillabp.transactions.unguarded-aggregate-writes` to `accepted`, globally or for a single workflow module (`vanillabp.workflow-modules.<id>.transactions.unguarded-aggregate-writes`) - the message stays as a warning then. What VanillaBP cannot judge, an `AggregatePersistenceAware` implementation writing wherever it wants, it does not comment on.
+
+**Without a transaction covering the store**, the guarantees shrink to this, per store:
+
+| Store | What a crash between the writes leaves behind | Recovered by | What stays true |
+|---|---|---|---|
+| the workflow aggregate | the aggregate written although the surrounding work failed; a rollback does not undo it | nothing - the next delivery reads the written state | a version conflict is still detected, and a repeated delivery still finds a consistent aggregate |
+| the phase-two outbox | an entry whose aggregate was never committed | the dispatcher: repeated failure, then BLOCKED with a monitorable ERROR | at-least-once for the phase-two call, and no lost start as long as the entry survives |
+| the log of processed deliveries | a record for work which was rolled back, so its redelivery is skipped | the compensating delete of both MongoDB defaults, unless the process dies in between | deduplication stays best-effort - the standing rule to base decisions on the aggregate's state carries the case |
+
+One combination cannot be fixed at all: an embedded Camunda 7 needs a relational database, so the transaction of its engine can never cover an aggregate stored somewhere else. An application combining the two accepts that the engine and the aggregate commit separately.
 
 This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`), so no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
 

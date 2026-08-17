@@ -66,7 +66,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 This works out of the box:
 
 - **JPA:** the outbox is based on [gruelbox transaction-outbox](https://github.com/gruelbox/transaction-outbox) and stores entries in the table `TXNO_OUTBOX` (created automatically).
-- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. *Note:* to get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined. Otherwise entries are written non-transactionally (best-effort).
+- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. *Note:* to get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
 
 The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence, detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
 
@@ -129,7 +129,9 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   record is a fact to be read back.
 - MongoDB aggregates get a collection `vanillabp-task-deliveries` keyed by the delivery, so uniqueness comes from
   the document ID. Records ride the Spring-managed MongoDB transaction, which needs a replica set and a
-  `MongoTransactionManager`; without one they are written immediately, the same limitation the MongoDB outbox has.
+  `MongoTransactionManager`. Without one a record is written immediately and removed again when its transaction
+  does not commit, so a redelivery of rolled-back work is not skipped - only a process dying in between leaves
+  one behind.
 - The store settings are the outbox' ones: `vanillabp.outbox.create-schema` decides whether VanillaBP creates table
   respectively index itself, `vanillabp.outbox.retention` how long a record is kept, and
   `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off.

@@ -84,6 +84,11 @@ Two situations end the build instead of picking something:
 
 VanillaBP calls your persistence from its own threads as well: a task delivered by the BPMS arrives on an adapter thread, and the second phase of a workflow start runs on the outbox dispatcher's thread. On both, VanillaBP opens a JTA transaction and activates the CDI request context before calling you, so an entity manager works there the same way it does in your REST endpoint. Applications written against version 1 or against an earlier 2.0 snapshot may carry a `@Transactional` on their persistence for exactly this reason; it can go.
 
+**A relational database is not required.** Quarkus always brings JTA, so a transaction is available even in an application without any data source - and what that transaction covers depends on the store:
+
+- **MongoDB Panache** takes part in it: writing an entity inside the transaction makes Panache start a MongoDB transaction and bind its session to it, and VanillaBP's outbox and delivery log write through the same session, so the aggregate, the outbox entry and the delivery record commit together. MongoDB transactions need the deployment to be a **replica set** (a single-node one is enough); on a standalone server the first write inside a transaction fails, and VanillaBP warns about that at startup.
+- **A storage you bring yourself** - an event store, a ledger, a message producer, a service behind an API - is not covered by JTA at all. Implement `io.vanillabp.integration.spi.TransactionRunner` and contribute it as a bean, and VanillaBP opens, commits and rolls back your unit of work instead of the empty JTA one; with several kinds of persistence in one application, attribute them per aggregate with `TransactionRunnerAware` beans. The [workflow-aggregates page](Workflow-aggregates) shows both shapes and states what the guarantees shrink to where no transaction covers a store.
+
 The ID of the aggregate is read by reflection: a member annotated with `@Id`, `@EmbeddedId` or `@BsonId`, otherwise one named `id`. That is also the name adapters storing the ID in the BPMS use for their variable (e.g. Camunda 8), so an aggregate whose ID property is called `loanRequestId` shows up under that name in the BPMS.
 
 ## Configure the transaction outbox

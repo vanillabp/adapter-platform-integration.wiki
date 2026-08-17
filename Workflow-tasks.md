@@ -131,6 +131,8 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 
 ## Wiring validation at startup
 
+A process called by a call activity on the same workflow aggregate continues the same business case, so it reaches the same aggregate - VanillaBP makes sure of that on every BPMS, whatever the engine does on its own (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki)). A called process with an aggregate of ITS own is a different story: it gets its own identity, which is the "reuse" case of the SPI documentation.
+
 One workflow aggregate has one `ProcessService`, so exactly one BPMN process is the one `startWorkflow` starts: the `bpmnProcess` of its workflow service. Further processes working on the same aggregate (the classic case is a process called by a call activity) belong into `secondaryBpmnProcesses` of that class, and their handlers may live in classes of their own as long as those declare the same `bpmnProcess`. Two classes of one aggregate declaring DIFFERENT processes are reported while the application starts (Quarkus: while it is built) rather than decided by the order classes were found in.
 
 On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).

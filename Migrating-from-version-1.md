@@ -391,7 +391,9 @@ Nothing to change in your code, but worth knowing before you go live.
   transaction: an outbox entry rides your transaction and the instance is created after the commit. A rolled-back
   transaction can therefore no longer leave a workflow behind. In exchange the start is visible in the BPMS a moment
   later, and it is **at-least-once**: a duplicate start is unlikely (VanillaBP probes before re-dispatching) yet not
-  impossible. Embedded BPMS (Camunda 7 on your datasource) still do everything in your transaction.
+  impossible. Camunda 7 does it that way as well now: it delivers tasks inside the engine's transaction, but every
+  operation progressing a workflow runs after your commit, so it can be repeated when it loses a concurrency
+  conflict. An application on Camunda 7 therefore needs a transaction outbox, which version 1 did not ask for.
 - **A repeated delivery of a task no longer runs your handler again.** Version 1 passed the at-least-once delivery
   of remote BPMS straight through, so a redelivery invoked the `@WorkflowTask` method a second time and every
   handler had to guard itself. VanillaBP 2 records what it processed and answers a repeated delivery from that

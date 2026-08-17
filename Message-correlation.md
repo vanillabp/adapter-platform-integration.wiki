@@ -65,7 +65,7 @@ There is deliberately no way to send a signal to a single workflow. Camunda 7 co
 
 | BPMS | How it broadcasts |
 |------|-------------------|
-| Camunda 7 | `RuntimeService.createSignalEvent` inside the caller's transaction, on the engine of that adapter id, for the module's tenant (or tenant-free with the prefixed signal name where identifiers are prefixed). |
+| Camunda 7 | `RuntimeService.createSignalEvent` after the caller's transaction committed (through the outbox, like every operation progressing a workflow), on the engine of that adapter id, for the module's tenant (or tenant-free with the prefixed signal name where identifiers are prefixed). |
 | Camunda 8 | `BroadcastSignal` after the commit, through the outbox, with the client and tenant of that adapter id (or the prefixed signal name where identifiers are prefixed). |
 | Process-Engine-API | `SignalApi.sendSignal` after the commit. An engine implementation without that API says so instead of dropping the signal. |
 

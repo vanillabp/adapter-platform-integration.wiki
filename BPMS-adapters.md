@@ -7,7 +7,7 @@ active at the same time, which is the basis of [BPMS migration](BPMS-migration).
 
 | BPMS | Adapter type | Characteristics | Documentation |
 |---|---|---|---|
-| [Camunda 7](https://camunda.com/) | `camunda7` | embedded engine, runs in the application's transaction | [Wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki) · [Repository](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter) |
+| [Camunda 7](https://camunda.com/) | `camunda7` | embedded engine; delivers tasks in its own transaction, progresses workflows after yours committed | [Wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki) · [Repository](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter) |
 | [Camunda 8](https://camunda.com/platform/) | `camunda8` | remote cluster, eventually consistent | [Wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki) · [Repository](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter) |
 | [bpm-crafters Process-Engine-API](https://github.com/bpm-crafters/process-engine-api) | `process-engine-api` | BPMS-agnostic API, treated as remote BPMS | [Wiki](https://github.com/vanillabp/process-engine-api-adapter/wiki) · [Repository](https://github.com/vanillabp/process-engine-api-adapter) |
 

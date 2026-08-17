@@ -249,7 +249,9 @@ This keeps the BPMN expressions stable and intention-revealing, and it keeps the
 
 ## Fine-grained control over attributes synchronized to the BPMS
 
-**Whether an aggregate is synchronized at all, and what "synchronized" even means, is the [BPMS adapter's](BPMS-adapters) business.** As long as your aggregate carries no sync-specific annotation, the adapter decides: some BPMS read the aggregate directly while evaluating BPMN expressions and need nothing handed over, others can only work with what VanillaBP gives them. Look it up in [your adapter's wiki](BPMS-adapters), which also documents when the data is handed over and what the BPMS does with it.
+**As long as your aggregate carries no sync-specific annotation, everything it exposes through a getter is shared** - with every BPMS, embedded ones included. Every engine evaluates the expressions of its models against its own variables, so a model which reads something else would work on one BPMS and take the default flow on the next; sharing everything by default is what keeps a model portable. What "synchronized" means in detail is still the [BPMS adapter's](BPMS-adapters) business - when the values are handed over, how a nested value is stored, what the BPMS does with new values - and each adapter's wiki says it.
+
+Readable means a getter: `getX()` with any return type, or `isX()` returning `boolean`. A field without a getter is never shared, and neither is an `isX()` returning something else - if a model has to read such a value, give it a getter.
 
 **You take control with the first annotation.** As soon as one sync-specific annotation appears anywhere on the aggregate, the adapter's default steps back and your annotations decide.
 

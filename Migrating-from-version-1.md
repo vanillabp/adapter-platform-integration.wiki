@@ -424,10 +424,19 @@ Nothing to change in your code, but worth knowing before you go live.
   methods wired to one task with OVERLAPPING ranges fail the boot, where version 1 accepted them. Applications without the attribute see no
   change.
 - **`@SyncWithBPMS`/`@NoSyncWithBPMS` are real now** (they were documented but not shipped in version 1). Without any
-  annotation the adapter decides what the BPMS sees: Camunda 7 shares nothing (it reads the aggregate live),
-  Camunda 8 and the Process-Engine-API share everything. As soon as you annotate one attribute you are in charge;
-  read [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)
+  annotation EVERY adapter shares everything, Camunda 7 included: your models keep reading what they read in
+  version 1, now through process variables instead of a live read into the aggregate. As soon as you annotate one
+  attribute you are in charge; read
+  [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)
   before annotating, because annotating a single attribute also decides what happens to all the others.
+- **On Camunda 7 the live read of the aggregate is a fallback now, and version 2.1 removes it.** Version 1 answered
+  every BPMN expression by reading the aggregate; version 2 writes the shared values as process variables and lets
+  the engine resolve them. Workflows which were already running when you upgraded carry no such variables, so the
+  adapter still reads the aggregate where the engine has none - logging once what it did. Two cases the sharing
+  rules do not cover at all, and both were legal in version 1: an attribute readable only as a FIELD, and an
+  `isX()` method returning something other than `boolean`. Give those a getter (`getX()`, or `isX()` returning
+  boolean) and share it. While your application starts, the Camunda 7 adapter lists every expression which needs
+  attention - that list is your migration backlog.
 - **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on 8.8, because the
   engine has no such command. A guiding error explains it. Model the error path explicitly until Camunda's listener
   support arrives.

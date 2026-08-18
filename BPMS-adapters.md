@@ -13,6 +13,22 @@ active at the same time, which is the basis of [BPMS migration](BPMS-migration).
 
 An up-to-date list is also published at [https://www.vanillabp.io](https://www.vanillabp.io).
 
+### The dependency to add
+
+| BPMS | Spring Boot artifact | Quarkus extension |
+|---|---|---|
+| Camunda 7 | `org.camunda.community.vanillabp:camunda7-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda7-adapter-quarkus` |
+| Camunda 8 | `org.camunda.community.vanillabp:camunda8-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda8-adapter-quarkus` |
+| Process-Engine-API | `io.vanillabp:process-engine-api-adapter-spring-boot` | `io.vanillabp:process-engine-api-adapter-quarkus` |
+
+Give the dependency a version of its own: adapters are released on their own schedule, so the
+VanillaBP BOM deliberately does not manage their versions. On Spring Boot the adapter also brings
+VanillaBP's Spring Boot integration along, so that is the only VanillaBP dependency your
+application needs besides the workflow module.
+
+Several adapters at the same time are allowed and are what [BPMS migration](BPMS-migration) is
+built on.
+
 ### What happens if you forget the adapter
 
 Nothing runs, and VanillaBP says so while the application boots:
@@ -22,18 +38,17 @@ No VanillaBP BPMS adapter found in classpath! A workflow module was found (a 'ME
 marker file), but no adapter which could run its workflows - and on Spring Boot an adapter is also what
 brings VanillaBP's Spring Boot integration, which is missing as well.
 
-Add one of these dependencies to your application:
-  org.camunda.community.vanillabp:camunda7-adapter-spring-boot (Camunda 7, engine embedded into the application)
-  org.camunda.community.vanillabp:camunda8-adapter-spring-boot (Camunda 8, remote cluster)
-  io.vanillabp:process-engine-api-adapter-spring-boot (BPM-Crafters Process-Engine-API)
-Adding several of them is what migrating from one BPMS to another needs - VanillaBP runs them side by side.
-Their versions are NOT managed by the VanillaBP BOM: BPMS adapters are released on their own schedule, so
-name a version of your own.
+Add a BPMS adapter as a dependency of your application. Which adapters exist, and the Maven coordinates
+of each one, is listed at
+  https://github.com/vanillabp/adapter-platform-integration/wiki/BPMS-adapters
+Adding several adapters is what migrating from one BPMS to another needs - VanillaBP runs them side by
+side.
+Their versions are NOT managed by the VanillaBP BOM: BPMS adapters are released on their own schedule,
+so name a version of your own.
 ```
 
-On Quarkus the same message names the adapter extensions (`camunda7-adapter-quarkus` and its siblings)
-instead of the Spring Boot artifacts. An application which brings no workflow module at all is not
-reported - it has nothing to run.
+On Quarkus the same message asks for an adapter extension and points at the table above for its name.
+An application which brings no workflow module at all is not reported - it has nothing to run.
 
 ### Adapters are not the only thing that plugs in
 

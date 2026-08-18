@@ -50,6 +50,13 @@ so name a version of your own.
 On Quarkus the same message asks for an adapter extension and points at the table above for its name.
 An application which brings no workflow module at all is not reported - it has nothing to run.
 
+That message comes from the core extension `vanillabp-quarkus-integration`, so it needs that extension
+to be part of the module which builds the application. Where it is missing too, no VanillaBP code takes
+part in the build and Quarkus reports the gap in its own words, as an unsatisfied dependency for type
+`io.vanillabp.spi.process.ProcessService`. The
+[Quarkus integration](Quarkus-integration#if-the-extension-is-missing-quarkus-reports-it-not-vanillabp)
+page shows that error and which dependencies belong where.
+
 ### Adapters are not the only thing that plugs in
 
 Besides the BPMS adapter, an **extension** may take part in deploying your workflow modules: it sees the same BPMN

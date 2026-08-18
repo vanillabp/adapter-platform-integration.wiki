@@ -101,6 +101,47 @@ Examples: *Microservice for online banking processes*
             ...
    ```
 
+### Publishing a workflow module: it brings its own wiring
+
+A Spring Boot application scans its own package and everything below it. As long as the application sits above the workflow module in the package tree, its beans, entities and repositories are found by accident of that layout. A module which somebody else consumes does not sit there: it is a JAR from a registry, written by another team, in a package the application never heard of.
+
+Such a module says what it contributes, once, and every application using it is spared the knowledge:
+
+```java
+@AutoConfiguration
+@ComponentScan
+@EntityScan
+@EnableJpaRepositories(nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
+@EnableConfigurationProperties(LoanApprovalProperties.class)
+public class LoanApprovalAutoConfiguration {
+}
+```
+
+registered in a file Spring Boot reads from every JAR on the classpath:
+
+```
+META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
+  -> blueprint.workflowmodule.loanapproval.LoanApprovalAutoConfiguration
+```
+
+Together with `META-INF/workflow-module` this is the second and last resource of a module which does not live below its own directory, and both locations are prescribed rather than chosen.
+
+**What the symptoms look like without it.** VanillaBP finds `@WorkflowService` classes by scanning the classpath itself, so the BPMN process is known and deployed even when nothing else of the module is: the application then fails while wiring a task to the method implementing it, and the message names a missing bean rather than a missing module. An aggregate whose entity is not scanned fails later still, as *Not a managed type*, and a repository which was never created fails as a missing bean of that type.
+
+**What has to be renamed once two modules meet in one application**, none of which the compiler mentions:
+
+| What collides | What it looks like | What to do |
+|---|---|---|
+| bean names | *conflicts with existing, non-compatible bean definition of same name* | name the beans: `@RestController("loanApprovalApiController")`, and the same for the service and the other classes a module has once per use case |
+| repository beans | `BeanDefinitionOverrideException` for `aggregateRepository` | `@EnableJpaRepositories(nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)`, which names them after their class |
+| JPA entities | *Duplicate entity name* | `@Entity(name = "LoanRepayment")`, because one persistence unit cannot hold two entities called `Aggregate` |
+| HTTP paths | the second mapping wins or the boot fails | one path prefix per module |
+| identifiers inside the BPMS | nothing, until two workflows are mixed up | [name clash avoidance](Workflow-modules#how-name-clashes-are-avoided) |
+
+**The fallback**, for a module which brings no auto-configuration: the application declares `@ComponentScan`, `@EntityScan` and `@EnableJpaRepositories` naming the module's packages. It works, and it means the application knows things about a module which it should not - every consumer of that module has to know them again.
+
+**What else belongs into a published module:** its configuration per environment (`<module-id>-<profile>.yaml`, see [Configuration](#configuration) below) and, where it owns tables, its own schema management, initialized by that same auto-configuration.
+
 ### Where the BPMN files live
 
 Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`. Where the application's own artifact declares the single workflow module, `classpath*:processes/<adapter-id>` is searched as well, whichever of the two holds files. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).

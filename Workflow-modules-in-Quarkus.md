@@ -147,6 +147,10 @@ The dependency brings into your project:
 1. The Jakarta enterprise CDI-API
 1. Helper classes used during development only, for the best developer experience
 
+### Publishing a workflow module
+
+A module which somebody else consumes needs nothing beyond the index above: its classes become visible to the build of the application, and CDI resolves beans by type, so two modules never fight over a bean name. What does collide once two modules meet in one application is everything named outside the type system - JPA entity names (`@Entity(name = "LoanRepayment")`, because one persistence unit cannot hold two entities called `Aggregate`), HTTP paths, and the identifiers the BPMS sees ([name clash avoidance](Workflow-modules#how-name-clashes-are-avoided)). The counterpart of this section for the other platform is [Publishing a workflow module](Workflow-modules-in-Spring-Boot#publishing-a-workflow-module-it-brings-its-own-wiring).
+
 ### Where the BPMN files live
 
 Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`. Where the application's own artifact declares the single workflow module, `classpath*:processes/<adapter-id>` is searched as well, whichever of the two holds files. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).

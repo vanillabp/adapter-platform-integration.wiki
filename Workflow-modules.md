@@ -52,6 +52,12 @@ Each workflow module is an independent Maven or Gradle module (JAR). If it repre
 
 ---
 
+### Publishing a workflow module
+
+A module which is consumed by an application it does not know has to make itself usable without that application knowing anything about it. What that takes is platform-specific and answered on both platform pages: [Spring Boot](Workflow-modules-in-Spring-Boot#publishing-a-workflow-module-it-brings-its-own-wiring) and [Quarkus](Workflow-modules-in-Quarkus#publishing-a-workflow-module).
+
+---
+
 ### Workflow module ID
 
 Each workflow module has its own ID. This identifier is used to define scopes of visibility and to avoid name clashes. Choose an ID that clearly names the use case implemented by the module.

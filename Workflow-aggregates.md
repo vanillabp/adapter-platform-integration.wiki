@@ -132,6 +132,17 @@ public class OrderTransactions implements TransactionRunnerAware<HasWorkflowStat
 
 Two beans covering the same aggregate at the same distance end the startup naming both of them: a transaction boundary must not depend on the order beans are found in.
 
+**VanillaBP may ask your unit of work to run something right before it commits.** A remote BPMS is asked in phase one whether an operation still makes sense - is the task still there, does the model know this message - and that answer can go stale between the question and the moment VanillaBP acts on it. The later the check runs, the smaller that window, so the adapter hands it to the runner of the aggregate and a check which throws aborts the commit. Implement `beforeCommit(Runnable)` if your unit of work can offer that:
+
+```java
+@Override
+public void beforeCommit(Runnable check) {
+  unitOfWork.registerBeforeCommit(check);   // your own hook
+}
+```
+
+The method has a default which runs the check immediately, so a runner that does not implement it stays correct - the window is just as wide as it was before. Both platform runners implement it (Spring Boot with a `TransactionSynchronization`, Quarkus with an interposed JTA `Synchronization`).
+
 **What the platforms bring, and what they need.** The table names the condition of each way and what VanillaBP tells you at startup:
 
 | Persistence | Transaction | Condition |

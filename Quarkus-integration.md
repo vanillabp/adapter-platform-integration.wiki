@@ -124,7 +124,11 @@ This works out of the box:
 
 The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
 
-The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies). If several outboxes are active in one application (e.g. mixed persistence during a migration), attribute each aggregate to its outbox via CDI beans implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. Unlike Spring Boot, where the aggregate's Spring Data repository decides it, the attribution of an aggregate to an outbox is explicit here: a Quarkus application may store its aggregate in ways the platform never sees, so VanillaBP does not derive the transaction domain from the persistence it picked.
+The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies).
+
+An application with **two persistences** - a relational database and MongoDB, as during a migration or in a workflow module holding one aggregate of each - has both defaults active, and VanillaBP attributes them along the persistence it resolved for an aggregate: a Panache or Spring Data aggregate is served by the JDBC outbox, a MongoDB Panache one by the MongoDB outbox. Nothing has to be configured for that, and a single default clearly not matching an aggregate ends the boot rather than writing entries next to it instead of into its transaction.
+
+Two cases stay yours: an aggregate persisted by an `AggregatePersistenceAware` of your own, where the platform cannot know which store its transaction reaches, and an aggregate you want served by an outbox of your own. Both are answered by a CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`, which wins over the attribution.
 
 The outbox can be tuned using these properties (defaults shown):
 
@@ -180,17 +184,18 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
 - With `quarkus-agroal` the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is acquired within
   the running JTA transaction, so it is enlisted there.
 - With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
-  `quarkus.mongodb.database`, keyed by the delivery. MongoDB is no JTA resource here, so a record is written
-  immediately and removed again when the transaction does not commit, the same best-effort compensation the MongoDB
-  outbox does.
+  `quarkus.mongodb.database`, keyed by the delivery. Where MongoDB Panache registered a session for the running
+  transaction the record joins it and commits with the aggregate; without one it is written immediately and removed
+  again when the transaction does not commit, the same best-effort compensation the MongoDB outbox does.
 - The store settings are the outbox' ones: `vanillabp.outbox.create-schema` decides whether VanillaBP creates table
   respectively index itself, `vanillabp.outbox.retention` how long a record is kept, and
   `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off.
 - Any other persistence is served by a bean of your own implementing
   `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
-  `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active in one application
-  that assignment is required, for the same reason the outbox needs it. Without any
-  store the startup says that deliveries are not deduplicated and names the way out.
+  `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active the store is attributed
+  by the aggregate's persistence, exactly as the outbox is, so that assignment is only needed where you brought the
+  persistence yourself or want a store of your own. Without any store the startup says that deliveries are not
+  deduplicated and names the way out.
 
 
 ## Configure the adapters

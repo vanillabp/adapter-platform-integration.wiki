@@ -112,6 +112,66 @@ Business code completes an open asynchronous task with `processService.completeT
 
 `@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
 
+## An open task and how old it is
+
+A task whose handler declares `@TaskId` is not completed when the method returns, so from the BPMS' point of view it
+stays open until your code calls `completeTask` or `cancelTask`. That is the intended shape for anything waiting on
+the outside world, and it is also the one shape in which a workflow can wait forever without anybody noticing: the
+BPMS keeps the task, VanillaBP keeps answering its redeliveries from the record it wrote when the handler ran, and no
+part of that ever asks whether the completion is still coming.
+
+VanillaBP therefore knows how old an open task is. The record of the delivery carries the moment the handler ran, and
+the distance between that moment and now is how long your application has owed the task its completion.
+`vanillabp.delivery.max-task-age` says how long that may be:
+
+```yaml
+vanillabp:
+  delivery:
+    max-task-age: P30D          # the default
+```
+
+Thirty days by default, and reporting only. An asynchronous task waiting for a person or for a partner may
+legitimately run for weeks, so a default which failed such a task would be worse than the leak it looks for, while a
+default which never fires would leave the leak invisible. The report is one WARNING per task, naming the workflow
+module, the process, the workflow aggregate and the age, and it is written once per task rather than once per time the
+BPMS asks about it again. Set the value to `0` where your tasks have no upper bound and you would rather not be told.
+
+The setting may be narrowed where the general answer does not fit, and the most specific value wins:
+
+```yaml
+vanillabp:
+  delivery:
+    max-task-age: P30D
+  workflow-modules:
+    loan-approval:
+      delivery:
+        max-task-age: P90D                   # this module waits for banks
+      workflows:
+        LoanApproval:
+          tasks:
+            awaitSignature:
+              delivery:
+                max-task-age: P180D          # and this one task waits for a signature
+```
+
+What happens beyond the report is the BPMS' business, because only some of them have somewhere better to put it.
+Camunda 8 holds the task as a job whose lock VanillaBP renews, so it can stop renewing and turn the task into an
+incident where operators already look; its adapter offers that as
+[`async-task-max-age-action`](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes).
+Camunda 7 and the Process-Engine-API have no lock to renew and no equivalent place to raise the finding, so the report
+is all they do.
+
+There is deliberately no callback into your application about an open task. An application which knows the task is
+obsolete has `cancelTask`, which works on every BPMS; one which lost track of the task could not answer a liveness
+question truthfully anyway.
+
+One boundary is worth knowing while you choose the value. The record answering the redeliveries of an open task is
+itself deleted once `vanillabp.outbox.retention` passed, seven days by default, and its timestamp is never moved,
+because moving it would erase the age this section is about. A task open for longer than the retention therefore
+loses that record, and the next redelivery reaches your handler again. Raise the retention where your tasks
+legitimately outlive it, and keep the maximum age below it if you want to hear about such a task before that
+happens.
+
 ## User tasks
 
 `@WorkflowTask` methods may also be wired to BPMN USER tasks, as optional notification handlers: the method is invoked when the task is CREATED (e.g. to send an email or feed an own task list) and receives the task's ID via `@TaskId`, the handle for completing or canceling the task later:

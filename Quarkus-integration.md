@@ -196,6 +196,11 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   by the aggregate's persistence, exactly as the outbox is, so that assignment is only needed where you brought the
   persistence yourself or want a store of your own. Without any store the startup says that deliveries are not
   deduplicated and names the way out.
+- `vanillabp.delivery.release-on-workflow-end` (default `false`, overridable per workflow module as
+  `vanillabp.workflow-modules.<id>.delivery.release-on-workflow-end`) lets a workflow which ended delete its own
+  records instead of waiting for the retention, see
+  [Workflow tasks](Workflow-tasks#how-long-a-delivery-is-remembered). Both stores above implement the deletion; a
+  store of your own which does not is named at startup together with the property.
 
 
 

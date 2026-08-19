@@ -67,6 +67,37 @@ open, so the records use the settings of the transaction outbox (`vanillabp.outb
 passed, seven days by default, the record is gone and a delivery repeated later than that reaches your handler
 again.
 
+### How long a delivery is remembered
+
+Until the workflow ends, or until the retention passed, whichever comes first. The second half is the default and
+is all there is unless you switch the first one on:
+
+```yaml
+vanillabp:
+  delivery:
+    release-on-workflow-end: true      # default: false
+  workflow-modules:
+    loan-approval:
+      delivery:
+        release-on-workflow-end: false   # this module keeps its records
+```
+
+Nothing of an ended workflow can be redelivered, so its records are deleted right there, in the transaction of the
+end notification. The retention period cannot know that: seven days are too long for a busy application and too
+short for a task which really is open longer than that. What gets deleted is bounded by workflow module, BPMN
+process, workflow aggregate and by the moment the end was reported, so a second workflow on the same aggregate
+keeps the records it writes afterwards.
+
+It is off by default because it costs something: VanillaBP asks the BPMS to report the end of a workflow only where
+that end is used, so switching this on attaches a listener respectively a worker to every deployed process of the
+module. Leaving it off is also the way to keep the records around for support.
+
+The retention stays what cleans up everything the end of a workflow cannot: workflows still running, aggregates
+whose workflow never ends, and stores which do not implement the deletion. A store of your own says whether it can
+by implementing `TaskDeliveryLog.releaseRecordsOf(...)`; where it does not and you switched the release on, the
+startup says so and the retention does the work. The two built-in stores delete by workflow module, BPMN process
+and aggregate id, so a large table wants an index over those columns.
+
 Three things this does not cover, and they matter more than the feature itself:
 
 - A handler which threw leaves no record. The transaction rolled back and took the record with it, so the BPMS'

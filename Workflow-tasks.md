@@ -98,6 +98,24 @@ Beside the workflow aggregate (matched by type, no annotation) these parameter a
 | `@MultiInstanceTotal("element")` | `int` | the total number of iterations |
 | `@MultiInstanceElement("element")` | any | the current element (alternatively via `resolverBean`) |
 
+### What a `@TaskParam` is for
+
+A `@TaskParam` reads what the BPMS GENERATED on this path through the model: the target of an input or output
+mapping, the result variable of a script or of a called decision. It is not a second way to read your workflow
+aggregate, which your method already holds. Most applications need none of it, and it can never be ruled out
+either, because a model may produce a value the application has to see.
+
+VanillaBP reads the names off your annotations while it wires your application and tells the adapters. A BPMS
+which ships a variable payload with every delivery then asks for exactly those variables and nothing else: on
+Camunda 8 the worker names them when it subscribes, on the Process-Engine-API adapter the task subscription does.
+Camunda 7 needs none of it - the engine runs in your JVM and reads a variable from its own database the moment
+your method touches it.
+
+Two things follow. Nothing has to be configured: the list follows your code, so adding a parameter to a method is
+all it takes for its variable to travel, whether or not your BPMN model mentions the name. And the variable does
+not have to be declared in the model at all - a value the workflow was started with reaches your method just as
+well.
+
 The resolver named by `@MultiInstanceElement(resolverBean = MyResolver.class)` is a component of your application (a Spring bean, a CDI bean) which nothing injects: VanillaBP asks the container for it while the task runs. That is all you have to do, on both platforms - on Quarkus the build keeps such a bean although nothing injects it, and it says while building when the class is no bean at all.
 
 A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID.

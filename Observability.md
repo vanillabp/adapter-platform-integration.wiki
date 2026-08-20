@@ -23,7 +23,7 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.task.deliveries` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition`, `outcome` | Is work arriving, and how does it end? `outcome` is one of `completed`, `pending` (a `@TaskId` task waiting for its asynchronous completion), `bpmn-error` (the handler threw a `TaskException`) and `failed` (anything else, so the transaction rolled back and the BPMS gets the task back) |
 | `vanillabp.task.delivery.duration` | timer | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How long a handler takes, measured around the transaction VanillaBP opens for it. A slow handler is visible as a slow handler, not as a quiet system |
 | `vanillabp.task.redeliveries.deduplicated` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery was answered from the delivery record instead of running your method again (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). A rising rate points at a lock which is too short |
-| `vanillabp.outbox.pending` | gauge | `store` | How many phase-two calls are waiting to be dispatched. Published only by the stores which can count them, which is every store VanillaBP ships |
+| `vanillabp.outbox.pending` | gauge | `store` | How many phase-two calls are waiting to be dispatched. Published only by the stores which can count them, which is every store VanillaBP ships. Counting is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
 | `vanillabp.outbox.dispatches` | counter | `operation` | How much the outbox is doing, per [phase-two operation](Starting-workflows) |
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
@@ -33,6 +33,42 @@ The election cache of [BPMS migration](BPMS-migration) publishes its own meters 
 ### Reading the counter and the timer together
 
 Both meters count the same deliveries, which looks redundant until you need them apart. The counter carries the outcome and the timer does not, so the counter answers "how many failed" and the timer answers "how long did it take", and neither has to be sliced by the other. A backend which prefers one meter can use `vanillabp.task.delivery.duration`'s count and ignore the other.
+
+## Looking is free
+
+Reading a metric never costs more than reading a number. That is a promise rather than a
+happy accident, and it needs saying because the opposite is easy to build by mistake.
+
+Almost everything on this page is a number VanillaBP already holds: a counter it
+increments, a timer it records into, the size of a map. A gauge is different. It has no
+value of its own, it is a question asked at the moment somebody collects, and one of the
+gauges here has to ask a database how many rows are waiting. Prometheus asks every fifteen
+seconds by default. A dashboard somebody left open asks as well. A second collector asks
+too, and every instance of your application answers each of them separately. Left alone,
+that turns watching the outbox into load on the outbox, which is a rotten thing to happen
+to somebody who is only trying to find out what is going on.
+
+So a measurement that costs something is taken at most once per
+`vanillabp.metrics.gauge-cache` and everybody who asks in between gets the number that
+came back. Ten seconds by default: one collection interval, a little under Prometheus'
+scrape, so every scrape still gets a measurement of its own while everything asking
+alongside it reads for free.
+
+| Property | Scope | Default | What it decides |
+|---|---|---|---|
+| `vanillabp.metrics.gauge-cache` | global | `PT10S` | How long the measurement of a gauge which has to ask somebody is reused before it is taken again. Raise it where the query is heavier than counting rows, lower it where a backlog has to become visible faster than your scrape interval. `PT0S` measures on every collection, which is what a test wants when it has just changed something and needs to see it |
+
+Two details worth knowing. Collectors arriving at the same moment produce one measurement
+and not one each, so a scrape storm cannot multiply into a query storm. And a measurement
+which fails is reported as absent for the rest of the window rather than as a zero, so a
+database which was briefly away leaves a gap in the graph and is back in the next window,
+without having been hammered meanwhile.
+
+The rule holds for BPMS adapters too. A gauge an adapter contributes either reads
+something it already has in memory, in which case there is nothing to hold, or it asks
+somebody, in which case it goes through the same mechanism. Camunda 8's execution-slot
+gauges are the first kind: they read a semaphore, which is why they are exact rather than
+held.
 
 ## Health
 
@@ -104,6 +140,13 @@ quarkus:
 
 If you log JSON, the keys land in the output on their own: Logback's `LogstashEncoder` and Quarkus' `quarkus-logging-json` both write the whole MDC.
 
-## No configuration
+## Almost no configuration
 
-This whole page adds no property. Metrics are on where Micrometer is present, health is on where the platform's health support is present, and the logging context is always set because it costs one try-with-resources per delivery. What is configurable are the individual checks a BPMS adapter performs, for instance how long Camunda 8 waits for its cluster to answer the health question; those keys live in the adapter's wiki.
+There is one property on this page, `vanillabp.metrics.gauge-cache` above, and it exists to
+keep a promise rather than to offer a choice. Everything else needs nothing: metrics are on
+where Micrometer is present, health is on where the platform's health support is present,
+and the logging context is always set because it costs one try-with-resources per delivery.
+
+What else is configurable are the individual checks a BPMS adapter performs, for instance
+how long Camunda 8 waits for its cluster to answer the health question. Those keys live in
+the adapter's wiki.

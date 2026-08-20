@@ -171,5 +171,6 @@ routed to the adapter holding them, and once no workflow of the old scheme is le
 
 **Camunda 7 needs one more step.** Two adapter ids of that type are two EMBEDDED engines, and two engines must not
 share one set of engine tables, which has nothing to do with the mode. Give the new adapter id its own
-`table-prefix` (same database) or its own `data-source-name`, exactly as for any other Camunda 7 side-by-side
-setup.
+`table-prefix` (same database, with the prefixed tables
+[created beforehand](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#one-datasource-two-engines))
+or its own `data-source-name`, exactly as for any other Camunda 7 side-by-side setup.

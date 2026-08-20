@@ -40,6 +40,9 @@ To get the most out of VanillaBP, you should be familiar with them:
 1. **Viewing workflows:**<br>
    The BPMN diagram of a workflow and its execution history are available through the same API for every BPMS: everything a BPMN viewer needs to show users where a workflow stands. [Learn more...](Viewing-workflows)
 
+1. **Observability:**<br>
+   Every task delivery is counted and measured, the BPMS adapters report what they know about their BPMS to your health endpoint, and every log line your handler writes names the workflow it belongs to. [Learn more...](Observability)
+
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
 

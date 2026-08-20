@@ -65,7 +65,8 @@ respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. 
 open, so the records use the settings of the transaction outbox (`vanillabp.outbox.create-schema`,
 `vanillabp.outbox.retention`, see your [platform integration](Platform-integrations)): once the retention period
 passed, seven days by default, the record is gone and a delivery repeated later than that reaches your handler
-again.
+again. The period counts from the last delivery VanillaBP answered from that record, so a task your application
+leaves open keeps its record for as long as the BPMS asks about it.
 
 Three things this does not cover, and they matter more than the feature itself:
 
@@ -165,12 +166,14 @@ There is deliberately no callback into your application about an open task. An a
 obsolete has `cancelTask`, which works on every BPMS; one which lost track of the task could not answer a liveness
 question truthfully anyway.
 
-One boundary is worth knowing while you choose the value. The record answering the redeliveries of an open task is
-itself deleted once `vanillabp.outbox.retention` passed, seven days by default, and its timestamp is never moved,
-because moving it would erase the age this section is about. A task open for longer than the retention therefore
-loses that record, and the next redelivery reaches your handler again. Raise the retention where your tasks
-legitimately outlive it, and keep the maximum age below it if you want to hear about such a task before that
-happens.
+The record answering those redeliveries is kept while they keep coming. Each redelivery moves the moment the record
+was last seen, `vanillabp.outbox.retention` counts from there, and the period only starts to run once nobody hands
+the task out any more. A task open for months therefore keeps the record which answers it. The moment the handler
+ran is a second timestamp which never moves, and the age above is measured from that one.
+
+Refreshing is not a write per redelivery. The keys are collected and written in one go by the background run which
+also deletes expired records, so a process dying in between costs at most one round of refreshments, and a record
+needs a whole retention period without a single one before it is deleted.
 
 ## User tasks
 

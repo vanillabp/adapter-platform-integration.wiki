@@ -188,14 +188,18 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   transaction the record joins it and commits with the aggregate; without one it is written immediately and removed
   again when the transaction does not commit, the same best-effort compensation the MongoDB outbox does.
 - The store settings are the outbox' ones: `vanillabp.outbox.create-schema` decides whether VanillaBP creates table
-  respectively index itself, `vanillabp.outbox.retention` how long a record is kept, and
-  `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off.
+  respectively index itself, `vanillabp.outbox.retention` how long a record is kept after the BPMS last asked about
+  it, and `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off. A task your application leaves
+  open is asked about until somebody completes it, so its record stays while the retention deletes the records of
+  the tasks which are done.
 - Any other persistence is served by a bean of your own implementing
   `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
   `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active the store is attributed
   by the aggregate's persistence, exactly as the outbox is, so that assignment is only needed where you brought the
   persistence yourself or want a store of your own. Without any store the startup says that deliveries are not
-  deduplicated and names the way out.
+  deduplicated and names the way out. Such a store decides for itself how long a record lives; where the record of an
+  open task has to survive the same way, implement `stillOpen`, which VanillaBP calls with the key of every
+  redelivery it answers.
 
 
 

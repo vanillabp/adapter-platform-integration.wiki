@@ -401,3 +401,20 @@ prioritized adapter's BPMS, exactly like on Spring Boot. Quarkus specifics:
 ### Overriding configuration via environment variables
 
 All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file. It cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
+
+## Building a native image
+
+The extension builds as a native image. There is nothing to configure for it:
+
+```shell
+mvn package -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true
+```
+
+MongoDB support is optional here, and in a native image "optional" is stricter than on the
+JVM: GraalVM resolves every method a linked class refers to while it builds the image. A
+single call into the MongoDB driver, made from code every application runs, is therefore
+enough to end the build of an application which keeps its workflow aggregates in a relational
+database. VanillaBP reaches everything MongoDB-specific through beans the extension registers
+only where `quarkus-mongodb-client` is on the classpath, so an application without MongoDB
+never links the driver. An application with it keeps the startup checks it had before,
+including the warning about a deployment which is no replica set.

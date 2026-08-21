@@ -51,6 +51,14 @@ ready to serve its workflows.
 
 ### Election guarantees
 
+- An adapter answers only for the workflows it holds itself. What "itself" means is
+  the scope it deployed into: its own BPMS, and within one BPMS the tenant, the
+  identifier prefix, the engine table prefix or the database its workflow modules were
+  deployed under. This matters wherever two adapters share a backend, which is what a
+  migration between two scopings of one BPMS looks like: the id of a task or of a
+  workflow aggregate is unique inside a scope, not inside the backend, so the scope is
+  what decides who answers. VanillaBP's adapters do that; an adapter of your own has
+  to (`MigratableProcessService`, section "The election contract").
 - An adapter answering "the workflow is unknown to me" lets the next adapter of the
   list answer.
 - An unreachable adapter stops the operation: VanillaBP retries the probe briefly

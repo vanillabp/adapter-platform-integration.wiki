@@ -98,6 +98,23 @@ public interface AggregatePersistenceAware<A> {
 
 All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added. Implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID`, validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null`, and the serialized `String` is passed through unchanged.
 
+**One implementation can serve a whole workflow module.** The class named by `getAggregateClass()` does not have to be an aggregate: it may be a superclass or an interface that every aggregate of the module implements, and where several implementations cover the same aggregate, the most specific one wins. An empty marker interface is enough for that, so a module gets its own persistence without a class per aggregate:
+
+```java
+public interface LedgerAggregate { }          // no methods, implemented by the module's aggregates
+
+@ApplicationScoped   // or @Bean on Spring Boot
+public class LedgerPersistence implements AggregatePersistenceAware<LedgerAggregate> {
+
+  public Class<LedgerAggregate> getAggregateClass() { return LedgerAggregate.class; }
+
+  // ...
+
+}
+```
+
+An implementation naming a single aggregate class still wins over that one, because it sits closer to the aggregate. Two implementations at the same distance end the startup naming both, since which persistence VanillaBP would use must not depend on the order beans are found.
+
 **When VanillaBP calls you, it owns a transaction.** Your implementation is called from three kinds of threads: the one your API call runs on, the adapter thread delivering a BPMN task, and the transaction outbox's dispatcher thread completing the second phase of a workflow start. On the latter two the thread belongs to VanillaBP, so VanillaBP opens the transaction (on Quarkus additionally the CDI request context, without which an entity manager cannot be touched) before calling you. You never have to annotate your persistence with `@Transactional` for VanillaBP's sake.
 
 **Whose transaction it is, is yours to decide.** By default it is the platform's: JTA on Quarkus, the transaction manager of your application on Spring Boot. Where your aggregates live in a system the platform does not manage, you provide the unit of work yourself by implementing `TransactionRunner` and contributing it as a bean, which then serves every aggregate of the application:

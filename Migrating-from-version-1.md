@@ -136,6 +136,22 @@ use case into a module of its own.
 Keep the ids you had: they name BPMS tenants and resource directories, and changing one detaches the running
 workflows of that module from their configuration.
 
+### A workflow module's own files are still defaults
+
+Unchanged from version 1, and named here because Version 2 got it wrong for a while: a file named after the
+workflow module (`loan-approval.yaml`, `loan-approval-prod.properties`) carries defaults, and everything the
+application configures wins over it. Version 1 reached that through a `PropertySourcesPlaceholderConfigurer`
+resolving against the environment first; Version 2 reaches it by putting the module's property sources below
+everything else, and Quarkus does the same with ordinals. Both platforms answer it the same way now
+([the order](Workflow-modules#configuration)).
+
+What Version 2 did add: these values are proper configuration properties. Version 1 kept them out of the
+environment, so `${...}` and `@Value` could see them but `Environment#getProperty` and `@ConfigurationProperties`
+could not. Now they can, so a workflow module can be bound to a `@ConfigurationProperties` class of its own.
+
+Earlier snapshots of Version 2 let a module file win over `application.yaml`. If you worked around that by
+moving values out of your `application.yaml`, move them back.
+
 ### Adapter settings move to `vanillabp.adapters.<id>.*`
 
 In version 1 an adapter's settings lived per workflow module

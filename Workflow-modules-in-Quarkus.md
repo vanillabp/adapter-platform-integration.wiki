@@ -181,13 +181,44 @@ The same applies to `.properties` files and profile-specific variants.
 
 #### Priority
 
-Within the workflow module those properties are used as if they were defined in the global `application.yaml` or `application.properties`. A property defined in a workflow module file overrides the one of the same name in any application property file. This is the resulting order (lowest priority first):
+Within the workflow module those properties are read like any other, and a workflow module ships **defaults**: whatever the application configures wins, whichever file it uses. Quarkus orders its config sources by an *ordinal*, and the module's files sit below every file of the application (highest priority first):
 
-1. `application.properties`
-1. `application-prod.properties`
-1. `loan-approval.properties`
-1. `loan-approval-prod.properties`
-1. `application.yaml`
-1. `application-prod.yaml`
-1. `loan-approval.yaml`
-1. `loan-approval-prod.yaml`
+| Source | Ordinal |
+|---|---|
+| system properties (`-Dloan-approval.risk.threshold=…`) | 400 |
+| environment variables | 300 |
+| `.env` next to the runner | 295 |
+| `config/application.yaml` next to the runner | 265 |
+| `config/application.properties` next to the runner | 260 |
+| `application.yaml` on the classpath | 255 |
+| `application.properties` on the classpath | 250 |
+| **`loan-approval.yaml` on the classpath** | **235** |
+| **`loan-approval.properties` on the classpath** | **230** |
+| `META-INF/microprofile-config.properties` | 100 |
+
+Profiles are not extra rows: Quarkus loads `name-prod.ext` a tick above `name.ext`, so `loan-approval-prod.yaml` beats `loan-approval.yaml` and `application-prod.yaml` beats `application.yaml`, each within its own band. The gap between 235 and 250 is what keeps the two bands apart however many profiles are active.
+
+Both directions of that rule are in daily use:
+
+```yaml
+# application-prod.yaml of the application
+urls:
+  external-system: https://es.com
+
+# loan-approval.yaml inside the module's jar
+loan-approval:
+  external-system:
+    url: ${urls.external-system}          # resolved against the application
+    timeout: PT10S                        # a default the application may override
+```
+
+```yaml
+# application-prod.yaml of the application
+loan-approval:
+  external-system:
+    timeout: PT30S                        # ... and here it does
+```
+
+Earlier snapshots of Version 2 used 256 and 251, one tick *above* the application's classpath files, and Spring Boot answered the question differently again. Both platforms now agree.
+
+Level resolution of adapter properties is a different question and unaffected: `vanillabp.workflow-modules.loan-approval.adapters.camunda8.*` beats `vanillabp.adapters.camunda8.*` because it is [the more specific key](Workflow-modules#how-name-clashes-are-avoided), no matter which file either of them stands in. Precedence decides who wins for the *same* key; specificity decides between *different* ones. A module which writes its own `vanillabp.workflow-modules.<its id>.*` therefore still beats an adapter-wide value of the application, and the application takes that back by writing the module-level key itself.

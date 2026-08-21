@@ -174,13 +174,37 @@ The same applies to `.properties` files and profile-specific variants.
 
 #### Priority
 
-Within the workflow module those properties are used as if they were defined in the global `application.yaml` or `application.properties`. A property defined in a workflow module file overrides the one of the same name in any application property file. This is the resulting order (highest priority first):
+Within the workflow module those properties are read like any other, and a workflow module ships **defaults**: whatever the application configures wins, whichever file it uses. This is the resulting order (highest priority first):
 
+1. system properties (`-Dloan-approval.risk.threshold=…`)
+1. environment variables
+1. everything the application configures, in Spring Boot's [own order](https://docs.spring.io/spring-boot/reference/features/external-config.html): its `application.*` files on the classpath and next to the runner, locations added with `spring.config.import` or `spring.config.additional-location`, and `defaultProperties`
 1. `loan-approval-prod.yaml`
 1. `loan-approval-prod.properties`
 1. `loan-approval.yaml`
 1. `loan-approval.properties`
-1. `application-prod.properties`
-1. `application-prod.yaml`
-1. `application.properties`
-1. `application.yaml`
+
+The property sources of a workflow module are appended at the end of the environment, which is why the middle line can stay that vague: the module does not have to know what the application brings, it loses against all of it, including sources added by a starter or another `EnvironmentPostProcessor`. Both directions of that rule are in daily use:
+
+```yaml
+# application-prod.yaml of the application
+urls:
+  external-system: https://es.com
+
+# loan-approval.yaml inside the module's jar
+loan-approval:
+  external-system:
+    url: ${urls.external-system}          # resolved against the application
+    timeout: PT10S                        # a default the application may override
+```
+
+```yaml
+# application-prod.yaml of the application
+loan-approval:
+  external-system:
+    timeout: PT30S                        # ... and here it does
+```
+
+**Note for applications coming from Version 1:** Version 1 answered this the same way; earlier snapshots of Version 2 did not. See [Migrating from Version 1](Migrating-from-version-1#a-workflow-modules-own-files-are-still-defaults).
+
+Level resolution of adapter properties is a different question and unaffected: `vanillabp.workflow-modules.loan-approval.adapters.camunda8.*` beats `vanillabp.adapters.camunda8.*` because it is [the more specific key](Workflow-modules#how-name-clashes-are-avoided), no matter which file either of them stands in. Precedence decides who wins for the *same* key; specificity decides between *different* ones. A module which writes its own `vanillabp.workflow-modules.<its id>.*` therefore still beats an adapter-wide value of the application, and the application takes that back by writing the module-level key itself.

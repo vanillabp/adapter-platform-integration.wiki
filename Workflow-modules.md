@@ -215,6 +215,16 @@ Every property only the *loan approval* workflow module needs belongs in one of 
       base-url: https://${external-systems.banking.hostname}/api/v1
   ```
 
+A workflow module file carries **defaults**. Everything the application configures wins over it, whichever file the application uses. That is what makes the substitution above work in both directions: the module reads a value the application set, and the application overrides a value the module shipped. From strongest to weakest:
+
+1. system properties
+1. environment variables
+1. the configuration of the application, wherever it lives (its classpath, a file next to the runner, an imported location)
+1. `loan-approval-prod.yaml` / `loan-approval-prod.properties`
+1. `loan-approval.yaml` / `loan-approval.properties`
+
+Only the module's own profile-specific file beats its plain one. Both platforms answer this the same way; the exact ordering of the files *within* one of these groups is the platform's own and is written out per platform: [Spring Boot](Workflow-modules-in-Spring-Boot#priority), [Quarkus](Workflow-modules-in-Quarkus#priority).
+
 *Hint:* Property loading mechanisms and conventions are platform-specific. Refer to the documentation linked in the [Platforms](#platforms) section for details.
 
 ### Platforms

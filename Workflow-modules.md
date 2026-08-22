@@ -104,19 +104,22 @@ vanillabp:
 
 ### What applies if you configure nothing
 
-The default belongs to the **adapter**, and both Camunda adapters default to `none`:
+`by-adapter`, on every adapter. That is what VanillaBP 1 deployed: a tenant named after the workflow module, on
+Camunda 7 as well as on Camunda 8. An application upgrading from version 1 without touching its configuration
+therefore keeps addressing the workflows it started back then, which is the whole reason the default is not a matter
+of taste. What differs is what each BPMS asks for in return:
 
-| Adapter | Default | Why |
+| Adapter | What `by-adapter` deploys | What the BPMS needs for it |
 |---|---|---|
-| Camunda 7 | `none` | the engine can isolate by a tenant, but a module may just as well get an engine of its own (`data-source-name`, `table-prefix`), so no mechanism is presumed |
-| Camunda 8 | `none` | a cluster started from the stock image has multi-tenancy switched off and rejects a deploy command carrying a tenant id, so `by-adapter` would fail the boot of an application which configured nothing |
-| Process-Engine-API | `by-adapter`, and rejected | that BPMS has no isolation of its own, so the adapter fails the boot until you choose `use-prefix` or `none` |
+| Camunda 7 | a tenant named after the workflow module | nothing. A tenant id is an attribute of the deployment, so the engine accepts any name and creates nothing |
+| Camunda 8 | a tenant named after the workflow module | multi-tenancy enabled AND the tenant present in the cluster. A cluster from the stock image has it switched off and rejects a tenant id, so the boot ends with a message naming `use-prefix` and `none` as the ways out |
+| Process-Engine-API | nothing it could deploy | that BPMS has no isolation of its own, so the adapter refuses the mode and the boot ends until you choose `use-prefix` or `none` |
 
-`none` protects nothing, so each adapter reports it at startup with a WARN per workflow module naming the options its
-BPMS offers instead. If your identifiers really are unique across all workflow modules, `none` is a valid answer -
-say so once with the adapter's `accept-unscoped-identifiers: true` and the warning is gone. That property is an
-acknowledgement, not a log-level setting: the decision stays visible in the configuration instead of being drowned in
-a log filter.
+Choosing `none` protects nothing, so each adapter reports it at startup with a WARN per workflow module naming the
+options its BPMS offers instead. If your identifiers really are unique across all workflow modules, `none` is a valid
+answer - say so once with the adapter's `accept-unscoped-identifiers: true` and the warning is gone. That property is
+an acknowledgement, not a log-level setting: the decision stays visible in the configuration instead of being drowned
+in a log filter.
 
 ### A configured tenant which no mode uses
 

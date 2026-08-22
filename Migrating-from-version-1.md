@@ -255,11 +255,10 @@ vanillabp:
       # name-clash-avoidance: none       # nothing is scoped (the old 'use-tenants: false')
 ```
 
-If you configure nothing, the adapter's default applies, and both Camunda adapters default to `none`: a Camunda 8
-cluster without multi-tenancy rejects tenant ids, and Camunda 7 can keep modules apart in more ways than one (a
-tenant, prefixes, or an engine per module), so neither presumes a mechanism. **An application upgraded from version 1
-therefore has to configure `by-adapter` to keep its tenants**, on either BPMS. As long as `none` applies, the adapter
-logs a WARN per workflow module naming the alternatives.
+If you configure nothing, `by-adapter` applies - version 1's behavior on both Camunda adapters, so an application
+upgraded from version 1 keeps its tenants without configuring anything. Where you choose `none` instead, the adapter
+logs a WARN per workflow module naming the alternatives, and `accept-unscoped-identifiers: true` puts the decision on
+record.
 
 Two settings that used to fit together now contradict each other, and the boot says so: a `tenant-id` without any
 level using `by-adapter` fails, because the deployment would ignore the configured name. Where `by-adapter` does
@@ -269,14 +268,16 @@ Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoide
 `use-prefix`: it changes the identifiers the BPMS sees, so it is a
 [migration](BPMS-migration#leaving-tenants-behind), not a property change. Three notes for upgraders:
 
-- **Camunda 7 users:** version 1 deployed every workflow module into a tenant named after it. With the default `none`
-  the deployment lands in no tenant, which changes the identifiers the engine answers by - the workflows you started
-  in version 1 live in their tenants and are found through them, so add
-  `vanillabp.adapters.<id>.name-clash-avoidance: by-adapter` before starting the upgraded application against an
-  existing database.
-- **Camunda 8 users:** if you ran an early VanillaBP 2 version, its Camunda 8 adapter deployed everything into the
-  default tenant regardless of the module, which is what `none` does, so nothing changes for you unless you ask for
-  a tenant with `by-adapter` (only on a cluster with multi-tenancy enabled) or for prefixes with `use-prefix`.
+- **Camunda 7 users:** nothing to do. Version 1 deployed every workflow module into a tenant named after it, and
+  `by-adapter` is the default, so the identifiers the engine answers by stay what they were and the workflows you
+  started in version 1 are found through their tenants.
+- **Camunda 8 users:** nothing to do either, as long as your cluster has multi-tenancy enabled and knows the tenants:
+  version 1's `use-tenants` was on and the tenant defaulted to the workflow module id, which is exactly what
+  `by-adapter` deploys. Two cases need one line: a cluster WITHOUT multi-tenancy rejects a tenant id, and an
+  application which ran with `use-tenants: false` (or with an early VanillaBP 2 version, whose adapter put everything
+  into the default tenant) keeps that scoping with
+  `vanillabp.adapters.<id>.name-clash-avoidance: none`. The startup message names both ways out where the cluster
+  refuses.
 - **Process-Engine-API users:** that BPMS has no tenants, so `by-adapter` cannot work there. The adapter fails the
   boot until you choose `use-prefix` or `none`.
 

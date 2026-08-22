@@ -51,14 +51,22 @@ ready to serve its workflows.
 
 ### Election guarantees
 
-- An adapter answers only for the workflows it holds itself. What "itself" means is
-  the scope it deployed into: its own BPMS, and within one BPMS the tenant, the
-  identifier prefix, the engine table prefix or the database its workflow modules were
-  deployed under. This matters wherever two adapters share a backend, which is what a
-  migration between two scopings of one BPMS looks like: the id of a task or of a
-  workflow aggregate is unique inside a scope, not inside the backend, so the scope is
-  what decides who answers. VanillaBP's adapters do that; an adapter of your own has
-  to (`MigratableProcessService`, section "The election contract").
+- An adapter answers only for the workflow it is asked about, and the question carries
+  the workflow module and its BPMN processes, not just the aggregate id. That matters
+  twice: aggregate ids are unique per aggregate type and not across your application, so
+  two workflow modules can both hold an id `1`; and two adapters may share one backend,
+  which is what a migration between two scopings of one BPMS looks like, where a task id
+  is addressable from either side. Each adapter translates the question into what its
+  BPMS knows the processes by (a tenant, prefixed identifiers, a table prefix) and
+  answers "unknown" for everything else. VanillaBP's adapters do that; an adapter of your
+  own has to (`MigratableProcessService`, section "The election contract").
+- The same holds for what an operation WRITES, not only for what a probe answers. A
+  changed aggregate pushed into a workflow is the example: on an embedded engine that
+  write is what makes conditional events re-evaluate, so writing it into a workflow of
+  another module or of another adapter id would advance a workflow nobody asked about.
+  You do not have to do anything for this; it is named here because a reader checking
+  whether their setup is safe should not have to know which of the two paths a version
+  fixed.
 - An adapter answering "the workflow is unknown to me" lets the next adapter of the
   list answer.
 - An unreachable adapter stops the operation: VanillaBP retries the probe briefly

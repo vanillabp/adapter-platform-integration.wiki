@@ -207,7 +207,7 @@ vanillabp:
 What happens beyond the report is the BPMS' business, because only some of them have somewhere better to put it.
 Camunda 8 holds the task as a job whose lock VanillaBP renews, so it can stop renewing and turn the task into an
 incident where operators already look; its adapter offers that as
-[`async-task-max-age-action`](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes).
+[`async-task-max-age-action`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-nobody-completes).
 Camunda 7 and the Process-Engine-API have no lock to renew and no equivalent place to raise the finding, so the report
 is all they do.
 
@@ -243,7 +243,7 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 
 ## Wiring validation at startup
 
-A process called by a call activity on the same workflow aggregate continues the same business case, so it reaches the same aggregate - VanillaBP makes sure of that on every BPMS, whatever the engine does on its own (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki)). A called process with an aggregate of ITS own is a different story: it gets its own identity, which is the "reuse" case of the SPI documentation.
+A process called by a call activity on the same workflow aggregate continues the same business case, so it reaches the same aggregate - VanillaBP makes sure of that on every BPMS, whatever the engine does on its own (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)). A called process with an aggregate of ITS own is a different story: it gets its own identity, which is the "reuse" case of the SPI documentation.
 
 One workflow aggregate has one `ProcessService`, so exactly one BPMN process is the one `startWorkflow` starts: the `bpmnProcess` of its workflow service. Further processes working on the same aggregate (the classic case is a process called by a call activity) belong into `secondaryBpmnProcesses` of that class, and their handlers may live in classes of their own as long as those declare the same `bpmnProcess`. Two classes of one aggregate declaring DIFFERENT processes are reported while the application starts (Quarkus: while it is built) rather than decided by the order classes were found in.
 

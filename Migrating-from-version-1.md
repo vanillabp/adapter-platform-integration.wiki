@@ -69,17 +69,15 @@ Application modules that must not depend on a specific BPMS use the support modu
 `io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`, which also bring the
 business SPI (`io.vanillabp:vanillabp-integration-spi`) transitively.
 
-### One import moves (Spring Boot)
+### Persistence needs no dependency change
 
-Custom aggregate persistence implemented `AggregatePersistenceAware` from a Spring-specific package; the interface
-now exists exactly once, in the business SPI:
+Version 1 persisted workflow aggregates through Spring Data, JPA or MongoDB, and a repository for the aggregate had
+to exist. Version 2 does both out of the box, so nothing changes here. On Quarkus the built-in support is wider than
+it was: an aggregate managed by a Panache repository, written as a Panache active record (JPA or MongoDB) or managed
+by a Spring Data repository is persisted by VanillaBP itself.
 
-```java
-// before
-import io.vanillabp.integration.spi.aggregate.AggregatePersistenceAware;
-// after
-import io.vanillabp.integration.spi.AggregatePersistenceAware;
-```
+A persistence of your own is new in version 2. Its SPI, `io.vanillabp.integration.spi.AggregatePersistenceAware`,
+did not exist in version 1, so nothing to migrate: it becomes interesting only once you want custom persistence.
 
 ## 3. Configuration
 
@@ -346,23 +344,18 @@ A `javax.transaction.Transactional` carried over from Spring Boot 2 is honored b
 Quarkus 3. It does not break the contract, it simply does nothing, and VanillaBP warns about it at startup so the
 transaction boundary you believe in does not stay imaginary.
 
-### Hand-written `ProcessService` / `AggregatePersistenceAware` implementations
+### Hand-written `ProcessService` implementations
 
-Both interfaces gained methods, and both made them `default` so this does not break again:
+`ProcessService` gained methods and made them `default` so this does not break again:
+`getProcessDefinitions`, `getBpmnXml`, `getWorkflowHistory` and `startWorkflowByMessage(A, String)` are implemented
+by a VanillaBP adapter, so test doubles keep compiling and only `getWorkflowModuleId()` stays abstract.
 
-- `ProcessService`: `getProcessDefinitions`, `getBpmnXml`, `getWorkflowHistory` and
-  `startWorkflowByMessage(A, String)` are `default` (a VanillaBP adapter implements them). Test doubles keep
-  compiling; only `getWorkflowModuleId()` stays abstract.
-- `AggregatePersistenceAware`: all methods are `default` with guiding messages. Implement `loadById(Object)`,
-  because VanillaBP loads aggregates itself now (task processing, aggregate sync). If your aggregate's ID does not convert
-  losslessly from/to `String`, either return the ID type from `getAggregateIdType()` or return `null` there to own
-  the serialized form yourself. Remote BPMS additionally need `getAggregateIdName()`.
-
-The platform-provided implementations cover all of this, so this only concerns your own ones. On Quarkus that
-circle is wider now than in version 1: an aggregate managed by a Panache repository, written as a Panache active
-record (JPA or MongoDB) or managed by a Spring Data repository is persisted by VanillaBP itself, so the
-`AggregatePersistenceAware` a version-1 Quarkus application had to write for exactly that can be deleted. Keep it
-where it does more than store and load, and keep in mind that your own implementation always wins over the
+Custom aggregate persistence is not part of the upgrade, because version 1 had no SPI for it
+([above](#persistence-needs-no-dependency-change)). Should you write an `AggregatePersistenceAware` now, note that
+all its methods are `default` with guiding messages, that `loadById(Object)` is the one to implement because
+VanillaBP loads aggregates itself (task processing, aggregate sync), and that an ID which does not convert
+losslessly from/to `String` either names its type in `getAggregateIdType()` or returns `null` there to own the
+serialized form. Remote BPMS also need `getAggregateIdName()`. Your own implementation always wins over the
 built-in one.
 
 ## 5. Behaviors that differ
@@ -446,8 +439,8 @@ Nothing to change in your code, but worth knowing before you go live.
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
    moved.
 2. **Swap the dependencies**: adapter artifact renamed, and on Quarkus add both extensions. Then build: the compiler
-   points at the three removed overloads, `@BpmnProcess.primary` and the moved
-   `AggregatePersistenceAware` import.
+   points at the three removed overloads and at `@BpmnProcess.primary`. Persistence needs nothing here: what version
+   1 could do, JPA and MongoDB through Spring Data, version 2 does out of the box.
 3. **Declare your workflow modules** with a `META-INF/workflow-module` descriptor each (same ids as before), then
    **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into
    `vanillabp.adapters.<id>.*`, and delete what the conventions now derive. Start the application and follow the

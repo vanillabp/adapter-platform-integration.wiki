@@ -69,17 +69,15 @@ Application modules that must not depend on a specific BPMS use the support modu
 `io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`, which also bring the
 business SPI (`io.vanillabp:vanillabp-integration-spi`) transitively.
 
-### One import moves (Spring Boot)
+### Persistence needs no dependency change
 
-Custom aggregate persistence implemented `AggregatePersistenceAware` from a Spring-specific package; the interface
-now exists exactly once, in the business SPI:
+Version 1 persisted workflow aggregates through Spring Data, JPA or MongoDB, and a repository for the aggregate had
+to exist. Version 2 does both out of the box, so nothing changes here. On Quarkus the built-in support is wider than
+it was: an aggregate managed by a Panache repository, written as a Panache active record (JPA or MongoDB) or managed
+by a Spring Data repository is persisted by VanillaBP itself.
 
-```java
-// before
-import io.vanillabp.integration.spi.aggregate.AggregatePersistenceAware;
-// after
-import io.vanillabp.integration.spi.AggregatePersistenceAware;
-```
+A persistence of your own is new in version 2. Its SPI, `io.vanillabp.integration.spi.AggregatePersistenceAware`,
+did not exist in version 1, so nothing to migrate: it becomes interesting only once you want custom persistence.
 
 ## 3. Configuration
 
@@ -119,10 +117,24 @@ non-empty value wins as a whole (a workflow's list replaces the module's, not me
 
 ### Workflow modules are declared by a descriptor file
 
-Version 1 derived the workflow module id from `spring.application.name` (single-module applications) respectively
-from the name of the module's configuration file. Version 2 wants it stated explicitly, so that a module travels
-with its own artifact and is found on both platforms the same way: add a text file **`META-INF/workflow-module`**
-whose content is the module id.
+Version 1 knew three ways to name a workflow module: `spring.application.name` (single-module applications), the
+name of the module's configuration file, or a static bean method declaring the id together with the module's
+properties class.
+
+```java
+// version 1
+@Bean
+public static WorkflowModuleProperties ModuleProperties() {
+
+    return new WorkflowModuleProperties(
+            LoanApprovalProperties.class,
+            LoanApprovalProperties.WORKFLOW_MODULE_ID);
+
+}
+```
+
+Version 2 wants the id stated explicitly and in one place, so that a module travels with its own artifact and is
+found on both platforms the same way: add a text file **`META-INF/workflow-module`** whose content is the module id.
 
 ```
 src/main/resources/META-INF/workflow-module      # content: loan-approval
@@ -132,6 +144,9 @@ One file per workflow module. In a multi-module project it goes into the artifac
 (details per platform: [Spring Boot](Workflow-modules-in-Spring-Boot), [Quarkus](Workflow-modules-in-Quarkus)).
 An application without any descriptor is treated as one single *global* module, so the file is what turns a
 use case into a module of its own.
+
+Then delete the bean method: `WorkflowModuleProperties` no longer exists, so a project keeping it does not compile.
+The properties class it named stays as it is, because binding a module's own configuration has not changed.
 
 Keep the ids you had: they name BPMS tenants and resource directories, and changing one detaches the running
 workflows of that module from their configuration.
@@ -358,27 +373,33 @@ annotation sits on a bean the handler CALLS, no startup check can see it and the
 naming the workflow, the task and the same two remedies. See
 [Workflow tasks](Workflow-tasks#your-own-transaction-annotation-breaks-this-contract).
 
+**Check first whether the class is also your business service.** Small applications often keep everything in one
+class: the `@WorkflowTask` methods and the business methods your API calls sit side by side. Deleting the annotation
+there takes the transaction away from the business methods as well, and they still need one - VanillaBP wraps
+`@WorkflowTask` methods only, and every call into `ProcessService` requires an active transaction, so a
+`startWorkflow` from an endpoint fails once the annotation is gone. Nothing reports this: the application starts,
+the workflows the BPMS drives keep working, and only the paths entered from your API break. Either split the class
+(the `@WorkflowTask` methods into a class of their own, which is what the
+[blueprints](https://github.com/vanillabp-blueprints) do) or keep
+`@Transactional(noRollbackFor = TaskException.class)` on the combined class, which the startup check accepts.
+Deleting the annotation while leaving the class combined is the one option that is wrong.
+
 A `javax.transaction.Transactional` carried over from Spring Boot 2 is honored by neither Spring Framework 7 nor
 Quarkus 3. It does not break the contract, it simply does nothing, and VanillaBP warns about it at startup so the
 transaction boundary you believe in does not stay imaginary.
 
-### Hand-written `ProcessService` / `AggregatePersistenceAware` implementations
+### Hand-written `ProcessService` implementations
 
-Both interfaces gained methods, and both made them `default` so this does not break again:
+`ProcessService` gained methods and made them `default` so this does not break again:
+`getProcessDefinitions`, `getBpmnXml`, `getWorkflowHistory` and `startWorkflowByMessage(A, String)` are implemented
+by a VanillaBP adapter, so test doubles keep compiling and only `getWorkflowModuleId()` stays abstract.
 
-- `ProcessService`: `getProcessDefinitions`, `getBpmnXml`, `getWorkflowHistory` and
-  `startWorkflowByMessage(A, String)` are `default` (a VanillaBP adapter implements them). Test doubles keep
-  compiling; only `getWorkflowModuleId()` stays abstract.
-- `AggregatePersistenceAware`: all methods are `default` with guiding messages. Implement `loadById(Object)`,
-  because VanillaBP loads aggregates itself now (task processing, aggregate sync). If your aggregate's ID does not convert
-  losslessly from/to `String`, either return the ID type from `getAggregateIdType()` or return `null` there to own
-  the serialized form yourself. Remote BPMS additionally need `getAggregateIdName()`.
-
-The platform-provided implementations cover all of this, so this only concerns your own ones. On Quarkus that
-circle is wider now than in version 1: an aggregate managed by a Panache repository, written as a Panache active
-record (JPA or MongoDB) or managed by a Spring Data repository is persisted by VanillaBP itself, so the
-`AggregatePersistenceAware` a version-1 Quarkus application had to write for exactly that can be deleted. Keep it
-where it does more than store and load, and keep in mind that your own implementation always wins over the
+Custom aggregate persistence is not part of the upgrade, because version 1 had no SPI for it
+([above](#persistence-needs-no-dependency-change)). Should you write an `AggregatePersistenceAware` now, note that
+all its methods are `default` with guiding messages, that `loadById(Object)` is the one to implement because
+VanillaBP loads aggregates itself (task processing, aggregate sync), and that an ID which does not convert
+losslessly from/to `String` either names its type in `getAggregateIdType()` or returns `null` there to own the
+serialized form. Remote BPMS also need `getAggregateIdName()`. Your own implementation always wins over the
 built-in one.
 
 ## 5. Behaviors that differ
@@ -462,14 +483,16 @@ Nothing to change in your code, but worth knowing before you go live.
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
    moved.
 2. **Swap the dependencies**: adapter artifact renamed, and on Quarkus add both extensions. Then build: the compiler
-   points at the three removed overloads, `@BpmnProcess.primary` and the moved
-   `AggregatePersistenceAware` import.
-3. **Declare your workflow modules** with a `META-INF/workflow-module` descriptor each (same ids as before), then
+   points at the three removed overloads and at `@BpmnProcess.primary`. Persistence needs nothing here: what version
+   1 could do, JPA and MongoDB through Spring Data, version 2 does out of the box.
+3. **Declare your workflow modules** with a `META-INF/workflow-module` descriptor each (same ids as before) and
+   delete the `WorkflowModuleProperties` bean method where one declared the module, then
    **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into
    `vanillabp.adapters.<id>.*`, and delete what the conventions now derive. Start the application and follow the
    startup messages, which name every missing key.
 4. **Delete your transaction annotations** on workflow services and check that nothing else wraps a `@WorkflowTask`
-   method in a transaction of its own.
+   method in a transaction of its own. Where a class is the workflow service AND your business service, the
+   annotation stays or the class gets split.
 5. **Verify against your BPMS**: start one workflow of every process, complete an asynchronous task, correlate a
    message. On a remote BPMS also look into the outbox store once (entries should reach DONE) and decide your
    `retention`.

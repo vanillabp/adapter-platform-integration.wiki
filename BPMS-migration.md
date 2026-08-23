@@ -145,6 +145,44 @@ Once ten records were dropped for lack of space and looked up afterwards within 
 hour, VanillaBP logs a warning naming the number and the property to raise. A healthy
 application never sees it.
 
+### Naming adapter ids, and never renaming them
+
+An adapter id is the name of one BPMS instance in your configuration, and it is worth choosing
+deliberately. That an id without a `type` is taken FOR the type is a convenience for applications
+upgrading from VanillaBP 1, where there was one adapter and its id was its type. It is not a
+recommendation:
+
+- **an id says which system it is, not which product.** `camunda7-frankfurt` and `camunda7-vienna`
+  if two engines run in two datacenters, `camunda7-loans` and `camunda7-claims` if they differ by
+  the database they own, `camunda8-saas` next to `camunda8-onprem`, `camunda8-8-7` next to
+  `camunda8-8-9` while a cluster version is being left behind. An operator reading a log line, a
+  metric tag or a viewer's process definition id sees the id, not your configuration;
+- **a migration needs two names anyway.** Moving from one Camunda 8 configuration to another one -
+  another cluster, another scoping, another cluster version - means both configurations run side by
+  side for as long as the old workflows take, and they cannot both be called `camunda8`. Choosing
+  the speaking name up front saves the one rename you must not do, see below;
+- **only the type has to be named** where the id is not the type: `type: camunda8` in the section.
+  Nothing else changes.
+
+> [!CAUTION]
+> **An adapter id must never be renamed while workflows are running.** VanillaBP uses it to
+> identify what belongs to which BPMS, and it persists it. Renaming an id is not a rename: it is a
+> new adapter which never processed anything, next to an old one nothing serves any more.
+
+What the id is persisted in, and what a rename costs:
+
+| Where | What a rename does |
+|---|---|
+| the phase-two outbox, for every open START entry | the entry names the adapter elected in phase one. Under the new name nothing serves it, so the dispatch fails with a guiding message and the entry is finally blocked - the workflow was persisted and never started |
+| the delivery log of every task processed so far | the delivery key is built from the delivering adapter, the workflow module, the BPMN process, the event and the delivery id. Under a new name every key changes, so a redelivery no longer finds its record: the `@WorkflowTask` method runs a second time, and the age of an open task starts over |
+| the election cache | entries become useless hints. Harmless: the election falls back to the walk and repairs them |
+| process definition ids handed to the application | the viewer's ids are namespaced with the adapter id (`<adapter-id>#<native-id>`), so an id a UI still holds is answered with `ProcessDefinitionNotFoundException` until it asks again |
+
+The way to change a BPMS is therefore always the same, and it is the recipe this page is about: add
+the new adapter id, put it first in `prioritized-adapters`, let the old workflows finish in the old
+id, and remove the old id once nothing runs there any more. Removing an id whose workflows have
+ended costs nothing; renaming one costs the workflows.
+
 ### Consistency of workflow starts (remote BPMS)
 
 Starting workflows in a remote BPMS uses a transaction outbox: the start is

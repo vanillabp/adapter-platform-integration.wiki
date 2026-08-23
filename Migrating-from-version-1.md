@@ -256,7 +256,15 @@ vanillabp:
 ```
 
 If you configure nothing, `by-adapter` applies - version 1's behavior on both Camunda adapters, so an application
-upgraded from version 1 keeps its tenants without configuring anything. Where you choose `none` instead, the adapter
+upgraded from version 1 keeps its tenants without configuring anything.
+
+**Your adapter id, and why it is worth a thought now.** Version 1 had one adapter and its id was its type, and
+version 2 keeps that: a section named `camunda7` or `camunda8` needs no `type`. Keep it while one BPMS is all you
+run. The moment a second one joins - another cluster, another cluster version, SaaS next to on-premises - both need
+names of their own, and the old one cannot be renamed into something speaking: VanillaBP persists the adapter id to
+know what belongs to which BPMS, so a rename is a new adapter next to workflows nothing serves any more. What that
+costs in detail, and how a BPMS is changed instead, is on
+[naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them). Where you choose `none` instead, the adapter
 logs a WARN per workflow module naming the alternatives, and `accept-unscoped-identifiers: true` puts the decision on
 record.
 

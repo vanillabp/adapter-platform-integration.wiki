@@ -183,6 +183,38 @@ the new adapter id, put it first in `prioritized-adapters`, let the old workflow
 id, and remove the old id once nothing runs there any more. Removing an id whose workflows have
 ended costs nothing; renaming one costs the workflows.
 
+**VanillaBP notices the leftovers at startup.** It asks its own stores, once per BPMN process while
+the application boots, which adapter ids they still hold something for: the outbox entries which are
+waiting, and the records of tasks which are still open. An id which is not configured any more gets
+a WARN naming both readings, because both cost something and only the application knows which one it
+is:
+
+```
+The adapter id 'camunda8-old' is NOT configured any more, but it still has waiting phase-two outbox
+entries of BPMN process 'LoanApproval' (workflow module 'loan-approval'). [...] the id was RENAMED -
+then the workflow was persisted and never started - or it was removed while its BPMS still had work
+left. To solve this either
+  - configure 'vanillabp.adapters.camunda8-old.*' again [...], or
+  - state that you know about the leftovers: vanillabp.retired-adapters: [camunda8-old]
+```
+
+It warns rather than failing the boot: the entries are not lost, they wait, and an application which
+is being repaired must not be stopped from starting. Where the last step of a migration is done and
+the leftovers are known, say so once:
+
+```yaml
+vanillabp:
+  retired-adapters:
+    - camunda8-old      # its workflows ended; whatever is left in the stores is known
+```
+
+Two limits worth knowing. A store which cannot answer the question keeps the check silent instead of
+inventing an answer, and the gruelbox-based outbox of the Spring Boot integration is such a store:
+it keeps its entries as a serialized invocation, so there is no adapter id to query. And a rename
+while nothing is waiting and no record is left is not detectable at all - there is nothing to
+compare against, and nothing breaks either, except process definition ids an application already
+holds.
+
 ### Consistency of workflow starts (remote BPMS)
 
 Starting workflows in a remote BPMS uses a transaction outbox: the start is

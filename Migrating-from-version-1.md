@@ -238,6 +238,7 @@ The exact keys are the adapter's business, see the adapter wikis:
 | `…adapters.camunda7.use-bpmn-async-definitions` | — | not configurable any more: the adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time, so every task runs in its own transaction ([Camunda 7 configuration](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration)) |
 | `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS INSTANCE now, not to the workflow module. It only NAMES the tenant; without it the workflow module id is used, exactly as in version 1 |
 | `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it, see below |
+| `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move but data to migrate.** Version 2 reads task ids decimally and no setting changes that, so the ids your application stored while this was on have to be converted. The adapter says so where one turns up |
 | `vanillabp.allow-connectors`, `…retry-backoff` | not yet in version 2 | tell us if you rely on them |
 | `vanillabp.resilience.*` | removed | never consumed; retry settings return per adapter with their first consumer |
 
@@ -278,7 +279,9 @@ Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoide
 
 - **Camunda 7 users:** nothing to do. Version 1 deployed every workflow module into a tenant named after it, and
   `by-adapter` is the default, so the identifiers the engine answers by stay what they were and the workflows you
-  started in version 1 are found through their tenants.
+  started in version 1 are found through their tenants. If you ran with `use-tenants: false`, set `none` - and if you
+  forget, the adapter counts the workflows your configuration will not reach and says so at every start, because the
+  deployment itself succeeds either way.
 - **Camunda 8 users:** nothing to do either, as long as your cluster has multi-tenancy enabled and knows the tenants:
   version 1's `use-tenants` was on and the tenant defaulted to the workflow module id, which is exactly what
   `by-adapter` deploys. Two cases need one line: a cluster WITHOUT multi-tenancy rejects a tenant id, and an

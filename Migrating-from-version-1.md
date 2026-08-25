@@ -295,12 +295,24 @@ An application with **one adapter dependency and one workflow module needs no `v
 classpath is the configuration. Adapter section, module section and `resources-location` are all derived; only what
 the BPMS itself needs (e.g. a cluster address) remains. Everything you configured explicitly keeps working.
 
+**Two Camunda 8 tables, if you come from 1.6.3 or earlier.** Up to that release the Camunda 8 adapter kept its own
+record of what it had deployed, in the tables `CAMUNDA8_DEPLOYMENTS` and `CAMUNDA8_RESOURCES` (MongoDB: two
+collections of the same names), so that it could re-read the models of older process versions. Version 1.7.0 dropped
+them and version 2 asks the cluster instead. After the upgrade nothing reads them, and they hold every BPMN your
+application ever deployed, so they are the one thing worth dropping by hand. An application coming from 1.7.0 or
+later never had them.
+
 ### A new section for remote BPMS: the outbox
 
 Adapters of remote BPMS (Camunda 8, Process-Engine-API) start workflows in two phases through a transaction outbox.
 It works out of the box (the store is created automatically) and is tunable via `vanillabp.outbox.*`. Read
 [what it guarantees](Spring-Boot-integration#what-the-outbox-guarantees) before going to production: monitoring
 blocked entries is an operations duty.
+
+Forgetting it is not something you find out in production. Where the first adapter in the priority list needs a
+two-phase commit and no outbox store can be resolved, the application does not boot and the message names what to
+add; the transaction it would ride in is checked at the same moment. Camunda 7 is included, which is new: version 1
+asked an application on Camunda 7 for no outbox at all.
 
 ## 4. Code changes
 
@@ -418,7 +430,12 @@ Nothing to change in your code, but worth knowing before you go live.
 - **An application can learn that a workflow ended.** Version 1 offered nothing for it, so applications modelled a
   service task in front of every end event. `@WorkflowEnded` replaces that
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is
-  something to simplify at leisure, not a migration step.
+  something to simplify at leisure, not a migration step. **On Camunda 8, wait until the workflows you upgraded have
+  ended.** The notification hangs off an execution listener the adapter writes into the model it deploys, and a
+  workflow which was already running stays on the definition version it was started on, so it never triggers one.
+  Delete the old service task and those workflows end in silence. Camunda 7 has no such wait: it attaches the same
+  listener while it parses a process definition, which reaches every version its engine holds, the ones version 1
+  deployed included.
 - **BPMN signals can be sent.** Version 1 had no API for it, so a signal event was only usable between two
   elements of the same model. `ProcessService.sendSignal(name)` broadcasts one now
   (see [Message correlation](Message-correlation#signals-are-not-messages)); a signal is a broadcast, so it takes
@@ -483,6 +500,15 @@ Nothing to change in your code, but worth knowing before you go live.
   `isX()` method returning something other than `boolean`. Give those a getter (`getX()`, or `isX()` returning
   boolean) and share it. While your application starts, the Camunda 7 adapter lists every expression which needs
   attention - that list is your migration backlog.
+- **On Camunda 8 your running workflows already carry their variables, and two things can spoil that.** Version 1
+  handed the whole workflow aggregate to every command it sent, so an instance started under version 1 has a process
+  variable for everything its JSON serialization could read, the ID attribute included, which is what version 2's
+  probes look for. Two narrow cases break it, and both are in your code rather than in your configuration. If the
+  aggregate's ID attribute is renamed for JSON (`@JsonProperty` on the ID), version 1 wrote the variable under the
+  JSON name while version 2 looks for the name your persistence reports, and every probe for a pre-upgrade instance
+  finds nothing. And where version 1 serialized a FIELD, version 2 does not: the variable keeps the last value
+  version 1 wrote, forever, because version 2 only refreshes what it reads from a getter. That is a stale value
+  rather than a missing one, so give such an attribute a getter and share it.
 - **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on 8.8, because the
   engine has no such command. A guiding error explains it. Model the error path explicitly until Camunda's listener
   support arrives.

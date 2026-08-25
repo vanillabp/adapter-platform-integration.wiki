@@ -186,6 +186,13 @@ default which never fires would leave the leak invisible. The report is one WARN
 module, the process, the workflow aggregate and the age, and it is written once per task rather than once per time the
 BPMS asks about it again. Set the value to `0` where your tasks have no upper bound and you would rather not be told.
 
+**One age is a lower bound rather than the truth, and the message says so.** A task which was already open when you
+stopped the application to upgrade it has no record: VanillaBP writes one at the first redelivery afterwards, so the
+distance it can measure starts there and not when the task was really created. Where the adapter can tell that the
+workflow was already running before the version you deployed, the report says "at least" and why. It is the honest
+number rather than the exact one, and it errs the useful way: a lower bound past the maximum is still reported,
+because the truth is only larger.
+
 The setting may be narrowed where the general answer does not fit, and the most specific value wins:
 
 ```yaml

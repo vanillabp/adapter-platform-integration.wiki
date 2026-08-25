@@ -515,6 +515,13 @@ Nothing to change in your code, but worth knowing before you go live.
 
 ## 6. Migrate in five steps
 
+0. **Camunda 8 with user tasks: check the models first, and finish what is open.** Up to VanillaBP 1.6.3 a user task
+   was a plain BPMN user task served by a job worker, and its `zeebe:formDefinition` named a `formKey`. Release 1.7.0
+   replaced that with a Camunda-managed user task (`zeebe:userTask`) whose **external form reference** is the task
+   definition, and version 2 serves only that one. Grep your models for `formKey`: where you find one on a user task,
+   change the model, and finish or cancel the user tasks which are open on it BEFORE you upgrade. Afterwards nothing
+   can complete them, because the id such a task hands out is a job key while the cluster expects a user-task key.
+   The upgraded application warns about every such user task it deploys and says how many are still open.
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
    moved.
 2. **Swap the dependencies**: adapter artifact renamed, and on Quarkus add both extensions. Then build: the compiler

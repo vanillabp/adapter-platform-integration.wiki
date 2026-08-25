@@ -186,6 +186,14 @@ default which never fires would leave the leak invisible. The report is one WARN
 module, the process, the workflow aggregate and the age, and it is written once per task rather than once per time the
 BPMS asks about it again. Set the value to `0` where your tasks have no upper bound and you would rather not be told.
 
+**The window right after an upgrade, and how you see it close.** The record is what makes this work, and a task which
+was already open before your application first ran has none: its next delivery runs your handler a second time, exactly
+as VanillaBP 1 did for every delivery. Nothing can be repaired there, because a record would have to claim your handler
+ran, and a task the BPMS is holding may equally belong to a handler which crashed halfway. So keep the guards your
+handlers had in version 1 until the window is closed, and the startup tells you when it is: where the BPMS holds tasks
+open which VanillaBP has no record of, it says so once per BPMN process, with the number. The number falls to zero as
+each of those tasks is delivered once.
+
 **One age is a lower bound rather than the truth, and the message says so.** A task which was already open when you
 stopped the application to upgrade it has no record: VanillaBP writes one at the first redelivery afterwards, so the
 distance it can measure starts there and not when the task was really created. Where the adapter can tell that the

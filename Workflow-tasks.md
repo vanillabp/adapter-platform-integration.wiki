@@ -61,11 +61,12 @@ The switch is [adapter-scoped](#task-scoped-adapter-configuration), so it may be
 single task as well. Turn it off where your handlers are idempotent anyway and you would rather see them run.
 
 The records are stored in the database your workflow aggregates live in, in a table `VANILLABP_TASK_DELIVERY`
-respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. Both keep a deduplication window
-open, so the records use the settings of the transaction outbox (`vanillabp.outbox.create-schema`,
-`vanillabp.outbox.retention`, see your [platform integration](Platform-integrations)): once the retention period
-passed, seven days by default, the record is gone and a delivery repeated later than that reaches your handler
-again. The period counts from the last delivery VanillaBP answered from that record, so a task your application
+respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. The records use the settings of the
+transaction outbox (`vanillabp.outbox.create-schema`, `vanillabp.outbox.retention`, see your
+[platform integration](Platform-integrations)): once the retention period passed, seven days by default, the record
+is gone and a delivery repeated later than that reaches your handler again. Here that number decides correctness;
+on the outbox side it does not, because deduplication there ends with the dispatch and the retention only keeps a
+dispatched entry readable. One property, two meanings, so shorten it with this side in mind rather than the other. The period counts from the last delivery VanillaBP answered from that record, so a task your application
 leaves open keeps its record for as long as the BPMS asks about it.
 
 ### How long a delivery is remembered

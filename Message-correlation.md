@@ -25,8 +25,20 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 
 ## Idempotency
 
-- **With a correlation id** the operation deduplicates: scheduling the same correlation twice is a no-op, and some BPMS additionally reject redelivered publishes engine-side.
+- **With a correlation id** the operation deduplicates the correlations which are still waiting to reach the BPMS. Scheduling the same correlation twice inside one transaction, or again before the first one was dispatched, is a no-op; correlating the same message name and correlation id again after the first one reached the BPMS is a NEW operation and is carried out. That is what makes a second round of a loop work: an offer round which asks partner 42 again sends the same message name with the same correlation id, and VanillaBP no longer swallows it.
 - **Without one there is NO deduplication**, on purpose: the same message may legitimately arrive several times over a workflow's lifetime. As a consequence, a crash between dispatch and acknowledgement may correlate twice (at-least-once). Model catch events idempotently or use correlation ids where this matters.
+
+### A repeating scope has to vary the correlation id
+
+Two correlations planned in the same unit of work still collide, because both are waiting when the second one is scheduled. So give each round and each element of a multi-instance activity a correlation id of its own, taken from whatever the business data offers: the item, the partner, the round number. One id for the whole loop is what breaks.
+
+A **multi-instance call activity** is the case where the sameness is not your choice. A called process is a secondary workflow of the SAME aggregate, so three elements share workflow module, BPMN process and aggregate ID down to the character, and the correlation id is the only thing left to tell their correlations apart. Where it is the same for all three, two of them are dropped.
+
+Nothing is dropped silently. VanillaBP logs a warning naming what was not planned, and it names both causes, because it cannot tell them apart: a repeated dispatch of a correlation which happened already loses nothing, a second legitimate correlation loses the message. If you find that warning in a log, the workflow it names is waiting for a message which will never arrive.
+
+### What a repetition costs on Camunda 8
+
+The cluster deduplicates as well, and its window is a different length. Camunda 8 rejects a second publication of the same message id for as long as the message time-to-live lasts, which is one hour unless the application sets `message-time-to-live` itself. So on Camunda 8 a repetition of the same message name and correlation id for one aggregate is swallowed by the ENGINE within that hour. No VanillaBP setting shortens it, so varying the correlation id is the only way around it. The adapter logs the refusal, naming both possible causes for the same reason as above.
 
 ## Starting a workflow by message
 

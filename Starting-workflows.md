@@ -71,7 +71,7 @@ Message start events are not part of this: those are triggered through `startWor
 
 ### Serving several versions of a process
 
-`@WorkflowStartedByBpms(version = ...)` picks the method by the version of the deployed process definition the BPMS started the workflow from, exactly like [`@WorkflowTask(version = ...)`](Workflow-tasks#versions-of-a-process) picks the method serving a task: numbers, ranges and version tags, with overlapping specifications reported when the application starts. A workflow the BPMS starts on its own is created from the version the BPMS decided to use, so the same rule applies without an exception. The same is true for `@WorkflowEnded(version = ...)`.
+`@WorkflowStartedByBpms(version = ...)` picks the method by the version of the deployed process definition the BPMS started the workflow from, exactly like [`@WorkflowTask(version = ...)`](Workflow-tasks#versions-of-a-process) picks the method serving a task: numbers, ranges and version tags, with overlapping specifications reported when the application starts. A workflow the BPMS starts on its own is created from the version the BPMS decided to use, so the same rule applies without an exception. The same is true for `@WorkflowEnded(version = ...)`. Both take the range of their [`@BpmnProcess`](Workflow-tasks#one-class-per-generation-of-the-model) where they name none themselves, so a class bound to one generation of a model does not repeat the range on its start and end methods either.
 
 
 ## When a workflow ends

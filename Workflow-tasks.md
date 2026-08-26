@@ -313,6 +313,42 @@ mistake VanillaBP reports when the application starts, naming both methods, and 
 a delivered task, the delivery fails with a message naming that version. The same attribute exists on
 [`@WorkflowStartedByBpms` and `@WorkflowEnded`](Starting-workflows) and means the same there.
 
+### One class per generation of the model
+
+Where a change is big enough that a whole class of handlers belongs to the old model, say it once on the process
+instead of on every method. `@BpmnProcess(version = ...)` is the fallback of all three method annotations: a method
+naming no version of its own serves the range of the process it was declared with.
+
+```java
+@WorkflowService(
+        workflowAggregateClass = Ride.class,
+        bpmnProcess = @BpmnProcess(bpmnProcessId = "taxi_ride", version = "<10"))
+public class TaxiRideUpToTen {
+
+  @WorkflowTask                      // serves versions below 10
+  public void chargeCreditCard(final Ride ride) { ... }
+
+  @WorkflowTask(version = "5-7")     // its own range, which the class does not narrow
+  public void issueReceipt(final Ride ride) { ... }
+
+}
+```
+
+A method naming its own range keeps it word by word, even where it reaches outside the range of the class. The two are
+not intersected, because a range you cannot read off the annotation in front of you is worse than one repeated. Which
+declaration applies is decided by the process a delivery came from: a class declares one `bpmnProcess` plus any number
+of `secondaryBpmnProcesses`, each with a version of its own, and one method may serve elements of both.
+
+Two classes may declare the same process, which is what this is for - one per generation. They boot as long as their
+ranges are disjoint; overlapping ranges end the start naming both classes and both declarations. Which process
+`startWorkflow` starts is unaffected: that is the primary declaration, and there is still exactly one
+`ProcessService` per workflow aggregate.
+
+Mind the one surprise: a method which **inherits** a range is restricted like any other, so a BPMS which reports no
+version reaches it no more than it reaches a method naming a range itself. Serving such a delivery needs a method
+whose class names no version either. The message of a failed delivery says which declaration the range came from,
+since the method it names carries no attribute at all.
+
 ### What this costs, and what a BPMS has to support
 
 A specification made of numbers is compared to the version the BPMS reports with the task, so it costs nothing. A

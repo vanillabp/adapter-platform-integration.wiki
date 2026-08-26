@@ -70,6 +70,34 @@ somebody, in which case it goes through the same mechanism. Camunda 8's executio
 gauges are the first kind: they read a semaphore, which is why they are exact rather than
 held.
 
+## Starting is not free either, but the price stays the same
+
+A start of an application does a round of asking before it serves anything. It wants to know
+which versions of your processes the BPMS still holds and whether you still serve them, whether
+the ids in your configuration are the ids your persisted state was written for, and whether an
+upgrade from version 1 left tasks open that VanillaBP has no record of. Every one of those
+answers comes out of somewhere which grows: an engine's runtime table, a cluster's secondary
+storage, the two tables VanillaBP owns.
+
+So the same promise as above holds one level up. A start asks for numbers, and it asks as many
+of them on its thousandth boot as on its first. `COUNT(*)` and `DISTINCT` are the database's
+work, a search reads the total the cluster counted rather than transferring a page of it, and a
+question about whether anything at all is open carries a row limit, because reading the first
+row of an unlimited result set is not the same as asking for one row - a JDBC driver decides for
+itself how much it fetches first, and PostgreSQL's fetches everything.
+
+What that buys you: the seconds your boot spends in VanillaBP today are the seconds it will
+spend in two years, with the same processes deployed. You will not find out one morning that the
+readiness probe stopped being generous enough, without anybody having changed anything.
+
+One number is allowed to grow, and you can see it coming. A BPMS keeps every version of a
+process it was ever given, and the check for old versions reads the model of each version older
+than the one you just deployed and asks how many workflows are still on it. Deploy a changed
+model every fortnight for two years and that is fifty versions, so fifty models read per BPMN
+process, per boot. It grows with your deployments and not with your workload, which is why it is
+yours to bound: `vanillabp.adapters.<id>.outfaded-versions` tells VanillaBP which versions have
+stopped being interesting, and it stops asking about them.
+
 ## Health
 
 Each BPMS adapter can answer what it currently knows about its BPMS, and VanillaBP publishes those answers under the name `vanillabp`.

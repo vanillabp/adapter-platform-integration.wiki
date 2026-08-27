@@ -72,6 +72,8 @@ As a user of an extension you only add its dependency and configure it as its ow
 one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model matching) is documented for
 contributors in
 [`migration-adapter/README.md`](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/README.md).
+That module is the part of VanillaBP which knows about all configured adapters and elects between them, see the
+[glossary](Home#glossary); nothing about it is configured by an application.
 
 ### What is documented in the adapter's wiki?
 

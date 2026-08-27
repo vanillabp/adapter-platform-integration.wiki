@@ -37,7 +37,7 @@ Both meters count the same deliveries, which looks redundant until you need them
 ## Looking is free
 
 Reading a metric never costs more than reading a number. That is a promise rather than a
-happy accident, and it needs saying because the opposite is easy to build by mistake.
+happy accident, and it needs saying because the opposite is easy to build by mistake. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#18-reading-a-metric-costs-no-more-than-reading-a-number)
 
 Almost everything on this page is a number VanillaBP already holds: a counter it
 increments, a timer it records into, the size of a map. A gauge is different. It has no
@@ -77,7 +77,7 @@ which versions of your processes the BPMS still holds and whether you still serv
 the ids in your configuration are the ids your persisted state was written for, and whether an
 upgrade from version 1 left tasks open that VanillaBP has no record of. Every one of those
 answers comes out of somewhere which grows: an engine's runtime table, a cluster's secondary
-storage, the two tables VanillaBP owns.
+storage, the two tables VanillaBP owns. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#19-a-start-asks-for-numbers-and-asks-as-many-questions-on-the-last-day-as-on-the-first)
 
 So the same promise as above holds one level up. A start asks for numbers, and it asks as many
 of them on its thousandth boot as on its first. `COUNT(*)` and `DISTINCT` are the database's

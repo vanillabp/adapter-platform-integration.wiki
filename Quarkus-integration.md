@@ -182,7 +182,7 @@ Both stores of this platform are VanillaBP's own and keep the guarantees above t
 `DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. On Spring Boot the default
 store belongs to gruelbox and differs in two points, which the
 [Spring Boot page](Spring-Boot-integration#what-the-stores-do-differently) lists for whoever runs both platforms.
-- **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable.
+- **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 
 ## What VanillaBP remembers about delivered tasks
 
@@ -235,7 +235,7 @@ vanillabp:
     create-schema: false
 ```
 
-With that switch off, VanillaBP checks at startup that the tables exist and **ends the boot** when
+With that switch off, VanillaBP checks at startup that the tables exist and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-two-tables-vanillabp-owns-come-from-one-schema-artifact) when
 one is missing, naming the table, the property and the artifact to apply - instead of failing at the
 first workflow start, hours after the deployment.
 

@@ -77,7 +77,7 @@ ready to serve its workflows.
 - A workflow reported as already completed makes the operation a no-op (logged as
   a warning).
 - If **no** adapter knows the subject, a guiding exception explains the likely
-  causes (`TaskNotFoundException` / `WorkflowNotFoundException`).
+  causes (`TaskNotFoundException` / `WorkflowNotFoundException`). [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope)
 
 ### Adapters which can only guess
 
@@ -107,7 +107,7 @@ Successful elections are cached (workflow module, BPMN process, aggregate ID →
 adapter ID), so repeated operations on the same workflow skip the probing walk and
 ask the right BPMS directly. Cache entries are hints, not truth: if a cached
 adapter no longer knows the workflow, VanillaBP falls back to the full probing walk
-and repairs the entry. A stale entry costs one extra probe, never correctness.
+and repairs the entry. A stale entry costs one extra probe, never correctness. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer)
 
 Elections are not the only thing that fills the cache: VanillaBP also records what it
 knows without asking anybody, namely after it started a workflow in a BPMS and whenever
@@ -223,7 +223,7 @@ What the id is persisted in, and what a rename costs:
 The way to change a BPMS is therefore always the same, and it is the recipe this page is about: add
 the new adapter id, put it first in `prioritized-adapters`, let the old workflows finish in the old
 id, and remove the old id once nothing runs there any more. Removing an id whose workflows have
-ended costs nothing; renaming one costs the workflows.
+ended costs nothing; renaming one costs the workflows. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#17-an-adapter-id-is-an-identity-and-is-never-renamed-while-anything-is-still-open)
 
 **VanillaBP notices the leftovers at startup.** It asks its own stores, once per BPMN process while
 the application boots, which adapter ids they still hold something for: the outbox entries which are

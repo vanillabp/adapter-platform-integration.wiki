@@ -12,7 +12,7 @@ public void processPayment(final Ride ride) {
 
 ## The execution contract
 
-Whenever the BPMS delivers a task, VanillaBP runs the handler within one transaction: the workflow aggregate is loaded by its ID, the method is invoked with bound parameters and the aggregate is saved. You never manage the transaction or persistence yourself, and the same contract applies on every BPMS adapter and platform.
+Whenever the BPMS delivers a task, VanillaBP runs the handler within one transaction: the workflow aggregate is loaded by its ID, the method is invoked with bound parameters and the aggregate is saved. You never manage the transaction or persistence yourself, and the same contract applies on every BPMS adapter and platform. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#11-when-vanillabp-calls-the-application-a-transaction-for-that-aggregate-is-open)
 
 ## What happens when my handler throws?
 
@@ -26,7 +26,7 @@ There are exactly three outcomes:
 
 Notes:
 
-- `TaskException` is *not* a failure: the error code routes the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this required `@Transactional(noRollbackFor = TaskException.class)` on the service. In version 2 the transaction is managed by VanillaBP and this behavior is built in, so do not add your own `@Transactional` to `@WorkflowTask` methods.)
+- `TaskException` is *not* a failure [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#4-a-taskexception-is-a-business-outcome-not-a-failure): the error code routes the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this required `@Transactional(noRollbackFor = TaskException.class)` on the service. In version 2 the transaction is managed by VanillaBP and this behavior is built in, so do not add your own `@Transactional` to `@WorkflowTask` methods.)
 - Any other exception rolls the transaction back: the aggregate stays untouched and the task remains open. What happens next is defined by the BPMS (typically a retry with the same task), see the adapter's documentation for its retry configuration. The contract "exception = retry, no partial state" is identical across all adapters.
 - The commit itself can fail too: as soon as a process holds more than one token, a second branch writes the same workflow aggregate, and with a version attribute on the aggregate that collision surfaces in the commit VanillaBP performs. What happens then, and how to avoid the collision in the first place, is described by [Two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate).
 - Handlers on remote BPMS may be invoked *at least once*. VanillaBP remembers what it processed and answers a repeated delivery from that record, see [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again) - the rule to key business decisions on aggregate state still holds for everything a record cannot cover. Whether the case applies at all is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
@@ -48,7 +48,7 @@ A remote BPMS hands a task out again whenever it did not learn the result: your 
 crashed before the result reached the BPMS, and the task is still open as far as the BPMS can tell. VanillaBP
 therefore writes a record of every processed delivery **in the transaction of the handler**, and answers a
 repeated delivery from that record instead of invoking the method a second time. The BPMS gets the recorded
-outcome again, which is what it was missing.
+outcome again, which is what it was missing. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#6-a-processed-delivery-is-written-down-and-a-redelivery-is-answered-from-the-record)
 
 ```yaml
 vanillabp:
@@ -66,7 +66,7 @@ respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. 
 kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
 reaches your handler again.
 
-**This number decides correctness, which is why it has one of its own.** It used to be
+**This number decides correctness, which is why it has one of its own.** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#24-what-a-number-decides-is-what-decides-whether-it-gets-a-property-of-its-own) It used to be
 `vanillabp.outbox.retention`, and on the outbox side that number decides nothing about correctness any more -
 deduplication there ends with the dispatch, and the retention only keeps a dispatched entry readable for whoever
 looks at the table during support. An installation which shortened it to keep the outbox table small was shortening
@@ -170,14 +170,14 @@ well.
 
 The resolver named by `@MultiInstanceElement(resolverBean = MyResolver.class)` is a component of your application (a Spring bean, a CDI bean) which nothing injects: VanillaBP asks the container for it while the task runs. That is all you have to do, on both platforms - on Quarkus the build keeps such a bean although nothing injects it, and it says while building when the class is no bean at all.
 
-A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID.
+A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#7-an-asynchronous-task-is-a-task-which-keeps-its-id)
 
 ## Completing and canceling asynchronous tasks
 
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
 
 - **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it. That is the same on every BPMS, an embedded engine included.
-- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails, rather than trying the next BPMS: the unreachable one may be exactly the one holding the task. What an adapter ANSWERS can still be a guess where its BPMS cannot be asked at all, and [which configurations those are](BPMS-migration#adapters-which-can-only-guess) is written down with the migration feature, because that is where it decides something.
+- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails, rather than trying the next BPMS: the unreachable one may be exactly the one holding the task. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope) What an adapter ANSWERS can still be a guess where its BPMS cannot be asked at all, and [which configurations those are](BPMS-migration#adapters-which-can-only-guess) is written down with the migration feature, because that is where it decides something.
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
 - **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe.
 
@@ -301,7 +301,7 @@ page, and what it cannot deliver on its *Deviations* page:
 
 A BPMN model changes over time, and a change may be one older workflows cannot follow. `@WorkflowTask(version = ...)`
 tells VanillaBP which versions of the process a method serves, so both can run side by side while the old workflows
-finish:
+finish [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#5-a-method-serves-a-version-range-of-a-deployed-process-not-a-business-version):
 
 ```java
 @WorkflowTask(taskDefinition = "chargeCreditCard", version = "<10")
@@ -338,7 +338,7 @@ a delivered task, the delivery fails with a message naming that version. The sam
 
 Where a change is big enough that a whole class of handlers belongs to the old model, say it once on the process
 instead of on every method. `@BpmnProcess(version = ...)` is the fallback of all three method annotations: a method
-naming no version of its own serves the range of the process it was declared with.
+naming no version of its own serves the range of the process it was declared with. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#20-a-version-range-belongs-to-a-method-or-to-a-whole-workflow-service-class)
 
 ```java
 @WorkflowService(
@@ -396,7 +396,7 @@ still a complete adapter; combining it with version ranges is what does not work
 Your BPMS keeps every version of a process it was ever given, and workflows keep running on them, while your
 application only brings its newest model with it. On every start VanillaBP therefore looks at the versions still
 deployed, reads the models of the older ones and tells you which of their task definitions no method of yours serves
-any more:
+any more [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#15-the-check-of-the-versions-a-bpms-still-holds-is-driven-by-the-core):
 
 ```
 WARN  Version '1' of BPMN process 'TaxiRide' (workflow module 'taxi-ride') is still deployed at adapter
@@ -449,7 +449,7 @@ process and carries on. The check is off there, and outfading still applies.
 
 ## Task-scoped adapter configuration
 
-Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins:
+Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#7-an-adapter-setting-is-resolved-from-the-most-specific-place-which-sets-it):
 
 ```yaml
 vanillabp:

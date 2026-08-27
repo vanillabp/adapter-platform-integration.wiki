@@ -51,6 +51,19 @@ To get the most out of VanillaBP, you should be familiar with them:
 
 Your business code stays as it is, which is the promise of the SPI. What changes are dependencies, configuration and a few behaviors: [Migrating from VanillaBP 1 to 2](Migrating-from-version-1).
 
+## Why a rule is what it is
+
+Some rules on these pages carry a **(why)** link. It points at the numbered entry of a decision log which decided
+that rule, in the repository owning it: the
+[SPI](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md), the
+[platform](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md) or the adapter
+([Camunda 7](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md),
+[Camunda 8](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md),
+[Process-Engine-API](https://github.com/vanillabp/process-engine-api-adapter/blob/main/DECISIONS.md)). An entry says
+what was decided, why, and what was rejected on the way, so it answers the question a rule leaves open. Numbers are
+handed out once and never reused, and an overturned decision keeps its entry and names its successor, so a link
+stays valid.
+
 ## Glossary
 
 The words this wiki uses for the concepts above, in the sense it uses them. Where a term has a page of its own,

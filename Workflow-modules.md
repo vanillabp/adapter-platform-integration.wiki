@@ -82,7 +82,7 @@ The ID must not contain characters any of the involved systems rejects — stick
 ## How name clashes are avoided
 
 Two workflow modules may legitimately use the same BPMN process id, message name or task definition, so something has
-to scope them apart. Which mechanism is used is **configured per adapter** and resolvable per workflow module and workflow:
+to scope them apart. Which mechanism is used is **configured per adapter** and resolvable per workflow module and workflow [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#9-identifiers-are-scoped-at-the-bpms-boundary-and-nowhere-else):
 
 ```yaml
 vanillabp:
@@ -171,7 +171,7 @@ setting.
 
 ## Where VanillaBP looks for BPMN files
 
-The BPMN files of a workflow module are read from a *resources location*, which normally needs **no configuration**: it follows a convention derived from the classpath.
+The BPMN files of a workflow module are read from a *resources location*, which normally needs **no configuration**: it follows a convention derived from the classpath. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#8-what-a-convention-can-derive-is-not-configured-and-what-is-wrong-is-said-at-startup)
 
 | Situation | BPMN location |
 |---|---|

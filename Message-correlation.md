@@ -13,7 +13,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 }
 ```
 
-- **Call within a transaction:** the correlation runs AFTER your commit on every BPMS (transaction-outbox pattern), so a rollback takes it with it. An embedded engine could join your transaction and deliberately does not: a command which loses a concurrency conflict leaves that transaction rollback-only, so it cannot be repeated inside it, while the outbox repeats it until it succeeds. What such an engine still answers while your transaction is open is on the [Camunda 7 adapter's](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) wiki.
+- **Call within a transaction:** the correlation runs AFTER your commit on every BPMS (transaction-outbox pattern), so a rollback takes it with it. An embedded engine could join your transaction and deliberately does not: a command which loses a concurrency conflict leaves that transaction rollback-only, so it cannot be repeated inside it, while the outbox repeats it until it succeeds. What such an engine still answers while your transaction is open is on the [Camunda 7 adapter's](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) wiki. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#2-a-workflow-is-progressed-after-the-callers-transaction-committed)
 - **The BPMS running the workflow is located automatically** by probing the prioritized adapters (cached after the first successful lookup), so the [migration feature](BPMS-migration) applies to correlation, too.
 - **Unknown workflow:** a guiding `WorkflowNotFoundException` explains the causes (never started, started elsewhere, already ended) and points to `startWorkflowByMessage` if starting was intended. A workflow reported as completed makes correlating a warned no-op.
 - **Correlating right after the start is fine**, also on a BPMS which needs a moment before it can find a workflow it just created: VanillaBP knows where it started that workflow and keeps asking there, see [the election cache](BPMS-migration#the-election-cache).
@@ -25,12 +25,12 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 
 ## Idempotency
 
-- **With a correlation id** the operation deduplicates the correlations which are still waiting to reach the BPMS. Scheduling the same correlation twice inside one transaction, or again before the first one was dispatched, is a no-op; correlating the same message name and correlation id again after the first one reached the BPMS is a NEW operation and is carried out. That is what makes a second round of a loop work: an offer round which asks partner 42 again sends the same message name with the same correlation id, and VanillaBP no longer swallows it.
+- **With a correlation id** the operation deduplicates the correlations which are still waiting to reach the BPMS. Scheduling the same correlation twice inside one transaction, or again before the first one was dispatched, is a no-op; correlating the same message name and correlation id again after the first one reached the BPMS is a NEW operation and is carried out. That is what makes a second round of a loop work: an offer round which asks partner 42 again sends the same message name with the same correlation id, and VanillaBP no longer swallows it. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#22-an-idempotency-key-says-an-operation-is-planned-once-not-that-it-ever-happened)
 - **Without one there is NO deduplication**, on purpose: the same message may legitimately arrive several times over a workflow's lifetime. As a consequence, a crash between dispatch and acknowledgement may correlate twice (at-least-once). Model catch events idempotently or use correlation ids where this matters.
 
 ### Correlating from inside a task handler
 
-A correlation planned while a `@WorkflowTask` method runs carries the element instance the BPMS is running, invisibly and without you passing anything. That is what tells the elements of a multi-instance activity apart: a **multi-instance call activity** starts a called process which is a secondary workflow of the SAME aggregate, so three elements share workflow module, BPMN process and aggregate ID down to the character. Where their correlation id comes from business data and is the same for all three, only the activation differs, and it is enough. The same holds for a workflow the BPMS started itself.
+A correlation planned while a `@WorkflowTask` method runs carries the element instance the BPMS is running, invisibly and without you passing anything. That is what tells the elements of a multi-instance activity apart: a **multi-instance call activity** starts a called process which is a secondary workflow of the SAME aggregate, so three elements share workflow module, BPMN process and aggregate ID down to the character. Where their correlation id comes from business data and is the same for all three, only the activation differs, and it is enough. The same holds for a workflow the BPMS started itself. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#23-a-key-names-the-activation-which-planned-it)
 
 Two correlations planned by ONE activation still collide, because both are waiting when the second one is scheduled. A loop which correlates twice in one pass of one handler needs a correlation id per round.
 
@@ -63,7 +63,7 @@ and Camunda 8 each want something, and they want different things:
 | BPMS | With a correlation id, the model has to | Without one | What the adapter does for you |
 |---|---|---|---|
 | Camunda 7 | carry a LOCAL variable named `<primary bpmnProcessId>-<messageName>` at the scope waiting for the message, holding the expected id. The multi-instance body creating one catch event per element is where it is usually set | nothing | correlate by the business key, which is the aggregate's ID, within the module's tenant |
-| Camunda 8 | model the `zeebe:subscription` correlation key expression explicitly. Your id becomes the message's correlation key | nothing | inject `=<aggregate-ID variable>` as the correlation key of every message subscription which has none, at deployment. A model written for version 1 therefore deploys unchanged |
+| Camunda 8 | model the `zeebe:subscription` correlation key expression explicitly. Your id becomes the message's correlation key | nothing | inject `=<aggregate-ID variable>` as the correlation key of every message subscription which has none, at deployment. A model written for version 1 therefore deploys unchanged [(why)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#5-the-deployed-model-is-rewritten-so-the-cluster-can-do-what-an-embedded-engine-does-for-free) |
 | Process-Engine-API | nothing | nothing | send `correlationKey = correlationId`, and the aggregate's ID where you passed none |
 
 So a model which correlates by aggregate ID moves between the three without a change, and a model using correlation
@@ -77,7 +77,7 @@ the adapter writes into the deployed model, are on each [adapter's](BPMS-adapter
 ### What the call checks before your transaction commits
 
 Correlating happens after your commit, so what fails at your call site is whatever the BPMS can be asked while the
-transaction is still open. That is not the same everywhere, and the reason is worth more than the rule:
+transaction is still open. That is not the same everywhere, and the reason is worth more than the rule [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#3-phase-one-asks-phase-two-acts):
 
 - **Camunda 7** fails your transaction when no execution of that workflow waits for the message, and with a
   correlation id, when none expects that id. The engine is in your JVM and answers from your own transaction, so
@@ -102,7 +102,7 @@ Correlating a message advances a workflow waiting for it. If all you want is tha
 
 ## Signals are not messages
 
-A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it and correlates there. A signal is a broadcast - every subscription in the workflow module's scope reacts, and processes with a signal start event are started by it. Consequently `sendSignal` takes no workflow aggregate:
+A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it and correlates there. A signal is a broadcast - every subscription in the workflow module's scope reacts, and processes with a signal start event are started by it. Consequently `sendSignal` takes no workflow aggregate [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#6-a-signal-is-a-broadcast-within-one-workflow-module):
 
 ```java
 processService.sendSignal("DriversStrikeStarted");

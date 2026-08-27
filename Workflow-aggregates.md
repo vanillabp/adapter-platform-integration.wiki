@@ -56,7 +56,7 @@ public class Order {
 
 ## Why is this concept used in VanillaBP?
 
-BPM systems need data to make decisions while running a workflow. If a BPMN model provides two paths after a customer's payment, for example, the BPMS has to know which one to take. The application processing the business events (e.g. payment completed) owns that information and has to pass it to the BPMS. Each BPMS offers its own mechanism for this — a list of attributes here, an object tree per workflow there.  
+BPM systems need data to make decisions while running a workflow. If a BPMN model provides two paths after a customer's payment, for example, the BPMS has to know which one to take. The application processing the business events (e.g. payment completed) owns that information and has to pass it to the BPMS. Each BPMS offers its own mechanism for this — a list of attributes here, an object tree per workflow there. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-the-state-of-a-workflow-and-the-only-state-there-is)
 
 VanillaBP follows hexagonal architecture and therefore needs one generic, consistent way of handling this data.  
 
@@ -290,14 +290,14 @@ Readable means a getter: `getX()` with any return type, or `isX()` returning `bo
 
 Mixing both annotations on the attributes of a class that is not annotated itself has no such reading: is the rest shared or not? VanillaBP does not guess. The application does not start, and the message names the class, the conflicting attributes and the fix (annotate the class explicitly). The check runs at startup for every workflow aggregate and every nested type reachable from it, so you learn about it on the next boot and not when a workflow reaches a sync point.
 
-One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute, the one your persistence reports as the identifier. That is how VanillaBP finds the workflow again, so it cannot be excluded.
+One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute, the one your persistence reports as the identifier. That is how VanillaBP finds the workflow again, so it cannot be excluded. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#10-the-sync-model-decides-what-leaves-for-the-bpms-and-only-that)
 
 **Why the default shares everything, although that is not the recommendation.** Two reasons, and neither of them
 says that sharing everything is right. A model has to be portable: an expression which reads a value the BPMS was
 never given works on the engine which could read your aggregate live and takes the default flow on the next one, so
 the safe default is the one where every model finds what it reads. And an application upgrading from VanillaBP 1
 has to keep running without touching its code, which is what version 1 did: it grew up with the embedded Camunda 7
-engine, which read the whole aggregate whenever it wanted. That is a migration fallback rather than a target state.
+engine, which read the whole aggregate whenever it wanted. That is a migration fallback rather than a target state. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#3-what-the-bpms-gets-to-see-is-declared-not-guessed)
 
 **What to aim for instead: share as little as possible and as much as needed.** Put `@NoSyncWithBPMS` on the
 aggregate class and `@SyncWithBPMS` on the attributes which earn it, which are two kinds. What the process needs to
@@ -471,7 +471,7 @@ Which one fits depends on what the branches do, not on preference:
 
 ## What VanillaBP does
 
-It tells you while the application starts. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite.
+It tells you while the application starts. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
 It reports the conflict where it owns the transaction, which is a `@WorkflowTask` method, a workflow the BPMS started by itself and the `@WorkflowEnded` notification. When the commit of one of those fails on a version conflict, one ERROR names the workflow module, the BPMN process, the aggregate and the task, and says that whatever the run changed is gone.
 

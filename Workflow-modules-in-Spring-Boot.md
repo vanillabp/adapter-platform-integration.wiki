@@ -126,7 +126,7 @@ META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
 
 Together with `META-INF/workflow-module` this is the second and last resource of a module which does not live below its own directory, and both locations are prescribed rather than chosen.
 
-**What the symptoms look like without it.** A workflow service is found because it is a bean, so a module nothing scans contributes none. Its BPMN is deployed nevertheless, since the module descriptor and the BPMN files are read from the classpath, and the boot then ends in the wiring validation naming the BPMN tasks no `@WorkflowTask` method serves. That message reads like a forgotten handler while the real cause is a module nobody scanned. An aggregate whose entity is not scanned fails later still, as *Not a managed type*, and a repository which was never created fails as a missing bean of that type.
+**What the symptoms look like without it.** A workflow service is found because it is a bean [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#21-a-workflow-service-is-found-because-it-is-a-bean), so a module nothing scans contributes none. Its BPMN is deployed nevertheless, since the module descriptor and the BPMN files are read from the classpath, and the boot then ends in the wiring validation naming the BPMN tasks no `@WorkflowTask` method serves. That message reads like a forgotten handler while the real cause is a module nobody scanned. An aggregate whose entity is not scanned fails later still, as *Not a managed type*, and a repository which was never created fails as a missing bean of that type.
 
 **What has to be renamed once two modules meet in one application**, none of which the compiler mentions:
 

@@ -46,7 +46,7 @@ Nothing is dropped silently. VanillaBP logs a warning naming what was not planne
 
 The cluster deduplicates as well, and its window is a different length. Camunda 8 rejects a second publication of the same message id for as long as the message time-to-live lasts, which is one hour unless the application sets `message-time-to-live` itself. So on Camunda 8 a repetition of the same message name and correlation id for one aggregate is swallowed by the ENGINE within that hour. No VanillaBP setting shortens it, so varying the correlation id is the only way around it. The adapter logs the refusal, naming both possible causes for the same reason as above.
 
-**This includes multi-instance siblings.** The message id the adapter derives does not carry the activation, so on Camunda 8 the three elements of a multi-instance call activity are three operations for VanillaBP and one message for the cluster. Give them a correlation id of their own there, whatever the section above says about the other adapters.
+**Multi-instance siblings depend on the adapter's message id.** VanillaBP hands the activation to the adapter when the entry is dispatched, and an adapter which derives a message id of its own puts it in there. Where it does not, the three elements of a multi-instance call activity are three operations for VanillaBP and one message for the cluster, and they need a correlation id of their own.
 
 ## Starting a workflow by message
 

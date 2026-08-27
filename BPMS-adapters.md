@@ -1,5 +1,9 @@
 ## Available BPMS adapters
 
+> No BPMS in the house yet? Then start with [choosing a BPMS](Choosing-a-BPMS), which compares what the adapters
+> can tell VanillaBP and what each engine asks of your application. The list below is the short answer to
+> "which ones are there".
+
 A *BPMS adapter* connects VanillaBP to a concrete business process management system. Your business code never
 depends on it: you add the adapter as a dependency, configure it below `vanillabp.adapters.<id>` and reference it
 in `vanillabp.prioritized-adapters`. Everything else stays identical across all BPMS. Several adapters may be

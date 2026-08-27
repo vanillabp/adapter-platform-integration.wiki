@@ -19,7 +19,8 @@ To get the most out of VanillaBP, you should be familiar with them:
    1. *Quarkus* — [Learn more...](Quarkus-integration)
 
 1. **BPMS adapters:**<br>
-   For each BPMS a dedicated adapter connects VanillaBP to it. Adapters are interchangeable and may even be used side by side. Everything specific to a BPMS — the BPMN wiring conventions, the configuration keys, the transactional behavior — is documented in the adapter's own wiki. [Learn more...](BPMS-adapters)
+   For each BPMS a dedicated adapter connects VanillaBP to it. Adapters are interchangeable and may even be used side by side. Everything specific to a BPMS — the BPMN wiring conventions, the configuration keys, the transactional behavior — is documented in the adapter's own wiki. [Learn more...](BPMS-adapters)<br>
+   No BPMS in the house yet? Then [choosing a BPMS](Choosing-a-BPMS) compares what the adapters can tell VanillaBP and what each engine asks of your application.
    1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)
    1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki)
    1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki)
@@ -49,3 +50,26 @@ To get the most out of VanillaBP, you should be familiar with them:
 ## Coming from VanillaBP 1?
 
 Your business code stays as it is, which is the promise of the SPI. What changes are dependencies, configuration and a few behaviors: [Migrating from VanillaBP 1 to 2](Migrating-from-version-1).
+
+## Glossary
+
+The words this wiki uses for the concepts above, in the sense it uses them. Where a term has a page of its own,
+that page is the long answer.
+
+| Term | What it means here |
+|---|---|
+| **process** | the BPMN model, for instance *customer onboarding* |
+| **workflow** | one execution of that model, for instance onboarding *John Doe*. The two words are never swapped |
+| **[workflow module](Workflow-modules)** | one BPMN model or several, plus the code implementing them, for one use case, packaged as its own artifact. Its id comes from the marker file `META-INF/workflow-module`, and it is the scope which keeps identifiers apart from those of other modules |
+| **[workflow aggregate](Workflow-aggregates)** | the entity holding the data of one workflow, persisted by your application. Its ID addresses the workflow from the start onwards |
+| **shared values** | the part of the aggregate the BPMS gets to see, decided by `@SyncWithBPMS` and `@NoSyncWithBPMS`. BPMN expressions read those, never the aggregate itself |
+| **[BPMS adapter](BPMS-adapters)** | the component connecting VanillaBP to one concrete BPMS. Your business code never depends on it |
+| **adapter id** | the name of one BPMS instance in your configuration, below `vanillabp.adapters.<id>`. It is persisted with everything belonging to that BPMS, which is why it is [never renamed](BPMS-migration#naming-adapter-ids-and-never-renaming-them) |
+| **[BPMS election](BPMS-migration#election-guarantees)** | asking the configured adapters, in priority order, which of them holds a workflow. New workflows always start in the first-priority adapter; every other operation is routed to the BPMS holding the workflow |
+| **[election cache](BPMS-migration#the-election-cache)** | what VanillaBP remembers about a successful election. A hint, never an answer: losing one costs a round of asking, never correctness |
+| **migration adapter** | the part of VanillaBP which knows about all configured adapters and elects between them. You never configure it, and it is why several BPMS can run side by side |
+| **two-phase start** | an operation is planned in your transaction and carried out after your commit. What runs before the commit only asks, so a guiding error still arrives where you made the call |
+| **[phase-two outbox](Spring-Boot-integration#configure-the-transaction-outbox)** | the store carrying those plans across the commit, and across a crash. It dispatches at least once, which is why an operation has to be repeatable |
+| **[delivery log](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)** | the record VanillaBP writes for every task delivery it processed, so a repeated delivery is answered from it instead of running your handler again |
+| **extension** | something which takes part in deploying your workflow modules besides the adapter, for instance the [Business Cockpit](https://github.com/vanillabp/business-cockpit). You add its dependency and configure it as its own documentation says |
+| **platform integration** | the layer bringing VanillaBP to Spring Boot respectively Quarkus. The adapter for your BPMS brings it along on Spring Boot; on Quarkus it is an extension of its own |

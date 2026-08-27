@@ -61,13 +61,26 @@ The switch is [adapter-scoped](#task-scoped-adapter-configuration), so it may be
 single task as well. Turn it off where your handlers are idempotent anyway and you would rather see them run.
 
 The records are stored in the database your workflow aggregates live in, in a table `VANILLABP_TASK_DELIVERY`
-respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. The records use the settings of the
-transaction outbox (`vanillabp.outbox.create-schema`, `vanillabp.outbox.retention`, see your
-[platform integration](Platform-integrations)): once the retention period passed, seven days by default, the record
-is gone and a delivery repeated later than that reaches your handler again. Here that number decides correctness;
-on the outbox side it does not, because deduplication there ends with the dispatch and the retention only keeps a
-dispatched entry readable. One property, two meanings, so shorten it with this side in mind rather than the other. The period counts from the last delivery VanillaBP answered from that record, so a task your application
-leaves open keeps its record for as long as the BPMS asks about it.
+respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. The table is created unless
+`vanillabp.outbox.create-schema` says otherwise, and `vanillabp.delivery.retention` decides how long a record is
+kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
+reaches your handler again.
+
+**This number decides correctness, which is why it has one of its own.** It used to be
+`vanillabp.outbox.retention`, and on the outbox side that number decides nothing about correctness any more -
+deduplication there ends with the dispatch, and the retention only keeps a dispatched entry readable for whoever
+looks at the table during support. An installation which shortened it to keep the outbox table small was shortening
+this window with the same hand. Where you do not set `vanillabp.delivery.retention`, it still follows
+`vanillabp.outbox.retention`, so nothing changes by upgrading, and VanillaBP says at startup which of the two
+applies. Unlike the rest of `vanillabp.delivery.*` this one is read globally and cannot be set per workflow module:
+one cleanup per store deletes by age across the whole table.
+
+How long is long enough? Long enough to cover the largest gap between a handler running and the last redelivery of
+that work, and the part nobody can compute for you is how long your application is stopped: a stopped application
+refreshes nothing, and the first cleanup run after it starts deletes what expired meanwhile. No adapter can bound
+that either - what an adapter knows is how often it hands unacknowledged work out again, which is minutes to hours
+and says nothing about the horizon. The period counts from the last delivery VanillaBP answered from that record,
+so a task your application leaves open keeps its record for as long as the BPMS asks about it.
 
 ### How long a delivery is remembered
 
@@ -232,7 +245,7 @@ obsolete has `cancelTask`, which works on every BPMS; one which lost track of th
 question truthfully anyway.
 
 The record answering those redeliveries is kept while they keep coming. Each redelivery moves the moment the record
-was last seen, `vanillabp.outbox.retention` counts from there, and the period only starts to run once nobody hands
+was last seen, `vanillabp.delivery.retention` counts from there, and the period only starts to run once nobody hands
 the task out any more. A task open for months therefore keeps the record which answers it. The moment the handler
 ran is a second timestamp which never moves, and the age above is measured from that one.
 

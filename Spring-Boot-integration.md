@@ -112,8 +112,8 @@ A custom store persists what the call carries and nothing more: the operation NA
 ### What the outbox guarantees
 
 - **Every scheduled operation carries an idempotency key** the store enforces as unique AMONG THE ENTRIES STILL WAITING for their dispatch, so scheduling the same operation again before the first one reached the BPMS is a no-op. The key says the operation is planned once, not that it ever happened: the same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate as long as the start is pending; correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again). The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one deliberate exception: it shares the plain start's key.
-- **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#a-repeating-scope-has-to-vary-the-correlation-id) for what a loop or a multi-instance activity has to do about it.
-- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. On the inbound side the same property is a correctness setting (see below), and that is the one reason not to make it short.
+- **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
+- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it.
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention. Monitoring the outbox store for blocked entries is an operations duty.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable.
@@ -133,14 +133,17 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   `MongoTransactionManager`. Without one a record is written immediately and removed again when its transaction
   does not commit, so a redelivery of rolled-back work is not skipped - only a process dying in between leaves
   one behind.
-- The store settings are the outbox' ones: `vanillabp.outbox.create-schema` decides whether VanillaBP creates table
-  respectively index itself, `vanillabp.outbox.retention` how long a record is kept after the BPMS last asked about
-  it. That is the same property the outbox uses, and here it decides correctness rather than how long support can read
-  along: a delivery arriving later than the retention finds no record and runs your handler a second time,
-  while on the outbox side the deduplication window ends with the dispatch and the retention only keeps a
-  dispatched entry readable, and `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off. A task your application leaves
-  open is asked about until somebody completes it, so its record stays while the retention deletes the records of
-  the tasks which are done.
+- The STORE settings are the outbox' ones and the retention is not: `vanillabp.outbox.create-schema` decides whether
+  VanillaBP creates table respectively index itself, `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the
+  defaults off, and `vanillabp.delivery.retention` decides how long a record is kept after the BPMS last asked about
+  it. That last one is a property of its own because it decides correctness rather than how long support can read
+  along: a delivery arriving later than the retention finds no record and runs your handler a second time, while on
+  the outbox side the deduplication window ends with the dispatch and the retention only keeps a dispatched entry
+  readable. Where you do not set it, it follows `vanillabp.outbox.retention`, which is where the number lived before
+  the two were told apart, and VanillaBP says at startup which of the two applies. It is read globally and not per
+  workflow module: one cleanup per store deletes by age across the whole table. A task your application leaves open
+  is asked about until somebody completes it, so its record stays while the retention deletes the records of the
+  tasks which are done.
 - Any other persistence is served by a bean of your own implementing
   `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
   `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>` where several exist, exactly as the outbox does

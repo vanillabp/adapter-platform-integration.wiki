@@ -17,7 +17,7 @@ VanillaBP supports business process applications built as a monolith or as micro
 
 If you use multiple modules, you typically separate *workflow modules* from the main Spring Boot application. You find concrete examples on the [workflow modules](Workflow-modules-in-Spring-Boot#defining-a-workflow-module) page.
 
-To increase decoupling, each workflow module can provide its own configuration files (YAML and/or `.properties`) named after the [workflow module ID](Workflow-modules#workflow-module-id). These files are automatically loaded and merged into the Spring `Environment`, with higher priority than `application.yaml` / `application.properties`. Profile-specific variants (e.g. `loan-approval-prod.yaml`) are supported as well. In multi-module projects, the configuration files can be placed in a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`), following the same convention used for all other workflow module resources.
+To increase decoupling, each workflow module can provide its own configuration files (YAML and/or `.properties`) named after the [workflow module ID](Workflow-modules#workflow-module-id). These files are automatically loaded and merged into the Spring `Environment` as **defaults**: whatever the application configures wins over them, `application.yaml` and `application-prod.yaml` included. Profile-specific variants (e.g. `loan-approval-prod.yaml`) are supported as well. In multi-module projects, the configuration files can be placed in a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`), following the same convention used for all other workflow module resources.
 
 The key principle: place everything a workflow module needs into its own configuration files. The `application.yaml` should only contain values that are truly cross-cutting — such as database settings, server configuration, or VanillaBP adapter definitions. Module-specific properties like endpoint URLs, timeouts, or feature flags belong in the module's own files. This way, the workflow module increasingly becomes a self-contained application within the application. See [Configuration](Workflow-modules-in-Spring-Boot#configuration) for details and precedence rules.
 
@@ -42,7 +42,7 @@ All VanillaBP artifacts an application uses are version-managed by `io.vanillabp
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-bom</artifactId>
-      <version>2.0.0</version>
+      <version>2.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -50,7 +50,11 @@ All VanillaBP artifacts an application uses are version-managed by `io.vanillabp
 </dependencyManagement>
 ```
 
-For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
+For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0")`.
+
+Every version in this wiki is written like that one, as a release line without a patch digit. Take the newest patch
+of that line, which
+[Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions) lists.
 
 Two things are worth knowing about it:
 

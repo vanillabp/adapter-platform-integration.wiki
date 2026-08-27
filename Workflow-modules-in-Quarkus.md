@@ -137,7 +137,7 @@ With the plugin in place, the sub-module needs only the dependencies which make 
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-quarkus-support</artifactId>
-      <version>2.0.0-SNAPSHOT</version>
+      <version>2.0</version>
     </dependency>
   </dependencies>
 ```

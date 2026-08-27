@@ -169,7 +169,7 @@ A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not
 
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
 
-- **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and on remote BPMS the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it, on every BPMS.
+- **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it. That is the same on every BPMS, an embedded engine included.
 - **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails. It never guesses another BPMS.
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
 - **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe.

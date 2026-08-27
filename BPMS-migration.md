@@ -96,7 +96,7 @@ That record is what lets an operation shortly after a start succeed on a BPMS wh
 answers from an eventually consistent read model. Such a BPMS honestly reports a workflow
 it created moments ago as unknown, so VanillaBP keeps asking the BPMS it recorded, for as
 long as that BPMS says it may need (Camunda 8:
-[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts),
+[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
 10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID fails
 immediately, as it should.
 

@@ -51,7 +51,7 @@ artifact exists for every adapter now:
 <dependency>
   <groupId>org.camunda.community.vanillabp</groupId>
   <artifactId>camunda7-adapter-spring-boot</artifactId>
-  <version>2.0.0</version>
+  <version>2.0</version>
 </dependency>
 ```
 
@@ -239,8 +239,9 @@ The exact keys are the adapter's business, see the adapter wikis:
 | `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS INSTANCE now, not to the workflow module. It only NAMES the tenant; without it the workflow module id is used, exactly as in version 1 |
 | `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it, see below |
 | `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move but data to migrate.** Version 2 reads task ids decimally and no setting changes that, so the ids your application stored while this was on have to be converted. The adapter says so where one turns up |
-| `vanillabp.allow-connectors`, `…retry-backoff` | not yet in version 2 | tell us if you rely on them |
-| `vanillabp.resilience.*` | removed | never consumed; retry settings return per adapter with their first consumer |
+| `vanillabp.allow-connectors` | not yet in version 2 | tell us if you rely on it |
+| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<id>.retry-backoff` | back on the Camunda 8 adapter, `PT10S` by default and resolvable per workflow module, workflow and task; it travels with every fail command which leaves the job retries ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings)) |
+| `vanillabp.resilience.*` | removed | never consumed. Retry settings return per adapter with their first consumer, which is the row above |
 
 ### Keeping workflow modules apart: choose a mode
 

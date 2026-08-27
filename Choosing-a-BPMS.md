@@ -27,7 +27,8 @@ Nothing here is a recommendation. Picking one and moving to another later is wha
 | Reads lag behind writes | no | yes, bounded by `workflow-visibility-timeout` (10 seconds) | possible, depending on the engine behind the API |
 | Keeping workflow modules apart | a tenant, prefixed identifiers, or nothing | a tenant (needs multi-tenancy enabled), prefixed identifiers, or nothing | prefixed identifiers or nothing; a tenant is not expressible |
 | Age of a task nobody completes | not measured: the engine parks the execution and hands nothing out again | measured, and `async-task-max-age-action` can turn it into an incident | measured, and reported |
-| What a model needs so a message correlates | nothing, the adapter uses a local variable convention | nothing, the adapter injects a `correlationKey` expression | nothing, the correlation key travels with the command |
+| What a model needs so a message correlates | nothing; with a [correlation id](Message-correlation#what-a-model-has-to-carry-so-it-correlates), a local variable at the waiting scope | nothing; with a correlation id, the subscription's correlation key expression | nothing at all |
+| What correlating checks before your commit | that an execution waits for that message | that a deployed model declares the message name | nothing |
 | Conditional events | yes, and a pushed aggregate re-evaluates them | do not exist in Camunda 8 | whatever the engine behind the API offers |
 | A workflow the BPMS starts itself | yes, timer, signal and conditional start events | yes, timer and signal start events | refused while deploying |
 | The end of a workflow | reported as `COMPLETED` or `TERMINATED` | reported as `COMPLETED` only | not reported |

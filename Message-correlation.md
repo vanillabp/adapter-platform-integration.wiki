@@ -54,12 +54,46 @@ The cluster deduplicates as well, and its window is a different length. Camunda 
 
 ## BPMS specifics
 
-Which technical mechanism carries the correlation, what has to be modelled for it and how correlation ids are
-matched is documented on each [adapter's](BPMS-adapters) *Configuration* page:
+### What a model has to carry so it correlates
+
+The same model correlating on every BPMS is the point of the migration feature, and correlation is the one place
+where that costs a modelling step. Without a correlation id nothing has to be modelled anywhere. With one, Camunda 7
+and Camunda 8 each want something, and they want different things:
+
+| BPMS | With a correlation id, the model has to | Without one | What the adapter does for you |
+|---|---|---|---|
+| Camunda 7 | carry a LOCAL variable named `<primary bpmnProcessId>-<messageName>` at the scope waiting for the message, holding the expected id. The multi-instance body creating one catch event per element is where it is usually set | nothing | correlate by the business key, which is the aggregate's ID, within the module's tenant |
+| Camunda 8 | model the `zeebe:subscription` correlation key expression explicitly. Your id becomes the message's correlation key | nothing | inject `=<aggregate-ID variable>` as the correlation key of every message subscription which has none, at deployment. A model written for version 1 therefore deploys unchanged |
+| Process-Engine-API | nothing | nothing | send `correlationKey = correlationId`, and the aggregate's ID where you passed none |
+
+So a model which correlates by aggregate ID moves between the three without a change, and a model using correlation
+ids needs the local variable on Camunda 7 and the subscription expression on Camunda 8. The details, including what
+the adapter writes into the deployed model, are on each [adapter's](BPMS-adapters) *Configuration* page:
 
 1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
 1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
 1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-bpmn-model-for-this-adapter)
+
+### What the call checks before your transaction commits
+
+Correlating happens after your commit, so what fails at your call site is whatever the BPMS can be asked while the
+transaction is still open. That is not the same everywhere, and the reason is worth more than the rule:
+
+- **Camunda 7** fails your transaction when no execution of that workflow waits for the message, and with a
+  correlation id, when none expects that id. The engine is in your JVM and answers from your own transaction, so
+  the check costs nothing.
+- **Camunda 8** checks the MODEL and not the cluster: the message name has to be declared by a BPMN model of the
+  workflow module this application version deployed. A missing SUBSCRIPTION is not an error there, because the
+  cluster buffers a published message for its time-to-live and a workflow arriving at its catch event later still
+  gets it. Asking the cluster would also mean reading its eventually consistent storage while your transaction
+  waits. What the model check does catch is the mistake a search would have caught anyway, a typo or a message
+  renamed in the model.
+- **The Process-Engine-API** checks nothing: its correlation command cannot carry the preflight mode
+  ([`GAPS.md`](https://github.com/vanillabp/process-engine-api-adapter/blob/main/GAPS.md), entry 11), so a
+  correlation nothing waits for is discovered when the entry is dispatched.
+
+An application which learned on Camunda 7 that correlating without a waiting subscription fails immediately
+therefore has to unlearn it before moving to Camunda 8, where the message waits an hour instead.
 
 
 ## Neither is a changed aggregate

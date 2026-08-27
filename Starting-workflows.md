@@ -30,7 +30,7 @@ VanillaBP builds it for you. Without a line of application code it
 The ID is the most stable identity available, in this order:
 
 1. **What the BPMS identifies the start by.** A remote BPMS reports its process instance key, and using it means a repeated notification finds the aggregate instead of building a second one.
-2. **The timer's trigger time**, where the BPMS reports it. An embedded engine writes aggregate and instance in one transaction, so a repetition cannot happen and the meaningful value wins.
+2. **The moment the workflow was created**, where no key is reported and a time is meaningful. An embedded engine writes aggregate and instance in one transaction, so a repetition cannot happen and a time can be the identity. It is the creation moment rather than the time the timer was scheduled for: no engine tells a listener the scheduled time, and on an embedded engine the two are written in one transaction, so the difference costs nothing.
 3. **A generated ID**, for signals and conditions, which have no natural identity: two workflows started by the same broadcast are two workflows.
 
 The value is converted into whatever type your ID attribute has (`String`, `Instant`, `Long`, `UUID` and the usual date types). Where none of them fits - a numeric ID your database generates - VanillaBP assigns nothing and your persistence layer does it while saving, exactly as it does for `@GeneratedValue` IDs.

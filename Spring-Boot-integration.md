@@ -117,10 +117,30 @@ A custom store persists what the call carries and nothing more: the operation NA
 
 - **Every scheduled operation carries an idempotency key** the store enforces as unique AMONG THE ENTRIES STILL WAITING for their dispatch, so scheduling the same operation again before the first one reached the BPMS is a no-op. The key says the operation is planned once, not that it ever happened: the same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate as long as the start is pending; correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again). The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one deliberate exception: it shares the plain start's key.
 - **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
-- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it.
+- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it. The one exception is the default store of a JPA application, see [what the stores do differently](#what-the-stores-do-differently).
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention. Monitoring the outbox store for blocked entries is an operations duty.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable.
+
+### What the stores do differently
+
+The guarantees above are the contract every store keeps. How each one keeps them differs, and on JPA one of them is
+kept only halfway, because gruelbox owns its table and VanillaBP cannot add a column to it:
+
+| Store | How a duplicate is recognised | What happens when the same key is scheduled again | How a re-dispatch is recognised |
+|---|---|---|---|
+| JPA, gruelbox (the default today) | gruelbox' own unique request id, which spans its retained entries as well | while the first entry waits, the second schedule is discarded and logged. Once the first one was dispatched, its row is DELETED to free the key and the new operation is scheduled - so the trail of that dispatch ends there | gruelbox counts an attempt when one FAILS. A hard crash between the BPMS command and the entry being marked processed therefore looks like a first attempt, and the re-dispatch mitigation of a workflow start does not run |
+| MongoDB (Spring Boot) | a unique index on the entry's dedup field, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | the status and the attempt count of the document |
+| JDBC (Quarkus, the default there) | a unique `DEDUP_KEY` column, same scheme as MongoDB | same | `STATUS`, `ATTEMPTS` and `NEXT_ATTEMPT_AT` of the row |
+| MongoDB (Quarkus) | as on Spring Boot | same | same |
+
+Two things follow for an application on JPA. Support loses the trail of a dispatched entry exactly where it would
+be interesting, which is a second operation carrying the same key. And a duplicate start after a hard crash is
+mitigated by everything except the probe, so the residual window is wider there than on the other stores.
+
+A future version replaces the default on Spring Boot with the JDBC store Quarkus already uses, which is
+VanillaBP's own and behaves like the rows below it; gruelbox stays available as a module you opt into, with the
+limitations this table names. The table is rewritten when that lands.
 
 ## What VanillaBP remembers about delivered tasks
 

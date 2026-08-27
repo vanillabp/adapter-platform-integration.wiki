@@ -292,6 +292,25 @@ Mixing both annotations on the attributes of a class that is not annotated itsel
 
 One thing is never up to the annotations: a BPMS without a business key of its own receives the workflow aggregate's ID as a technical value, named after the aggregate's ID attribute, the one your persistence reports as the identifier. That is how VanillaBP finds the workflow again, so it cannot be excluded.
 
+**Why the default shares everything, although that is not the recommendation.** Two reasons, and neither of them
+says that sharing everything is right. A model has to be portable: an expression which reads a value the BPMS was
+never given works on the engine which could read your aggregate live and takes the default flow on the next one, so
+the safe default is the one where every model finds what it reads. And an application upgrading from VanillaBP 1
+has to keep running without touching its code, which is what version 1 did: it grew up with the embedded Camunda 7
+engine, which read the whole aggregate whenever it wanted. That is a migration fallback rather than a target state.
+
+**What to aim for instead: share as little as possible and as much as needed.** Put `@NoSyncWithBPMS` on the
+aggregate class and `@SyncWithBPMS` on the attributes which earn it, which are two kinds. What the process needs to
+make its decisions: gateway conditions, multi-instance collections, the values a correlation is matched by. And
+what somebody looking at Operate, Cockpit or the engine's history needs to see where a workflow went wrong, because
+that is the moment an operator cannot ask your database. Everything else stays in your application, where it
+already is.
+
+Nobody is asked to push the whole aggregate into the BPMS. Its database is yours and open to your operators anyway,
+and what it costs to ignore this is measurable: on Camunda 8 every command carries the payload, so a large
+aggregate is paid for on every task; on Camunda 7 a nested value needs a serialization format the application has
+to configure before it can be written at all.
+
 To minimize the data stored in the BPMS and to decouple your BPMN model from your software as far as possible, synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for that:
 
 ```java
@@ -378,6 +397,13 @@ The BPMS is then given a data structure along these lines:
 - **Values** are converted to plain types every BPMS understands: enums become their name, `java.time` values / UUIDs and similar JDK types their string form, collections and arrays become lists, nested objects become maps.
 - **Cycles are cut, not followed.** The bidirectional relations ordinary entities have (`order` → `item` → `order`) are the normal case: an object already on the current path is replaced by a harmless reference (its type and identity) instead of being expanded again, which would repeat the entire subtree once per nesting level. Independently of that, nesting is followed at most ten levels deep (a workflow aggregate is not a graph database).
 - **Sync points** are the moments VanillaBP talks to the BPMS on behalf of a workflow: starting a workflow (also by message), **the end of a `@WorkflowTask` method** (the task is reported as completed, or as a BPMN error), completing or canceling an asynchronous task, completing or canceling a user task, and correlating a message. Everything shared is handed over at every sync point. A changed-values-only optimization is not done on purpose, because it would make the BPMS' copy a second source of truth. The sync point at the end of a `@WorkflowTask` matters most for a gateway placed right behind that task: it evaluates what the method produced.
+- **When the values arrive differs per BPMS**, and it is the difference an operator needs when a gateway right
+  behind a service task took the wrong branch. Camunda 7 writes them inside the engine's own transaction, before
+  the activity is left, so the values and the step the workflow took commit together. Camunda 8 and the
+  Process-Engine-API write them after your local commit, with the command completing the task, so a failure
+  between the commit and that command leaves your aggregate ahead of what the BPMS knows until the outbox repeats
+  the command. That window does not exist on Camunda 7, and it is the reason the [comparison](Choosing-a-BPMS)
+  carries the row.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
 ### Telling the BPMS that the aggregate changed

@@ -125,6 +125,13 @@ Three things this does not cover, and they matter more than the feature itself:
 - A BPMS which cannot name its deliveries keeps the old behaviour. VanillaBP needs an identity which stays the
   same across a redelivery, and an adapter which has none reports nothing. Camunda 7 is the case where none is
   needed: it delivers tasks inside its own transaction, so a redelivery there proves that nothing was committed.
+  What each adapter reports as that identity:
+
+  | BPMS | Identity of a delivery |
+  |---|---|
+  | Camunda 7 | none, and none is needed on the application's own datasource. An engine on a datasource of ITS own is the exception: it cannot join your transaction, so the proof is gone and no record takes its place, see [its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) |
+  | Camunda 8 | the job key, which is stable across every redelivery of that job and unique within one cluster |
+  | Process-Engine-API | the task id the engine reports |
 
 Without a store nothing is remembered either. An application whose aggregates live in a persistence VanillaBP
 brings no store for gets one WARNING at startup naming both ways out, a `TaskDeliveryLog` bean of its own or the
@@ -170,7 +177,7 @@ A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
 
 - **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it. That is the same on every BPMS, an embedded engine included.
-- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails. It never guesses another BPMS.
+- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails, rather than trying the next BPMS: the unreachable one may be exactly the one holding the task. What an adapter ANSWERS can still be a guess where its BPMS cannot be asked at all, and [which configurations those are](BPMS-migration#adapters-which-can-only-guess) is written down with the migration feature, because that is where it decides something.
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
 - **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe.
 

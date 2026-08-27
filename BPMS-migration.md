@@ -79,6 +79,28 @@ ready to serve its workflows.
 - If **no** adapter knows the subject, a guiding exception explains the likely
   causes (`TaskNotFoundException` / `WorkflowNotFoundException`).
 
+### Adapters which can only guess
+
+An adapter answers the election from what its BPMS can be asked. Two configurations cannot ask, and
+then the answer is an optimistic yes:
+
+- **Camunda 8 on a cluster without secondary storage.** Finding a workflow means searching the query
+  API, and that cluster has none, so the adapter reports every workflow of its scope as active and
+  says so once as a warning while the application starts.
+- **The Process-Engine-API adapter**, always: the API delivers tasks and answers no question about a
+  running instance.
+
+Such an adapter wins every election it takes part in, because the walk stops at the first `ACTIVE`.
+With one BPMS configured that costs nothing, and it is why both configurations are allowed at all: the
+only candidate is the right one. In a migration it decides everything. Two adapters in
+`prioritized-adapters`, the first of them a guessing one, means every operation goes to that first one,
+whatever BPMS really holds the workflow, and the second one is never asked. The setup then routes by
+list order rather than by knowledge, and nothing but the missing progress shows it.
+
+What to do about it, in this order: give the Camunda 8 cluster its secondary storage, which makes its
+answers exact; or, where the guessing adapter is the OLD BPMS of the migration and no workflow of it
+is left, remove it from the list. A migration whose new BPMS can only guess is one to postpone.
+
 ### The election cache
 
 Successful elections are cached (workflow module, BPMN process, aggregate ID →
@@ -100,6 +122,20 @@ long as that BPMS says it may need (Camunda 8:
 10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID fails
 immediately, as it should.
 
+**That waiting happens inside your transaction, and an operator has to size for it.** The election
+runs where you called `correlateMessage`, `completeTask` or `aggregateChanged`, so while it waits your
+transaction is open, its database connection is taken and the rows it wrote are locked. Two waits can
+add up per operation: a BPMS reporting itself unreachable is asked twice more, half a second apart, and
+a hinted BPMS which does not report the workflow yet is asked again until its visibility window is
+used up. On Camunda 8 with its defaults that is one second plus ten.
+
+The rule to size the connection pool by: the number of callers which may run such an operation at the
+same moment, times that worst case, is what the pool has to spare on top of its normal load. An
+application which does not have that to spare meets a drained pool while a cluster flaps or its
+exporter lags, and the symptom is timeouts everywhere rather than a message about the BPMS. Where that
+is uncomfortable, lower `workflow-visibility-timeout`: it costs a `WorkflowNotFoundException` for
+operations which arrive earlier than the read model, which the business operation can retry.
+
 The default cache is in-memory, bounded and expiring. Nothing has to be configured;
 if your application keeps more workflows hot than the cache holds, raise its bounds:
 
@@ -111,6 +147,12 @@ if your application keeps more workflows hot than the cache holds, raise its bou
 A record costs roughly 300 bytes, so the default cache fills about 3&nbsp;MB and
 100&nbsp;000 records about 30&nbsp;MB. The bound is hard on purpose: a lost record
 costs one extra round of asking the BPMS, never a wrong answer.
+
+**Without a shared cache, several nodes leave a residual.** The record which makes VanillaBP wait for
+an eventually consistent BPMS is held by the node which started the workflow or received a delivery of
+it. An operation reaching any other node has no such record, so it does not wait, and it fails with a
+`WorkflowNotFoundException` while the BPMS is still catching up. Retrying the business operation works,
+because by then the workflow is searchable. Sharing the cache removes the case.
 
 Applications running as a cluster can let all instances share elections by defining a
 single bean implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` (three

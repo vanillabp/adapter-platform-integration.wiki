@@ -42,7 +42,7 @@ All VanillaBP artifacts an application uses are version-managed by `io.vanillabp
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-bom</artifactId>
-      <version>2.0</version>
+      <version>2.0.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -50,11 +50,10 @@ All VanillaBP artifacts an application uses are version-managed by `io.vanillabp
 </dependencyManagement>
 ```
 
-For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0")`.
+For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
 
-Every version in this wiki is written like that one, as a release line without a patch digit. Take the newest patch
-of that line, which
-[Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions) lists.
+Which patch releases of the 2.0 line exist is listed on
+[Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions).
 
 Two things are worth knowing about it:
 

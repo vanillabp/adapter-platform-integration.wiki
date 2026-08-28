@@ -162,6 +162,14 @@ automatically: on Spring Boot by bean overriding, on Quarkus because the default
 `@DefaultBean`. VanillaBP does not ship a distributed cache implementation, since your
 cache infrastructure is your choice.
 
+**A shared cache is also the answer when the probing itself gets expensive.** VanillaBP asks
+the BPMS which adapter holds a workflow rather than keeping a register of its own, and with
+an in-memory cache every node pays that question once per workflow. Shared, the node which
+started the workflow writes the association and every other node reads it, so the BPMS is
+asked once per workflow rather than once per workflow and node. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry) Nothing else has to change,
+and the entries stay hints: a node reading one still probes the adapter it names, so a wrong
+or stale entry costs a walk and never a wrong route.
+
 ### Watching the cache
 
 If your application uses [Micrometer](https://micrometer.io) (on Spring Boot the

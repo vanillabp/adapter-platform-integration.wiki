@@ -47,6 +47,21 @@ To get the most out of VanillaBP, you should be familiar with them:
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
 
+## What VanillaBP is sized for
+
+Business processes whose steps are minutes and days apart: an application which implements
+such a process in high quality, at a price a normal project can afford. That is the trade
+behind several design decisions you will meet in this wiki, the most visible one being that
+VanillaBP asks the BPMS which engine holds a workflow rather than keeping a register of its
+own. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry)
+
+It is deliberately not built for a stream of thousands of workflow operations per second. An
+application of that shape has to be optimised anyway, in places a framework cannot reach, and
+a project which needs it usually has the budget to build what it needs. Where the cost of
+asking shows up first is a cluster of application nodes, and the answer there is a
+[shared election cache](BPMS-migration#the-election-cache) rather than a different framework:
+one node writes the association when the workflow starts and every other node reads it.
+
 ## Coming from VanillaBP 1?
 
 Your business code stays as it is, which is the promise of the SPI. What changes are dependencies, configuration and a few behaviors: [Migrating from VanillaBP 1 to 2](Migrating-from-version-1).

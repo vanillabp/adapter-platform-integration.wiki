@@ -28,7 +28,7 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
 
-The election cache of [BPMS migration](BPMS-migration) publishes its own meters under `vanillabp.workflow.adapter.cache.*`, and your BPMS adapter may add more. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
+The election cache of [BPMS migration](BPMS-migration) publishes its own meters under `vanillabp.workflow.adapter.cache.*`, and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
 
 ### Reading the counter and the timer together
 
@@ -66,9 +66,9 @@ without having been hammered meanwhile.
 
 The rule holds for BPMS adapters too. A gauge an adapter contributes either reads
 something it already has in memory, in which case there is nothing to hold, or it asks
-somebody, in which case it goes through the same mechanism. Camunda 8's execution-slot
-gauges are the first kind: they read a semaphore, which is why they are exact rather than
-held.
+somebody, in which case it goes through the same mechanism. A gauge counting the execution
+slots of a worker pool is the first kind: it reads a semaphore, which is why such a meter is
+exact rather than held.
 
 ## Starting is not free either, but the price stays the same
 
@@ -175,6 +175,6 @@ keep a promise rather than to offer a choice. Everything else needs nothing: met
 where Micrometer is present, health is on where the platform's health support is present,
 and the logging context is always set because it costs one try-with-resources per delivery.
 
-What else is configurable are the individual checks a BPMS adapter performs, for instance
-how long Camunda 8 waits for its cluster to answer the health question. Those keys live in
-the adapter's wiki.
+What else is configurable are the individual checks a BPMS adapter performs, for instance how
+long it waits for its BPMS to answer the health question. Those keys live in the adapter's
+wiki.

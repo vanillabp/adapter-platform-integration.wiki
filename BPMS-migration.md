@@ -97,9 +97,10 @@ only candidate is the right one. In a migration it decides everything. Two adapt
 whatever BPMS really holds the workflow, and the second one is never asked. The setup then routes by
 list order rather than by knowledge, and nothing but the missing progress shows it.
 
-What to do about it, in this order: give the Camunda 8 cluster its secondary storage, which makes its
-answers exact; or, where the guessing adapter is the OLD BPMS of the migration and no workflow of it
-is left, remove it from the list. A migration whose new BPMS can only guess is one to postpone.
+What to do about it, in this order: give that BPMS what it needs to answer exactly, which on Camunda 8
+is the [cluster's query API](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-cluster-without-secondary-storage-cannot-be-asked-about-workflows); or, where the guessing adapter is the OLD BPMS of the migration and no
+workflow of it is left, remove it from the list. A migration whose new BPMS can only guess is one to
+postpone.
 
 ### The election cache
 
@@ -305,16 +306,10 @@ with a tenant-based one. New workflows start in the first-priority adapter, oper
 routed to the adapter holding them, and once no workflow of the old scheme is left you remove the old adapter id
 (the old tenant can then be deleted in the BPMS).
 
-**What Camunda 8 asks for in return: the cluster's query API** (secondary storage). Two adapter ids on one cluster
-see the same tasks and workflows, because a job key, a user-task key and a process-instance key are unique per
-cluster rather than per scope. Mapping such a key back to the scope it belongs to is a query-API question, so an
-application configuring two `camunda8` ids on a cluster without it does not start, and the message names both ids.
-The details are on
-[Two adapter ids on one cluster](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#two-adapter-ids-on-one-cluster).
-A single Camunda 8 adapter id needs none of this.
-
-**Camunda 7 needs one more step.** Two adapter ids of that type are two EMBEDDED engines, and two engines must not
-share one set of engine tables, which has nothing to do with the mode. Give the new adapter id its own
-`table-prefix` (same database, with the prefixed tables
-[created beforehand](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#one-datasource-two-engines))
-or its own `data-source-name`, exactly as for any other Camunda 7 side-by-side setup.
+**Two adapter ids of one BPMS type ask something of that BPMS**, and it differs per BPMS: one may need a way to tell
+which of the two a key belongs to, another may need separate storage for its two engines, and a third may refuse the
+setup. Whatever it is, the boot says so with a message naming both ids rather than letting the two ids write over
+each other. Before you plan such a migration, read what your BPMS asks for:
+[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#two-adapter-ids-on-one-cluster),
+[Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#several-engines-side-by-side).
+A single adapter id of a type needs none of it.

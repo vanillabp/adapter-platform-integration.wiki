@@ -111,8 +111,8 @@ of taste. What differs is what each BPMS asks for in return:
 
 | Adapter | What `by-adapter` deploys | What the BPMS needs for it |
 |---|---|---|
-| Camunda 7 | a tenant named after the workflow module | nothing. A tenant id is an attribute of the deployment, so the engine accepts any name and creates nothing |
-| Camunda 8 | a tenant named after the workflow module | multi-tenancy enabled AND the tenant present in the cluster. A cluster from the stock image has it switched off and rejects a tenant id, so the boot ends with a message naming `use-prefix` and `none` as the ways out |
+| Camunda 7 | a tenant named after the workflow module | nothing: a tenant id is an attribute of the deployment there |
+| Camunda 8 | a tenant named after the workflow module | multi-tenancy enabled and the tenant present in the cluster, which a cluster from the stock image is not. The boot then ends naming the ways out |
 | Process-Engine-API | nothing it could deploy | that BPMS has no isolation of its own, so the adapter refuses the mode and the boot ends until you choose `use-prefix` or `none` |
 
 Choosing `none` protects nothing, so each adapter reports it at startup with a WARN per workflow module naming the
@@ -130,14 +130,11 @@ the name. The boot **fails** then, naming both ways out - remove the tenant prop
 
 ### And what the BPMS says about the tenant
 
-Where `by-adapter` applies, the adapter asks the BPMS about the tenant before deploying:
-
-- **Camunda 8** looks the tenant up in the cluster. A cluster with multi-tenancy switched off, or one which does not
-  know the tenant, fails the boot with a message naming the property to change instead of the engine's raw rejection.
-  Anything that is not an answer of the cluster (an unreachable cluster, a timeout) is left to the deployment.
-- **Camunda 7** needs no tenant to exist: a tenant id is an attribute of the deployment, so the engine accepts any
-  name and creates nothing. Registered tenants (`ACT_ID_TENANT`) matter for tenant memberships and authorization
-  only, so the adapter merely WARNs if the identity service knows tenants but not this one.
+Where `by-adapter` applies, the adapter asks the BPMS about the tenant before deploying, and what it does with the
+answer depends on what a tenant IS there. A BPMS which has to know a tenant before anything is deployed into it
+fails the boot with a message naming the property to change, rather than passing the engine's raw rejection on; a
+BPMS where a tenant is merely an attribute of the deployment accepts any name and at most warns. Which of the two
+yours is, and what its message asks for, is on [its wiki](BPMS-adapters).
 
 ### What prefixing does — and what it does not
 

@@ -307,9 +307,9 @@ that is the moment an operator cannot ask your database. Everything else stays i
 already is.
 
 Nobody is asked to push the whole aggregate into the BPMS. Its database is yours and open to your operators anyway,
-and what it costs to ignore this is measurable: on Camunda 8 every command carries the payload, so a large
-aggregate is paid for on every task; on Camunda 7 a nested value needs a serialization format the application has
-to configure before it can be written at all.
+and what it costs to ignore this is measurable, in the coin each BPMS charges in: a remote one carries the payload
+with every command, so a large aggregate is paid for on every task, and an embedded Camunda 7 needs a
+[serialization format](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#what-reaches-the-engine) configured before a nested value can be written at all.
 
 To minimize the data stored in the BPMS and to decouple your BPMN model from your software as far as possible, synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for that:
 

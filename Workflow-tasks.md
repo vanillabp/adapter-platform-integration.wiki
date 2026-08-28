@@ -129,7 +129,7 @@ Three things this does not cover, and they matter more than the feature itself:
 
   | BPMS | Identity of a delivery |
   |---|---|
-  | Camunda 7 | none, and none is needed on the application's own datasource. An engine on a datasource of ITS own is the exception: it cannot join your transaction, so the proof is gone and no record takes its place, see [its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) |
+  | Camunda 7 | none, and none is needed while the engine shares your datasource. An engine on a datasource of its own is the exception and [its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) says what that costs |
   | Camunda 8 | the job key, which is stable across every redelivery of that job and unique within one cluster |
   | Process-Engine-API | the task id the engine reports |
 
@@ -240,12 +240,10 @@ vanillabp:
                 max-task-age: P180D          # and this one task waits for a signature
 ```
 
-What happens beyond the report is the BPMS' business, because only some of them have somewhere better to put it.
-Camunda 8 holds the task as a job whose lock VanillaBP renews, so it can stop renewing and turn the task into an
-incident where operators already look; its adapter offers that as
-[`async-task-max-age-action`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-nobody-completes).
-Camunda 7 and the Process-Engine-API have no lock to renew and no equivalent place to raise the finding, so the report
-is all they do.
+What happens beyond the report is the BPMS' business, because only some of them have somewhere better to put it than
+a log. Where a BPMS holds the task as something an operator already watches, its adapter can turn an overdue task
+into a finding there and offers a setting for it; where it does not, the report is all that happens. Which of the
+two your BPMS is, and what to configure, is on [your adapter's](BPMS-adapters) wiki.
 
 There is deliberately no callback into your application about an open task. An application which knows the task is
 obsolete has `cancelTask`, which works on every BPMS; one which lost track of the task could not answer a liveness
@@ -285,7 +283,7 @@ One workflow aggregate has one `ProcessService`, so exactly one BPMN process is 
 
 On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
 
-The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS (on Camunda 7 it is the *Expression* wiring, where *Delegate expression* is the remedy), so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
+The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS, so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
 
 ## BPMS specifics
 
@@ -314,8 +312,8 @@ public void chargeCreditCard(final Ride ride) { ... }
 The version is the version of the deployed process **definition** as the BPMS counts it, not a version your
 application invents: Camunda 7 and Camunda 8 both count integers upwards per BPMN process id, and the workflow keeps
 running on the version it was started with. Instead of that number a boundary may name a **version tag** the model
-carries (`camunda:versionTag` in Camunda 7, `zeebe:versionTag` in Camunda 8), which is where a release name usually
-lives:
+carries, which is where a release name usually lives. What the attribute is called is the BPMS' own business and is
+documented on [your adapter's](BPMS-adapters) *Configuration* page:
 
 | Specification | Serves |
 |---|---|

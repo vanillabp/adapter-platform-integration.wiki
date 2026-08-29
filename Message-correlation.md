@@ -127,4 +127,4 @@ There is deliberately no way to send a signal to a single workflow. Camunda 7 co
 
 Which command each adapter sends for it is on its own wiki.
 
-One consequence of the mode `none`: it scopes nothing, so neither a tenant nor a prefix separates the workflow modules in the BPMS - a signal then reaches every subscription of that BPMS which uses the same name, whatever module it belongs to. That is the price of the mode, and the reason the default is not `none`.
+One consequence of the [name-clash-avoidance mode](Workflow-modules#how-name-clashes-are-avoided) `none`: it scopes nothing, so neither a tenant nor a prefix separates the workflow modules in the BPMS - a signal then reaches every subscription of that BPMS which uses the same name, whatever module it belongs to. That is the price of that mode, and the reason the default is not `none`.

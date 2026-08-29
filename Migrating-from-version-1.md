@@ -27,7 +27,7 @@ after, plus the behaviors that differ even where your code does not change.
 |---|---|---|
 | Java | 17 | **21** |
 | Spring Boot | 3.x | **4.1** |
-| Quarkus | 3.x | **3.37** |
+| Quarkus | not yet supported | **3.37** |
 
 Spring Boot 4 modularized `spring-boot-autoconfigure`, so some Spring imports of your own code move (e.g.
 `@EntityScan` from `org.springframework.boot.autoconfigure.domain` to

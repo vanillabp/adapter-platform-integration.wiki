@@ -97,10 +97,30 @@ only candidate is the right one. In a migration it decides everything. Two adapt
 whatever BPMS really holds the workflow, and the second one is never asked. The setup then routes by
 list order rather than by knowledge, and nothing but the missing progress shows it.
 
+**VanillaBP does not let you start such an application.** An adapter says whether it can ask its BPMS
+at all, and where a workflow module prioritizes a guessing adapter next to another one, the boot ends
+with a message naming the adapter, the module and the ways out. The check runs once the adapters
+deployed, because an adapter only knows then what its BPMS can do, and before anything touches a
+workflow.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope)
+
 What to do about it, in this order: give that BPMS what it needs to answer exactly, which on Camunda 8
 is the [cluster's query API](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-cluster-without-secondary-storage-cannot-be-asked-about-workflows); or, where the guessing adapter is the OLD BPMS of the migration and no
 workflow of it is left, remove it from the list. A migration whose new BPMS can only guess is one to
 postpone.
+
+Where you want that routing anyway - a test setup, a migration you are steering by hand - say so and
+the message becomes a warning instead of the end of the boot:
+
+```yaml
+vanillabp:
+  election:
+    guessing-adapters: ACCEPTED     # or per module:
+  workflow-modules:
+    my-module:
+      election:
+        guessing-adapters: ACCEPTED
+```
 
 ### The election cache
 
@@ -117,25 +137,28 @@ a start the BPMS performed itself).
 
 That record is what lets an operation shortly after a start succeed on a BPMS which
 answers from an eventually consistent read model. Such a BPMS honestly reports a workflow
-it created moments ago as unknown, so VanillaBP keeps asking the BPMS it recorded, for as
-long as that BPMS says it may need (Camunda 8:
+it created moments ago as unknown, and VanillaBP knows better: it started that workflow
+there. So it plans the operation and returns, and the dispatch which runs after your
+commit asks again, for as long as that BPMS says it may need (Camunda 8:
 [`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
-10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID fails
-immediately, as it should.
+10 seconds by default). A workflow nobody recorded is not waited for: a wrong ID raises
+`WorkflowNotFoundException` in your call, as it should.
 
-**That waiting happens inside your transaction, and an operator has to size for it.** The election
-runs where you called `correlateMessage`, `completeTask` or `aggregateChanged`, so while it waits your
-transaction is open, its database connection is taken and the rows it wrote are locked. Two waits can
-add up per operation: a BPMS reporting itself unreachable is asked twice more, half a second apart, and
-a hinted BPMS which does not report the workflow yet is asked again until its visibility window is
-used up. On Camunda 8 with its defaults that is one second plus ten.
+**Nothing waits inside your transaction.** The election runs where you called
+`correlateMessage`, `completeTask` or `aggregateChanged`, so it asks each BPMS once and
+gets out of the way: your transaction commits, its database connection goes back to the
+pool and the rows it wrote are unlocked. The waiting - for an unreachable BPMS, and for a
+read model which has not caught up - happens where the entry is dispatched, and there it
+costs the entry an attempt rather than your application a connection.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#27-phase-one-asks-once-and-the-waiting-happens-where-no-transaction-is-open)
 
-The rule to size the connection pool by: the number of callers which may run such an operation at the
-same moment, times that worst case, is what the pool has to spare on top of its normal load. An
-application which does not have that to spare meets a drained pool while a cluster flaps or its
-exporter lags, and the symptom is timeouts everywhere rather than a message about the BPMS. Where that
-is uncomfortable, lower `workflow-visibility-timeout`: it costs a `WorkflowNotFoundException` for
-operations which arrive earlier than the read model, which the business operation can retry.
+What you see per case: a BPMS which reports itself unreachable fails your call at once,
+naming the adapter. A task the BPMS does not know fails at once as well - that answer is
+exact, and asking again would change nothing. A workflow your application started which
+the BPMS has not made searchable yet costs nothing at all: the operation is planned and
+delivered once the BPMS caught up, which in normal Camunda 8 operation is one to three
+seconds. If the exporter of the cluster stops instead, the entry is repeated until it is
+blocked, and where the work hangs on a job the cluster raises its own incident.
 
 The default cache is in-memory, bounded and expiring. Nothing has to be configured;
 if your application keeps more workflows hot than the cache holds, raise its bounds:
@@ -281,7 +304,7 @@ for the BPMS-specific details.
 ### Leaving tenants behind
 
 The same mechanism migrates a setup between two [name-clash-avoidance modes](Workflow-modules#how-name-clashes-are-avoided).
-The practical reason: BPMS vendors license per tenant, so leaving tenants behind for prefixed identifiers saves
+The practical reason: BPMS vendors license per tenant, so leaving tenants behind for prefixed identifiers may save
 money. It cannot be a simple property change, because the identifiers the BPMS knows would change and workflows
 started earlier would no longer be found. So migrate instead:
 

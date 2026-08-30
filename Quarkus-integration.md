@@ -432,11 +432,8 @@ The extension builds as a native image. There is nothing to configure for it:
 mvn package -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true
 ```
 
-MongoDB support is optional here, and in a native image "optional" is stricter than on the
-JVM: GraalVM resolves every method a linked class refers to while it builds the image. A
-single call into the MongoDB driver, made from code every application runs, is therefore
-enough to end the build of an application which keeps its workflow aggregates in a relational
-database. VanillaBP reaches everything MongoDB-specific through beans the extension registers
-only where `quarkus-mongodb-client` is on the classpath, so an application without MongoDB
-never links the driver. An application with it keeps the startup checks it had before,
-including the warning about a deployment which is no replica set.
+The BPMN files of your workflow modules and the configuration files they ship are put into the
+image on your behalf, so a binary reads a module's settings and its profile-specific variants
+exactly as the JVM does. What a profile still decides once the image exists, which file a
+binary does not read, and what your BPMS adapter adds to all of this:
+[running a VanillaBP application as a native image](Native-images).

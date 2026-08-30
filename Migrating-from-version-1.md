@@ -240,7 +240,7 @@ The exact keys are the adapter's business, see the adapter wikis:
 | `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it, see below |
 | `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move but data to migrate.** Version 2 reads task ids decimally and no setting changes that, so the ids your application stored while this was on have to be converted. The adapter says so where one turns up [(why)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration) |
 | `vanillabp.allow-connectors` | not yet in version 2 | tell us if you rely on it |
-| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<id>.retry-backoff` | the same thing it was, the backoff of a failed job, and resolvable per workflow module, workflow and task as before. Two differences, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now, and the `retryBackoff` task header of your model is not read any more ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings)) |
+| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<id>.retry-backoff` | the same thing it was, the backoff of a failed job, and resolvable per workflow module, workflow and task as before. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The `retryBackoff` task header of your model is read as before ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
 | `vanillabp.resilience.*` | removed | never consumed. Retry settings return per adapter with their first consumer, which is the row above |
 
 ### Keeping workflow modules apart: choose a mode
@@ -476,9 +476,11 @@ Nothing to change in your code, but worth knowing before you go live.
   backoff only where one was configured, so a handler failing on something which needs a moment burned its
   three retries as fast as the cluster could redeliver. `vanillabp.adapters.<id>.retry-backoff` now defaults
   to `PT10S`, still resolvable per workflow module, workflow and task, and the value your application
-  configured keeps its meaning. What is gone is the second way version 1 offered: a `retryBackoff` task
-  header in the BPMN model, per element, which is not read any more. A model carrying one loses it silently,
-  so grep your models for it and move the value into the configuration of that task.
+  configured keeps its meaning. The second way version 1 offered stays open as well: a `retryBackoff` task
+  header in the BPMN model, per element, is read as before, now without the `retries` attribute version 1
+  additionally demanded. Where a task is configured AND modelled, the configured value of that one task wins
+  and one line says so; every level above the task loses to the model
+  ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)).
 - **A repeated delivery of a task no longer runs your handler again.** Version 1 passed the at-least-once delivery
   of remote BPMS straight through, so a redelivery invoked the `@WorkflowTask` method a second time and every
   handler had to guard itself. VanillaBP 2 records what it processed and answers a repeated delivery from that

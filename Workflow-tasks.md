@@ -82,6 +82,33 @@ that either - what an adapter knows is how often it hands unacknowledged work ou
 and says nothing about the horizon. The period counts from the last delivery VanillaBP answered from that record,
 so a task your application leaves open keeps its record for as long as the BPMS asks about it.
 
+### The record also says which BPMS holds the task
+
+A task whose handler declared `@TaskId` waits for your `completeTask`, and that call has to reach the BPMS holding the
+task. Asking every configured BPMS for it is what the [migration feature](BPMS-migration) is built on, and on a remote
+BPMS it is a round trip - on Camunda 8 the very command the adapter sends again a moment later to check that the task
+is still there.
+
+The record of that task's delivery answers the same question. It names the BPMS which handed the task out, it lives in
+the database of your workflow aggregate, and it is read inside the transaction you are in anyway, so every instance of
+a cluster sees it. Once your completion reached the BPMS, VanillaBP notes that in the record too - which is what makes
+a second `completeTask` the warned no-op it always was, again without asking anybody.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#30-a-task-operation-is-routed-by-the-record-the-delivery-of-that-task-wrote)
+
+Nothing changes for you: where there is no record, VanillaBP asks the adapters exactly as before. That is the case with
+`deduplicate-deliveries: false`, after the retention deleted the record, for tasks which were already open when you
+deployed this version, and on an embedded engine like Camunda 7 - which writes no records at all, because it delivers
+inside your transaction and loses nothing by being asked.
+
+Two things the record does not change. The dispatch after your commit elects by asking, so a workflow which moved to
+another BPMS in the meantime is still found. And a task which disappeared between the delivery and your call - an
+interrupting boundary event fired, the instance was terminated - still fails your call synchronously, because the
+adapter checks that before your transaction commits.
+
+Applications which manage their database schema themselves need the two columns this uses, `TASK_ID` and
+`TASK_CLOSED_AT`, plus an index on the first: the changelog of `io.vanillabp:vanillabp-schema` ships them, and
+VanillaBP names them at startup where they are missing.
+
 ### How long a delivery is remembered
 
 Until the workflow ends, or until the retention passed, whichever comes first. The second half is the default and
@@ -182,9 +209,9 @@ A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:
 
 - **Call within a transaction** (same rule as `startWorkflow`): the aggregate is saved, and the actual completion runs AFTER your commit (transaction-outbox pattern), so a rollback takes the completion with it. That is the same on every BPMS, an embedded engine included.
-- **The BPMS holding the task is located automatically:** VanillaBP probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful lookups are cached, so repeated operations on the same workflow skip the probing. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails, rather than trying the next BPMS: the unreachable one may be exactly the one holding the task. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope) What an adapter ANSWERS can still be a guess where its BPMS cannot be asked at all, and [which configurations those are](BPMS-migration#adapters-which-can-only-guess) is written down with the migration feature, because that is where it decides something.
+- **The BPMS holding the task is located automatically:** VanillaBP usually knows the answer without asking anybody. The record it wrote when your handler ran names the BPMS which delivered that task, so a `completeTask` reads it and routes there, see [The record also says which BPMS holds the task](#the-record-also-says-which-bpms-holds-the-task). Where no record answers, it probes the prioritized adapters in order, which is the basis of the [migration feature](BPMS-migration) (an old and a new BPMS may both be configured, and the one knowing the task executes the operation). Successful probes are cached, so repeated operations on the same workflow skip the walk. If a probed BPMS is temporarily unreachable, the call retries shortly and then fails, rather than trying the next BPMS: the unreachable one may be exactly the one holding the task. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope) What an adapter ANSWERS can still be a guess where its BPMS cannot be asked at all, and [which configurations those are](BPMS-migration#adapters-which-can-only-guess) is written down with the migration feature, because that is where it decides something.
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
-- **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe.
+- **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe. VanillaBP writes into the record that it completed the task, so the second call is answered from there, with the same warning and without asking a BPMS.
 
 `@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
 

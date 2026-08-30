@@ -202,6 +202,15 @@ asked once per workflow rather than once per workflow and node. [(why)](https://
 and the entries stay hints: a node reading one still probes the adapter it names, so a wrong
 or stale entry costs a walk and never a wrong route.
 
+**Completing a task is the one operation which needs neither.** `completeTask` and `cancelTask`
+are answered from the delivery record of that task, which lives in the database of the workflow
+aggregate and is therefore read by every node without a cache and without a question to any BPMS,
+see [The record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task).
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#30-a-task-operation-is-routed-by-the-record-the-delivery-of-that-task-wrote)
+The recommendation above stands for everything else - correlating a message, pushing a changed
+aggregate, reading the viewer API - and it stays the answer for task operations wherever no record
+exists.
+
 ### When a workflow ends
 
 A workflow which ended has a record in the cache, and that record can never be useful

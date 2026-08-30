@@ -491,7 +491,9 @@ Nothing to change in your code, but worth knowing before you go live.
   `TaskException` becomes a BPMN error with the aggregate changes committed, any other exception rolls the
   transaction back and leaves retrying to the BPMS. See [Workflow tasks](Workflow-tasks).
 - **Operations on existing workflows find their BPMS by asking.** `completeTask`, `cancelTask`, the user-task
-  operations and `correlateMessage` probe the prioritized adapters (and remember the answer). A task or workflow no
+  operations and `correlateMessage` probe the prioritized adapters (and remember the answer). The task operations
+  usually skip that question: the record VanillaBP wrote when the task was delivered names the BPMS which handed it
+  out, see [The record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task). A task or workflow no
   BPMS knows raises a guiding `TaskNotFoundException` / `WorkflowNotFoundException`; one already completed makes the
   operation a warned no-op. While a BPMS is unreachable the operation fails rather than falling back to another
   BPMS, because silently starting to use the wrong BPMS would be worse.

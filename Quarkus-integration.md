@@ -191,7 +191,8 @@ it processed so a repeated delivery is answered from that record instead of runn
 workflow aggregate, exactly like the outbox, so a record always rides the aggregate's own transaction:
 
 - With `quarkus-agroal` the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is acquired within
-  the running JTA transaction, so it is enlisted there.
+  the running JTA transaction, so it is enlisted there. The same table answers which BPMS holds a task when you
+  complete it, which is what its `TASK_ID` column and the index on it are for.
 - With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
   `quarkus.mongodb.database`, keyed by the delivery. Where MongoDB Panache registered a session for the running
   transaction the record joins it and commits with the aggregate; without one it is written immediately and removed

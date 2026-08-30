@@ -150,7 +150,8 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
 
 - JPA/JDBC aggregates get a table `VANILLABP_TASK_DELIVERY`, written through a connection bound to the
   Spring-managed transaction. This is not gruelbox, on purpose: gruelbox stores calls to be dispatched, a delivery
-  record is a fact to be read back.
+  record is a fact to be read back - and the same store answers which BPMS holds a task when you complete it, which
+  is what its `TASK_ID` column and the index on it are for.
 - MongoDB aggregates get a collection `vanillabp-task-deliveries` keyed by the delivery, so uniqueness comes from
   the document ID. Records ride the Spring-managed MongoDB transaction, which needs a replica set and a
   `MongoTransactionManager`. Without one a record is written immediately and removed again when its transaction

@@ -18,9 +18,9 @@ Nothing here is a recommendation. Picking one and moving to another later is wha
 | Where the engine runs | in your application's JVM, on your application's database | a remote cluster, SaaS or self-managed | behind an API you wire yourself; an in-memory fake by default |
 | What it needs besides the adapter | a `DataSource` and a transaction manager; a serialization format for nested shared values | the cluster's connection and credentials, plus secondary storage for five features | the engine beans of the Process-Engine-API |
 | Maturity of the adapter | complete; Camunda 7.24 is pinned and its community edition is end-of-life | complete, one release line per cluster minor | experimental, mock-first, with a [longer deviations list](https://github.com/vanillabp/process-engine-api-adapter/wiki/Deviations) than the others |
-| How a task is delivered | the engine's job executor, inside the engine's own transaction | polling job workers, at least once | the Task Subscription API, at least once |
-| Identity of a delivery | none, and none is needed: a redelivery proves nothing was committed. An engine on its own datasource loses that proof | the job key | the task id |
-| Handlers have to be idempotent | not for delivery reasons, unless the engine runs on its own datasource | yes | yes |
+| How a task is delivered | the engine's job executor, inside the engine's own transaction - on an engine datasource of its own, in a transaction VanillaBP opens | polling job workers, at least once | the Task Subscription API, at least once |
+| Identity of a delivery | none while the engine shares your datasource, where none is needed: a redelivery proves nothing was committed. On an engine datasource of its own, the id of the job | the job key | the task id |
+| Handlers have to be idempotent | not for delivery reasons, unless the engine runs on its own datasource and handles user tasks or works outside its transaction | yes | yes |
 | When the shared aggregate values reach the BPMS | inside the engine transaction, before the activity is left | after your commit, with the command completing the task | after your commit, with the command completing the task |
 | So a crash between commit and command | cannot leave the two apart | leaves the aggregate ahead of the BPMS until the outbox repeats the command | same |
 | Can the adapter tell that a workflow is unknown to it | yes, exactly, from the engine's own tables | yes with secondary storage; without it the answer is an optimistic yes, warned once | no, the answer is always an optimistic yes |

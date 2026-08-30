@@ -128,13 +128,13 @@ Three things this does not cover, and they matter more than the feature itself:
   BPMS lets you say how long a task stays locked, a lock which outlasts the handler is what stops the second
   delivery from being handed out at all.
 - A BPMS which cannot name its deliveries keeps the old behaviour. VanillaBP needs an identity which stays the
-  same across a redelivery, and an adapter which has none reports nothing. Camunda 7 is the case where none is
-  needed: it delivers tasks inside its own transaction, so a redelivery there proves that nothing was committed.
-  What each adapter reports as that identity:
+  same across a redelivery, and an adapter which has none reports nothing. Camunda 7 on your application's
+  datasource is the case where none is needed: it delivers tasks inside your transaction, so a redelivery there
+  proves that nothing was committed. What each adapter reports as that identity:
 
   | BPMS | Identity of a delivery |
   |---|---|
-  | Camunda 7 | none, and none is needed while the engine shares your datasource. An engine on a datasource of its own is the exception and [its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) says what that costs |
+  | Camunda 7 | none while the engine shares your datasource, and none is needed there. On an engine datasource of its own, the id of the job at hand - [its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) says what that mode still leaves to you |
   | Camunda 8 | the job key, which is stable across every redelivery of that job and unique within one cluster |
   | Process-Engine-API | the task id the engine reports |
 

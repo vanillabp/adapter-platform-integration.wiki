@@ -121,7 +121,12 @@ Three things this does not cover, and they matter more than the feature itself:
 - Two deliveries of the same task running at the SAME time both find no record and both run - the BPMS handed the
   task out again while your handler was still working, and a record can only speak about work which is committed.
   Everything a handler does outside its transaction, a mail for instance, therefore stays your business, and the
-  rule to key such decisions on the state of the workflow aggregate is what carries it.
+  rule to key such decisions on the state of the workflow aggregate is what carries it. You do get told: the
+  delivery which finds the record already written logs one WARNING naming the task, the workflow, the adapter and
+  the delivery key, and it is counted as `vanillabp.task.redeliveries.concurrent` (see
+  [the metrics](Observability#the-metrics)). Nothing is rolled back, since both handlers really ran. Where your
+  BPMS lets you say how long a task stays locked, a lock which outlasts the handler is what stops the second
+  delivery from being handed out at all.
 - A BPMS which cannot name its deliveries keeps the old behaviour. VanillaBP needs an identity which stays the
   same across a redelivery, and an adapter which has none reports nothing. Camunda 7 is the case where none is
   needed: it delivers tasks inside its own transaction, so a redelivery there proves that nothing was committed.

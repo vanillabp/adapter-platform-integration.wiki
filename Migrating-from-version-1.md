@@ -1,9 +1,20 @@
-# Migrating from VanillaBP 1 to 2
-
 This page is for teams running a VanillaBP 1 application. It lists every change you have to make, with before and
 after, plus the behaviors that differ even where your code does not change.
 
 **The short version:** your business code stays. Dependencies, configuration and a handful of behaviors change.
+
+1. [What stays as it is](#1-what-stays-as-it-is)<br>
+   Everything you do not have to touch, your business code above all.
+1. [Dependencies](#2-dependencies)<br>
+   The runtime versions, the renamed artifacts, and why persistence needs no change.
+1. [Configuration](#3-configuration)<br>
+   `default-adapter` becoming an order, the module descriptor, the adapter sections, and key by key.
+1. [Code changes](#4-code-changes)<br>
+   The three removed overloads, `@BpmnProcess.primary()`, and the annotation to take off your workflow services.
+1. [Behaviors that differ](#5-behaviors-that-differ)<br>
+   What behaves differently even where your code stays as it is.
+1. [Migrate in five steps](#6-migrate-in-five-steps)<br>
+   The order to do all of the above in.
 
 ## 1. What stays as it is
 

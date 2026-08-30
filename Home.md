@@ -1,39 +1,64 @@
-## Before you start with VanillaBP
+VanillaBP applies hexagonal architecture to business process applications. Your business code is
+written against one small Java API and never against the API of a workflow engine, which is what
+keeps your business logic free of the engine underneath and lets you exchange that engine later.
 
-VanillaBP applies hexagonal architecture to business process applications.  
-**It decouples your application from the underlying BPMS, protecting your business logic from external dependencies.**
+If you want to start coding right away: pick the page of your platform
+([Spring Boot](Spring-Boot-integration) or [Quarkus](Quarkus-integration)), add the
+[adapter](BPMS-adapters) of your BPMS and follow it top to bottom. The chapters below explain what
+you did there and what else VanillaBP offers.
 
-It introduces a small set of concepts which simplify your business application.  
-To get the most out of VanillaBP, you should be familiar with them:
+1. [To read before you start coding with VanillaBP](#to-read-before-you-start-coding-with-vanillabp)<br>
+   The concepts this wiki uses, each with the page which explains it. Ten minutes of reading which
+   save you the "what is all this for?" later on.
+1. [Coming from VanillaBP 1?](#coming-from-vanillabp-1)<br>
+   What an application on version 1 has to change, and what it may leave alone.
+1. [Why a rule is what it is](#why-a-rule-is-what-it-is)<br>
+   Where the reasoning behind a rule is written down, and why it stays readable.
+1. [Glossary](#glossary)<br>
+   The words this wiki uses for the concepts above, in the sense it uses them.
+
+![How the pieces fit together](https://raw.githubusercontent.com/vanillabp/adapter-platform-integration/main/diagrams/overview.png)
+
+The picture shows the layers the rest of this wiki talks about: your application uses the SPI, a
+platform integration brings the SPI to life, the VanillaBP core does the work which is the same on
+every BPMS, and one adapter per BPMS talks to the engine. Your database holds the workflow
+aggregate and the two tables VanillaBP owns; with Camunda 7 the engine's tables live there as well.
+The source of the picture is
+[`diagrams/overview.excalidraw`](https://github.com/vanillabp/adapter-platform-integration/blob/main/diagrams/overview.excalidraw).
+
+## To read before you start coding with VanillaBP
+
+VanillaBP introduces a small set of concepts which simplify your business application. To get the
+most out of it, you should be familiar with them.
 
 1. **Process versus Workflow:**<br>
    In VanillaBP, *process* refers to the BPMN model itself (e.g. *customer onboarding*), while *workflow* refers to one concrete execution of that process (e.g. onboarding the customer *John Doe*).
 
 1. **SPI for Java:**<br>
-   The Java API of interfaces, annotations and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)) — this is how you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
+   The Java API of interfaces, annotations and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is how you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
 1. **Platform-specific integrations:**<br>
-   Beyond the SPI, [platform integrations](Platform-integrations) provide implementations tailored to the platform you are running on.  
+   Beyond the SPI, [platform integrations](Platform-integrations) provide implementations tailored to the platform you are running on.
    Currently supported platforms are:
    1. *Spring Boot* — [Learn more...](Spring-Boot-integration)
    1. *Quarkus* — [Learn more...](Quarkus-integration)
 
 1. **BPMS adapters:**<br>
-   For each BPMS a dedicated adapter connects VanillaBP to it. Adapters are interchangeable and may even be used side by side. Everything specific to a BPMS — the BPMN wiring conventions, the configuration keys, the transactional behavior — is documented in the adapter's own wiki. [Learn more...](BPMS-adapters)<br>
+   For each BPMS a dedicated adapter connects VanillaBP to it. Adapters are interchangeable and may even be used side by side. Everything specific to a BPMS, the BPMN wiring conventions, the configuration keys and the transactional behavior, is documented in the adapter's own wiki. [Learn more...](BPMS-adapters)<br>
    No BPMS in the house yet? Then [choosing a BPMS](Choosing-a-BPMS) compares what the adapters can tell VanillaBP and what each engine asks of your application.
    1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)
    1. *Camunda 8* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki)
    1. *bpm-crafters Process-Engine-API* — [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki)
 
 1. **Workflow modules:**<br>
-   For each use case, the BPMN model and its implementation form a unit called a *workflow module*.  
+   For each use case, the BPMN model and its implementation form a unit called a *workflow module*.
    It is encapsulated and distinct from every other workflow module, and it provides a dedicated scope which avoids name clashes (e.g. of BPMN process IDs or message names) even if the underlying BPMS has no scoping mechanism of its own (e.g. multi-tenancy). [Learn more...](Workflow-modules)
 
 1. **Workflow aggregates:**<br>
-   VanillaBP stores the data of a workflow in an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to its process. You persist that aggregate in a storage of your choice — depending on the platform, ready-made implementations are available. [Learn more...](Workflow-aggregates)
+   VanillaBP stores the data of a workflow in an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to its process. You persist that aggregate in a storage of your choice, and depending on the platform, ready-made implementations are available. [Learn more...](Workflow-aggregates)
 
 1. **Starting workflows:**<br>
-   Your application starts a workflow by handing VanillaBP the workflow aggregate. A workflow the BPMS starts on its own - a timer, signal or conditional start event - gets its aggregate built by VanillaBP, and your code has a say only if it wants one. [Learn more...](Starting-workflows)
+   Your application starts a workflow by handing VanillaBP the workflow aggregate. A workflow the BPMS starts on its own, by a timer, signal or conditional start event, gets its aggregate built by VanillaBP, and your code has a say only if it wants one. [Learn more...](Starting-workflows)
 
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate, with the same error and retry contract on all BPMS. [Learn more...](Workflow-tasks)
@@ -47,20 +72,8 @@ To get the most out of VanillaBP, you should be familiar with them:
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
 
-## What VanillaBP is sized for
-
-Business processes whose steps are minutes and days apart: an application which implements
-such a process in high quality, at a price a normal project can afford. That is the trade
-behind several design decisions you will meet in this wiki, the most visible one being that
-VanillaBP asks the BPMS which engine holds a workflow rather than keeping a register of its
-own. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry)
-
-It is deliberately not built for a stream of thousands of workflow operations per second. An
-application of that shape has to be optimised anyway, in places a framework cannot reach, and
-a project which needs it usually has the budget to build what it needs. Where the cost of
-asking shows up first is a cluster of application nodes, and the answer there is a
-[shared election cache](BPMS-migration#the-election-cache) rather than a different framework:
-one node writes the association when the workflow starts and every other node reads it.
+1. **What VanillaBP is sized for:**<br>
+   The kind of business process VanillaBP was built for, and the kind it was deliberately not built for. Worth reading before you decide, rather than in the middle of the introduction. [Learn more...](What-VanillaBP-is-sized-for)
 
 ## Coming from VanillaBP 1?
 

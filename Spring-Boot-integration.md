@@ -1,14 +1,16 @@
-# Using VanillaBP in Spring Boot Projects
-
 This section explains the minimum you need to know to get VanillaBP running in a Spring Boot project: structure and dependencies, no theory.
 
 1. [Choose an appropriate project structure](#choose-an-appropriate-project-structure)<br>
    VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
-2. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
+1. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
    VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add each of them where it belongs.
-3. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
+1. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
    Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
-4. [Configure the adapters](#configure-the-adapters)<br>
+1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
+   The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
+1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
+   The two tables VanillaBP owns, written out for a project which manages its schema itself.
+1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 
 ## Choose an appropriate project structure
@@ -28,7 +30,7 @@ Depending on your project structure, you need to add the following dependencies.
 1. VanillaBP adapter dependencies:<br>
    For each BPMS your application uses, add exactly one corresponding VanillaBP adapter to the main application module (in multi-module setups) or to the single module building the Spring Boot application. The adapter dependency transitively includes the VanillaBP Spring Boot integration, so no additional VanillaBP dependency is needed. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
 
-2. `io.vanillabp:vanillabp-spring-boot-support`:<br>
+1. `io.vanillabp:vanillabp-spring-boot-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. Add it to pure [workflow modules](Workflow-modules-in-Spring-Boot#defining-a-workflow-module) in multi-module setups.
    It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/spring-boot-integration/spring-boot-support) lists the APIs it includes.
 
@@ -69,7 +71,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 This works out of the box:
 
 - **JPA:** the outbox is based on [gruelbox transaction-outbox](https://github.com/gruelbox/transaction-outbox) and stores entries in the table `TXNO_OUTBOX` (created automatically).
-- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. *Note:* to get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
+- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. To get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
 
 The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence, detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
 
@@ -358,7 +360,7 @@ module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workf
 (`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`).
 The most specific configured value wins.
 
-*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
+`deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
 
 ### Migrating a single workflow (workflow-level overrides)
 

@@ -1,17 +1,21 @@
-# Using VanillaBP in Quarkus Projects
-
 This section explains the minimum you need to know to get VanillaBP running in a Quarkus project: structure and dependencies, no theory.
 
 1. [Choose an appropriate project structure](#choose-an-appropriate-project-structure)<br>
    VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
-2. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
+1. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
    VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add each of them where it belongs.
-3. [Persisting workflow aggregates](#persisting-workflow-aggregates)<br>
+1. [Persisting workflow aggregates](#persisting-workflow-aggregates)<br>
    VanillaBP saves and loads your aggregate on your behalf. Panache (JPA and MongoDB, repository and active record) and Spring Data repositories are served out of the box; any other persistence is a bean of yours.
-4. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
+1. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
    Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
-5. [Configure the adapters](#configure-the-adapters)<br>
+1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
+   The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
+1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
+   The two tables VanillaBP owns, written out for a project which manages its schema itself.
+1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
+1. [Building a native image](#building-a-native-image)<br>
+   What a native build changes, and the page which carries the detail.
 
 ## Choose an appropriate project structure
 
@@ -30,11 +34,11 @@ Depending on your project structure, you need to add the following dependencies.
 1. `io.vanillabp:vanillabp-quarkus-integration`:<br>
    This is the core VanillaBP Quarkus extension. Add it to the main application module (in multi-module setups) or to the single module that builds the Quarkus application. It performs validation and wires your business code to the BPMS APIs at build time.
 
-2. VanillaBP adapter dependencies:<br>
+1. VanillaBP adapter dependencies:<br>
    For each BPMS your application uses, add exactly one corresponding VanillaBP adapter. Adapters are separate Quarkus extensions and belong in the same module which builds the Quarkus application. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
 
-3. `io.vanillabp:vanillabp-quarkus-support`:<br>
-   This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).  
+1. `io.vanillabp:vanillabp-quarkus-support`:<br>
+   This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).
    It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support) lists the APIs it includes.
 
 ### If the extension is missing, Quarkus reports it, not VanillaBP
@@ -376,7 +380,7 @@ module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workf
 (`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`).
 The most specific configured value wins.
 
-*Note:* `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
+`deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
 
 ### Migrating a single workflow (workflow-level overrides)
 

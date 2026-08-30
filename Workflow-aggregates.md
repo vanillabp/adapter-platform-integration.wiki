@@ -1,8 +1,24 @@
-# About aggregates
+A workflow needs data, and in VanillaBP that data lives in one entity per workflow: the workflow
+aggregate. If you want the short version, write an ordinary entity for your process, let your BPMN
+expressions read its getters, and persist it the way your application persists everything else.
+Everything below explains why it is built that way and what you can control about it.
+
+1. [What is an "Aggregate"?](#what-is-an-aggregate)<br>
+   The entity itself, with and without JPA, and what the aggregate root is.
+1. [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp)<br>
+   What a BPMS needs data for, and why one entity answers it for every BPMS.
+1. [Aggregate persistence](#aggregate-persistence)<br>
+   What is served out of the box, how to serve a storage of your own, and whose transaction the work runs in.
+1. [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model)<br>
+   Intention-revealing getters, and the change of a data model they survive.
+1. [Fine-grained control over attributes synchronized to the BPMS](#fine-grained-control-over-attributes-synchronized-to-the-bpms)<br>
+   What the BPMS gets to see, what the annotations decide, and when the values are handed over.
+1. [Two writers on one aggregate](#two-writers-on-one-aggregate)<br>
+   Where a second token comes from, what it costs, and what VanillaBP makes visible about it.
 
 ## What is an "Aggregate"?
 
-A workflow needs data to fulfill its purpose: customer IDs, order IDs, the items ordered. More data appears while it runs — the shipping status, for example. All of it has a 1:1 relationship to one workflow (i.e. a running BPMN process), and the VanillaBP SPI stores it in one dedicated entity per workflow. In terms of DDD, that entity is an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
+A workflow needs data to fulfill its purpose: customer IDs, order IDs, the items ordered. More data appears while it runs, the shipping status for example. All of it has a 1:1 relationship to one workflow (i.e. a running BPMN process), and the VanillaBP SPI stores it in one dedicated entity per workflow. In terms of DDD, that entity is an *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)*:
 
 ```java
 @Entity
@@ -52,15 +68,15 @@ public class Order {
 }
 ```
 
-*Heads up:* the example defines its entities with JPA, but VanillaBP does not require it. Any Java class and any persistence technology will do. See [Aggregate persistence](#aggregate-persistence) for details.
+The example defines its entities with JPA, but VanillaBP does not require it. Any Java class and any persistence technology will do; [aggregate persistence](#aggregate-persistence) says how.
 
 ## Why is this concept used in VanillaBP?
 
-BPM systems need data to make decisions while running a workflow. If a BPMN model provides two paths after a customer's payment, for example, the BPMS has to know which one to take. The application processing the business events (e.g. payment completed) owns that information and has to pass it to the BPMS. Each BPMS offers its own mechanism for this — a list of attributes here, an object tree per workflow there. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-the-state-of-a-workflow-and-the-only-state-there-is)
+BPM systems need data to make decisions while running a workflow. If a BPMN model provides two paths after a customer's payment, for example, the BPMS has to know which one to take. The application processing the business events (e.g. payment completed) owns that information and has to pass it to the BPMS. Each BPMS offers its own mechanism for this: a list of attributes here, an object tree per workflow there. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-the-state-of-a-workflow-and-the-only-state-there-is)
 
-VanillaBP follows hexagonal architecture and therefore needs one generic, consistent way of handling this data.  
+VanillaBP follows hexagonal architecture and therefore needs one generic, consistent way of handling this data.
 
-This is where the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data a workflow needs. Handling such data structures is a solved problem, namely entities, the very same way applications without a BPMS store their data.  
+This is where the *[aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html)* comes in: it defines exactly the data a workflow needs. Handling such data structures is a solved problem, namely entities, the very same way applications without a BPMS store their data.
 
 VanillaBP uses those entities for persistence. In the spirit of hexagonal architecture the adapters deal with synchronizing the data to the BPMS wherever that is needed, while the data stays owned by the application as if no BPMS were involved. Conditions in BPMN are BPMS-specific expressions, and they refer to the aggregate's attributes:
 
@@ -71,17 +87,17 @@ VanillaBP uses those entities for persistence. In the spirit of hexagonal archit
     1. `orderId`
     1. `items[2].itemId` = the second item's `itemId`
 
-# Aggregate persistence
+## Aggregate persistence
 
-## Persistence technologies supported
+### Persistence technologies supported
 
-Your application creates aggregates when needed, loads them when accessed and saves them when changed. In some situations, though, VanillaBP has to do this on its behalf.  
+Your application creates aggregates when needed, loads them when accessed and saves them when changed. In some situations, though, VanillaBP has to do this on its behalf.
 
-The typical case: the BPMS reaches a service task and the code behind it has to run. VanillaBP calls the method annotated with `@WorkflowTask` and passes the aggregate as a parameter, which means it must be able to **load** the aggregate.  
+The typical case: the BPMS reaches a service task and the code behind it has to run. VanillaBP calls the method annotated with `@WorkflowTask` and passes the aggregate as a parameter, which means it must be able to load the aggregate.
 
-Other situations require VanillaBP to **save** the aggregate. When starting a workflow, for example, its data has to be persisted before the first BPMN task runs.  
+Other situations require VanillaBP to save the aggregate. When starting a workflow, for example, its data has to be persisted before the first BPMN task runs.
 
-Depending on platform and persistence technology you may not have to care at all, because VanillaBP does it for you: Spring Boot applications using Spring Data (JPA or MongoDB) and Quarkus applications using Panache (JPA or MongoDB, repository or active record) or Spring Data repositories are served out of the box. **Check your [platform integration](Platform-integrations) for the details.**  
+Depending on platform and persistence technology you may not have to care at all, because VanillaBP does it for you: Spring Boot applications using Spring Data (JPA or MongoDB) and Quarkus applications using Panache (JPA or MongoDB, repository or active record) or Spring Data repositories are served out of the box, and your [platform integration](Platform-integrations) carries the details.
 
 If your persistence technology is not supported yet, provide a component (Spring bean / CDI bean) implementing the interface `io.vanillabp.integration.spi.AggregatePersistenceAware<A>` for the aggregate in question:
 
@@ -96,7 +112,7 @@ public interface AggregatePersistenceAware<A> {
 }
 ```
 
-All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added. Implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and **does not throw**. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID`, validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null`, and the serialized `String` is passed through unchanged.
+All methods are `default` methods throwing an exception with a guiding message, so your implementation stays source-compatible when methods are added. Implement every method VanillaBP actually uses for your aggregates. `getAggregateIdType()` is special: its default detects the ID type by reflection and does not throw. The aggregate's ID crosses VanillaBP's transaction outbox serialized as a `String`, so the type has to round-trip losslessly (`String`, boxed numbers, `BigInteger`/`BigDecimal`, `Boolean` or `UUID`, validated at startup). If your persistence layer owns the serialized form itself, override `getAggregateIdType()` to return `null`, and the serialized `String` is passed through unchanged.
 
 **One implementation can serve a whole workflow module.** The class named by `getAggregateClass()` does not have to be an aggregate: it may be a superclass or an interface that every aggregate of the module implements, and where several implementations cover the same aggregate, the most specific one wins. An empty marker interface is enough for that, so a module gets its own persistence without a class per aggregate:
 
@@ -188,11 +204,11 @@ This interface is platform-independent: you implement the very same interface re
 
 As shown in [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp), BPMN expressions can reference the attributes of an aggregate directly. That works, but it couples your application's data model tightly to the BPMN: you create a contract between your code and the process definition which has to be kept in sync. During the initial implementation this is fine. It becomes a problem once requirements change.
 
-Consider a process packaging items for shipment. For years your shipping partner distinguished *normal* from *big* packages only. Your aggregate therefore has a property `boolean bigItem`, and the BPMN routes the flow by expressions like `${bigItem}` and `${not bigItem}`. This works well — until the pricing model changes and the shipping partner starts to differentiate between *normal*, *medium* and *big* packages.
+Consider a process packaging items for shipment. For years your shipping partner distinguished *normal* from *big* packages only. Your aggregate therefore has a property `boolean bigItem`, and the BPMN routes the flow by expressions like `${bigItem}` and `${not bigItem}`. This works well until the pricing model changes and the shipping partner starts to differentiate between *normal*, *medium* and *big* packages.
 
 Since you know the item sizes anyway, you change your aggregate from `boolean bigItem` to `ItemSize size`, where `ItemSize` is an enum with the values `Normal`, `Medium` and `Big`. Updating the database is straightforward, e.g. by a changeset in [Liquibase](https://www.liquibase.com/). But what about the workflows already running?
 
-When you roll out the new version of your software, orders will be in progress and their workflows still expect the old attribute `bigItem`. At this point you start hoping that your BPMS supports migrating workflow data. Unfortunately that is neither standardized nor easy to use: typically you have to stop BPMN processing, deploy the new version, migrate the existing workflows and resume execution afterwards, assuming your BPMS supports all of this. **The procedure is error-prone and should be avoided.**
+When you roll out the new version of your software, orders will be in progress and their workflows still expect the old attribute `bigItem`. At this point you start hoping that your BPMS supports migrating workflow data. Unfortunately that is neither standardized nor easy to use: typically you have to stop BPMN processing, deploy the new version, migrate the existing workflows and resume execution afterwards, assuming your BPMS supports all of this. The procedure is error-prone, and it is worth avoiding.
 
 You avoid the problem by rethinking what kind of data a BPMS needs to execute a workflow. In practice it needs boolean decisions only: every gateway boils down to the question *"should this path be taken?"*. An exclusive gateway with three outgoing paths represents three such decisions.
 
@@ -221,7 +237,7 @@ public class Order {
 }
 ```
 
-The existing BPMN expression `${shippedAsNormalItem}` keeps working although the underlying data model changed. On top of that, the decision logic in your BPMN becomes readable and intention-revealing. **We strongly recommend this simple technique.**
+The existing BPMN expression `${shippedAsNormalItem}` keeps working although the underlying data model changed. On top of that, the decision logic in your BPMN becomes readable and intention-revealing. It is a small technique, and it is the one we recommend.
 
 There is one exception to the pattern: BPMN *multi-instance* constructs. Some BPMS are satisfied with a plain number defining how often a *multi-instance* task is executed. For an expression like `${numberOfItems}` this getter is sufficient:
 
@@ -439,9 +455,9 @@ The order between two operations is not guaranteed. Everything scheduled in one 
 
 What a BPMS DOES with new values is its own business: Camunda 7 re-evaluates the conditions of waiting conditional events (which is what makes conditional events usable there at all), Camunda 8 has no conditional events and simply holds the values until something reads them. Each [adapter's](BPMS-adapters) wiki says which.
 
-# Two writers on one aggregate
+## Two writers on one aggregate
 
-## Where the second writer comes from
+### Where the second writer comes from
 
 A workflow aggregate belongs to one workflow, so it looks like a single writer. That holds as long as the process runs one token at a time. It stops holding at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess.
 
@@ -460,7 +476,7 @@ While the approval task is open, the reminder branch runs. Both branches change 
 
 A persistence layer writes the whole record. So the transaction committing second writes back the values it read when it started, and what the other branch committed in between is gone. Nothing reports it: no exception, no log line, and the process runs exactly as modelled. That is why this is usually found late, and on the BPMS where the branches overlap longest.
 
-## Four ways to deal with it
+### Four ways to deal with it
 
 Which one fits depends on what the branches do, not on preference:
 
@@ -469,7 +485,7 @@ Which one fits depends on what the branches do, not on preference:
 3. A version attribute plus a retry of your own: `@Version` (JPA as well as Spring Data) turns the silent overwrite into an optimistic locking exception, and the transaction which lost has to run again - in your code, where the retry belongs (see below).
 4. An additive relation instead of a mutated attribute: the reminder branch adds a row ("reminder sent at ...") rather than incrementing a counter, and whoever needs the number counts the rows. Two writers never touch one value.
 
-## What VanillaBP does
+### What VanillaBP does
 
 It tells you while the application starts. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
@@ -481,6 +497,6 @@ A retried delivery runs your handler again. The record of a processed delivery (
 
 Where the BPMS owns the transaction, VanillaBP sees nothing of it. An embedded engine (Camunda 7) delivers tasks inside its own transaction, so the conflict fails that transaction and the engine decides what happens next - the same story, seen from the engine's side.
 
-## Your side of it
+### Your side of it
 
 The transaction your application opens around an API call is yours, and so is the retry in it. VanillaBP has no say in that code: it neither knows that the call belongs to a workflow nor when repeating it is safe. Read the aggregate again inside the retry rather than reusing the instance that lost - the whole point of the version attribute is that the instance is stale.

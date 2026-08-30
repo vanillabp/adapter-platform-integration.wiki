@@ -1,13 +1,25 @@
-## Available BPMS adapters
+A *BPMS adapter* connects VanillaBP to a concrete business process management system. Your business
+code never depends on it: you add the adapter as a dependency, configure it below
+`vanillabp.adapters.<id>` and reference it in `vanillabp.prioritized-adapters`. Everything else stays
+identical across all BPMS. Several adapters may be active at the same time, which is the basis of
+[BPMS migration](BPMS-migration).
+
+1. [Available BPMS adapters](#available-bpms-adapters)<br>
+   Which adapters exist, what each of them behaves like, and where its own documentation is.
+1. [The dependency to add](#the-dependency-to-add)<br>
+   The Maven coordinates per BPMS and platform, and why the VanillaBP BOM does not manage their versions.
+1. [What happens if you forget the adapter](#what-happens-if-you-forget-the-adapter)<br>
+   The message VanillaBP writes while booting, and the case where Quarkus reports the gap instead.
+1. [Adapters are not the only thing that plugs in](#adapters-are-not-the-only-thing-that-plugs-in)<br>
+   What an extension is, and what using one asks of you.
+1. [What is documented in the adapter's wiki?](#what-is-documented-in-the-adapters-wiki)<br>
+   Which parts of the documentation only the adapter can write, so you know where to look for what.
 
 > No BPMS in the house yet? Then start with [choosing a BPMS](Choosing-a-BPMS), which compares what the adapters
 > can tell VanillaBP and what each engine asks of your application. The list below is the short answer to
 > "which ones are there".
 
-A *BPMS adapter* connects VanillaBP to a concrete business process management system. Your business code never
-depends on it: you add the adapter as a dependency, configure it below `vanillabp.adapters.<id>` and reference it
-in `vanillabp.prioritized-adapters`. Everything else stays identical across all BPMS. Several adapters may be
-active at the same time, which is the basis of [BPMS migration](BPMS-migration).
+## Available BPMS adapters
 
 | BPMS | Adapter type | Characteristics | Documentation |
 |---|---|---|---|
@@ -17,7 +29,7 @@ active at the same time, which is the basis of [BPMS migration](BPMS-migration).
 
 An up-to-date list is also published at [https://www.vanillabp.io](https://www.vanillabp.io).
 
-### The dependency to add
+## The dependency to add
 
 | BPMS | Spring Boot artifact | Quarkus extension |
 |---|---|---|
@@ -33,7 +45,7 @@ application needs besides the workflow module.
 Several adapters at the same time are allowed and are what [BPMS migration](BPMS-migration) is
 built on.
 
-### What happens if you forget the adapter
+## What happens if you forget the adapter
 
 Nothing runs, and VanillaBP says so while the application boots:
 
@@ -61,30 +73,31 @@ part in the build and Quarkus reports the gap in its own words, as an unsatisfie
 [Quarkus integration](Quarkus-integration#if-the-extension-is-missing-quarkus-reports-it-not-vanillabp)
 page shows that error and which dependencies belong where.
 
-### Adapters are not the only thing that plugs in
+## Adapters are not the only thing that plugs in
 
-Besides the BPMS adapter, an **extension** may take part in deploying your workflow modules: it sees the same BPMN
-models the adapter sees, may wire its own annotations against them and starts and stops alongside the adapter. The
-[VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the reference case: it needs to know
-which workflows and user tasks exist to show them.
+Besides the BPMS adapter, an *extension* may take part in deploying your workflow modules. It sees the
+same BPMN models the adapter sees, may wire its own annotations against them and starts and stops
+alongside the adapter. The [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)
+is the reference case: it needs to know which workflows and user tasks exist to show them.
 
-As a user of an extension you only add its dependency and configure it as its own documentation describes. Building
-one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model matching) is documented for
-contributors in
+As a user of an extension you only add its dependency and configure it as its own documentation
+describes. Building one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model
+matching) is documented for contributors in
 [`migration-adapter/README.md`](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/README.md).
 That module is the part of VanillaBP which knows about all configured adapters and elects between them, see the
 [glossary](Home#glossary); nothing about it is configured by an application.
 
-### What is documented in the adapter's wiki?
+## What is documented in the adapter's wiki?
 
-Two things, both of which only that adapter can tell you. Everything else, the behavior which is identical on every
-BPMS, is described here in this wiki and not repeated per adapter.
+Two things, both of which only that adapter can tell you. Everything else, the behavior which is
+identical on every BPMS, is described here in this wiki and not repeated per adapter.
 
-1. **Configuration:** the dependencies to add, the minimal configuration, the adapter's own keys below
-   `vanillabp.adapters.<id>.*` (and, where a key varies by scope, below workflow module, workflow and task, see
-   [Configure the adapters](Spring-Boot-integration#configure-the-adapters)), plus what your BPMN model has to look
-   like for that BPMS: which attribute names a task definition, what a message event needs, and what of the
-   workflow aggregate reaches the BPMS.
-1. **Deviations:** where that adapter does not deliver what this wiki promises, one sentence each, with an outlook
-   where there is one. The reasoning behind a deviation lives in the adapter repository's `README.md`, which the
-   entry links.
+Its *Configuration* page carries the dependencies to add, the minimal configuration and the adapter's
+own keys below `vanillabp.adapters.<id>.*` (and, where a key varies by scope, below workflow module,
+workflow and task, see [Configure the adapters](Spring-Boot-integration#configure-the-adapters)). It
+also says what your BPMN model has to look like for that BPMS: which attribute names a task definition,
+what a message event needs, and what of the workflow aggregate reaches the BPMS.
+
+Its *Deviations* page lists where that adapter does not deliver what this wiki promises, one sentence
+each, with an outlook where there is one. The reasoning behind a deviation lives in the adapter
+repository's `README.md`, which the entry links.

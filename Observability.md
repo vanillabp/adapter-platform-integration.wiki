@@ -1,6 +1,19 @@
-# Observability
-
 VanillaBP measures what it does with your work and tells you which workflow every log line belongs to. Nothing here needs configuration: metrics appear where your application brings Micrometer, health appears where your platform has a health endpoint, and the logging context is always set.
+
+1. [Is my application delivering, or is it stalled?](#is-my-application-delivering-or-is-it-stalled)<br>
+   The one number to alert on at three in the morning, and the two which say why it dropped.
+1. [The metrics](#the-metrics)<br>
+   Every meter VanillaBP publishes, with its tags and the question it answers.
+1. [Looking is free](#looking-is-free)<br>
+   Why reading a metric never turns into load on the system you are watching, and the one property behind that.
+1. [Starting is not free either, but the price stays the same](#starting-is-not-free-either-but-the-price-stays-the-same)<br>
+   What a boot asks your BPMS, and why it asks as much on its thousandth boot as on its first.
+1. [Health](#health)<br>
+   Where the adapters' answers about their BPMS appear, and what an UNKNOWN there means.
+1. [The logging context](#the-logging-context)<br>
+   The six MDC keys around every delivery, and a log pattern you can paste.
+1. [Almost no configuration](#almost-no-configuration)<br>
+   What is left to set, which is almost nothing, and where the rest lives.
 
 ## Is my application delivering, or is it stalled?
 

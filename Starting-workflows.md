@@ -1,6 +1,11 @@
-# Starting workflows
-
 A workflow is started in one of two ways, and they differ in who owns the workflow aggregate.
+
+1. [Your application starts it](#your-application-starts-it)<br>
+   The common case: you build the workflow aggregate and hand it over.
+1. [The BPMS starts it](#the-bpms-starts-it)<br>
+   A timer, signal or conditional start event fires and VanillaBP builds the aggregate, with or without your help.
+1. [When a workflow ends](#when-a-workflow-ends)<br>
+   How your application learns that a workflow finished, and what each BPMS can report about it.
 
 ## Your application starts it
 

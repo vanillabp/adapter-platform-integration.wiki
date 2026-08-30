@@ -1,6 +1,19 @@
-# Message correlation
-
 BPMN message events connect a workflow to the outside world. VanillaBP's API for this is small on purpose: the message's content never travels to the BPMS, because the workflow aggregate is the single source of truth. Incorporate the data of an incoming message into the aggregate first, then correlate. BPMN expressions read the aggregate, not message payloads.
+
+1. [Correlating with a running workflow](#correlating-with-a-running-workflow)<br>
+   The call, the transaction it belongs in, and what happens when the workflow is not there.
+1. [Correlation ids: several occurrences of the same message](#correlation-ids-several-occurrences-of-the-same-message)<br>
+   How to address one of several catch events waiting for the same message name.
+1. [Idempotency](#idempotency)<br>
+   What is deduplicated with a correlation id and what is not without one, inside a handler and outside it.
+1. [Starting a workflow by message](#starting-a-workflow-by-message)<br>
+   The one call for a process which begins with a message start event.
+1. [BPMS specifics](#bpms-specifics)<br>
+   What your model has to carry per BPMS, and what fails at your call site rather than later.
+1. [Neither is a changed aggregate](#neither-is-a-changed-aggregate)<br>
+   When to push the aggregate instead of inventing a message for it.
+1. [Signals are not messages](#signals-are-not-messages)<br>
+   What a broadcast reaches, what it costs, and why it takes no aggregate.
 
 ## Correlating with a running workflow
 

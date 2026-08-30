@@ -1,5 +1,3 @@
-# Workflow tasks
-
 A method annotated with `@WorkflowTask` processes a BPMN task (service task, send task, ...). VanillaBP wires it to the task by convention (the method's name matches the BPMN task definition) or explicitly (`@WorkflowTask(taskDefinition = "...")` or `@WorkflowTask(id = "...")` for wiring by BPMN activity ID).
 
 ```java
@@ -9,6 +7,29 @@ public void processPayment(final Ride ride) {
     ride.setPaymentProcessed(true);
 }
 ```
+
+1. [The execution contract](#the-execution-contract)<br>
+   What VanillaBP does around your method, on every BPMS and every platform.
+1. [What happens when my handler throws?](#what-happens-when-my-handler-throws)<br>
+   The three outcomes, and the one annotation of yours which breaks them.
+1. [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again)<br>
+   The delivery record, what it remembers, and how long it is kept.
+1. [Parameters](#parameters)<br>
+   What a handler may take, and what a `@TaskParam` is for.
+1. [Completing and canceling asynchronous tasks](#completing-and-canceling-asynchronous-tasks)<br>
+   A task which returns before the work is done, and how it is finished later.
+1. [An open task and how old it is](#an-open-task-and-how-old-it-is)<br>
+   What VanillaBP measures about a task nobody completes, and what it can do about it.
+1. [User tasks](#user-tasks)<br>
+   What is different about a task a person completes.
+1. [Wiring validation at startup](#wiring-validation-at-startup)<br>
+   What the boot checks between your BPMN and your methods, and what it says when it does not match.
+1. [BPMS specifics](#bpms-specifics)<br>
+   Where the adapters' own pages carry the rest.
+1. [Versions of a process](#versions-of-a-process)<br>
+   Serving several generations of a model from one code base, and what that costs.
+1. [Task-scoped adapter configuration](#task-scoped-adapter-configuration)<br>
+   Adapter properties which can be set for a single task.
 
 ## The execution contract
 

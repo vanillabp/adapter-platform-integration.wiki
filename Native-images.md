@@ -1,16 +1,14 @@
-# Running a VanillaBP application as a native image
-
 The Quarkus integration of VanillaBP builds into a native image, and an application using it needs nothing beyond the usual Quarkus command. What is worth reading is what an image carries on your behalf and what a profile still decides once the binary exists. A resource which is not in the image does not announce itself: it is simply not there, and your application runs on its defaults.
 
 1. [Building the image](#building-the-image)<br>
    One command, and nothing of VanillaBP to configure for it.
-2. [What the extension puts into the image](#what-the-extension-puts-into-the-image)<br>
+1. [What the extension puts into the image](#what-the-extension-puts-into-the-image)<br>
    The BPMN files of your workflow modules and the configuration files they ship, wherever those files live.
-3. [What a profile decides once the image is built](#what-a-profile-decides-once-the-image-is-built)<br>
+1. [What a profile decides once the image is built](#what-a-profile-decides-once-the-image-is-built)<br>
    Almost everything is read when the binary runs. The two exceptions are worth knowing before you package.
-4. [Your application's own profile files](#your-applications-own-profile-files)<br>
+1. [Your application's own profile files](#your-applications-own-profile-files)<br>
    `application-tenant.yaml` is the file a binary does not read by itself, and three ways lead to the values in it.
-5. [What your BPMS adapter adds](#what-your-bpms-adapter-adds)<br>
+1. [What your BPMS adapter adds](#what-your-bpms-adapter-adds)<br>
    Each adapter registers what its own client needs, and one of them does not support native images at all.
 
 ## Building the image

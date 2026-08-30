@@ -1,25 +1,31 @@
+Everything on this page is about one question: where a marker file, a bean definition and a
+configuration file have to sit so that Spring Boot finds them. The [workflow modules](Workflow-modules)
+page explains what a workflow module is and why it exists.
+
+1. [Runtime considerations](#runtime-considerations)<br>
+   What Spring Boot does not isolate for you, and the two conventions which keep modules apart.
+1. [Defining a workflow module](#defining-a-workflow-module)<br>
+   The marker file, and where it belongs in a single-module and in a multi-module project.
+1. [Publishing a workflow module: it brings its own wiring](#publishing-a-workflow-module-it-brings-its-own-wiring)<br>
+   What a module consumed by a stranger has to declare, and what the symptoms look like without it.
+1. [Where the BPMN files live](#where-the-bpmn-files-live)<br>
+   The conventional location, and the second one searched for the application's own module.
+1. [Configuration](#configuration)<br>
+   The files a module ships, where they are searched, and what beats what.
+
 ## Runtime considerations
 
 ### Classloader isolation
 
-In Spring Boot there is **no classloader isolation** between workflow modules, so you have to avoid classpath conflicts yourself, for classes as well as for resources.
+Spring Boot gives workflow modules no classloader isolation, so you have to avoid classpath conflicts yourself, for classes as well as for resources.
 
-For each workflow module, you must use:
-- a unique Java package for all classes, and
-- a unique subdirectory for all resources.
+Give each workflow module a Java package of its own for all its classes, and a subdirectory of its own
+for all its resources. By convention that subdirectory is named after the workflow module ID. For the
+*loan approval* module of an online banking application that reads:
 
-By convention, the resource subdirectory is named after the workflow module ID.
-
-Example:
-
-1. Java package: `com.awesomebank.onlinebanking.loanapproval`
-
-Examples of resources belonging to the workflow module and sharing a common directory:
-
-1. Download guidelines: `loan-approval/downloads/guidelines.pdf`
-1. Email templates: `loan-approval/templates/confirmation-email.tpl`
-
----
+1. Java package `com.awesomebank.onlinebanking.loanapproval`
+1. Download guidelines in `loan-approval/downloads/guidelines.pdf`
+1. Email templates in `loan-approval/templates/confirmation-email.tpl`
 
 ## Defining a workflow module
 
@@ -27,14 +33,10 @@ A workflow module is defined by a marker text file `META-INF/workflow-module` co
 
 Where that file belongs depends on your project setup:
 
-1. **Single-module project:**<br>
-   Create the file in `src/main/resources/META-INF`.
+1. In a single-module project, create the file in `src/main/resources/META-INF`.
 
-1. **Multi-module project:**
-   1. *The multi-module project represents a single use case:*<br>
-      Place the file in `src/main/resources/META-INF` of the main Spring Boot application module.
-   1. *The multi-module project represents multiple use cases:*<br>
-      Place one file per use case in `src/main/resources/META-INF` of each use case module to mark it as a workflow module of its own.
+1. In a multi-module project which represents a single use case, place the file in `src/main/resources/META-INF` of the main Spring Boot application module.
+1. In a multi-module project which represents several use cases, place one file per use case in `src/main/resources/META-INF` of each use case module, which marks it as a workflow module of its own.
 
 Examples: *Microservice for online banking processes*
 1. Project name `online-banking`
@@ -101,7 +103,7 @@ Examples: *Microservice for online banking processes*
             ...
    ```
 
-### Publishing a workflow module: it brings its own wiring
+## Publishing a workflow module: it brings its own wiring
 
 A Spring Boot application scans its own package and everything below it. As long as the application sits above the workflow module in the package tree, its beans, entities and repositories are found by accident of that layout. A module which somebody else consumes does not sit there: it is a JAR from a registry, written by another team, in a package the application never heard of.
 
@@ -142,11 +144,11 @@ Together with `META-INF/workflow-module` this is the second and last resource of
 
 **What else belongs into a published module:** its configuration per environment (`<module-id>-<profile>.yaml`, see [Configuration](#configuration) below) and, where it owns tables, its own schema management, initialized by that same auto-configuration.
 
-### Where the BPMN files live
+## Where the BPMN files live
 
 Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`. Where the application's own artifact declares the single workflow module, `classpath*:processes/<adapter-id>` is searched as well, whichever of the two holds files. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
 
-### Configuration
+## Configuration
 
 As described in [Workflow modules](Workflow-modules#configuration), properties specific to a workflow module belong in separate files named after the workflow module ID:
 
@@ -157,7 +159,7 @@ As described in [Workflow modules](Workflow-modules#configuration), properties s
 
 Those files behave exactly like standard application property files (see [Spring Boot docs](https://docs.spring.io/spring-boot/reference/features/external-config.html)). Both `.properties` and `.yaml` are supported.
 
-**Limitation:** Multi-document YAML using `spring.config.activate.on-profile` is *not* supported inside workflow module config files. Profile-specific properties must be placed in files using the profile file-name suffix instead (e.g. `loan-approval-prod.yaml`).
+One thing they cannot do: multi-document YAML using `spring.config.activate.on-profile` is not supported inside workflow module config files. Put profile-specific properties into files carrying the profile as a file-name suffix instead, `loan-approval-prod.yaml` for example.
 
 #### File locations
 
@@ -174,7 +176,7 @@ The same applies to `.properties` files and profile-specific variants.
 
 #### Priority
 
-Within the workflow module those properties are read like any other, and a workflow module ships **defaults**: whatever the application configures wins, whichever file it uses. This is the resulting order (highest priority first):
+Within the workflow module those properties are read like any other, and a workflow module ships defaults: whatever the application configures wins, whichever file it uses. This is the resulting order (highest priority first):
 
 1. system properties (`-Dloan-approval.risk.threshold=…`)
 1. environment variables
@@ -205,6 +207,6 @@ loan-approval:
     timeout: PT30S                        # ... and here it does
 ```
 
-**Note for applications coming from Version 1:** Version 1 answered this the same way; earlier snapshots of Version 2 did not. See [Migrating from Version 1](Migrating-from-version-1#a-workflow-modules-own-files-are-still-defaults).
+Version 1 answered this the same way; earlier snapshots of Version 2 did not. An application coming from version 1 finds the detail under [Migrating from Version 1](Migrating-from-version-1#a-workflow-modules-own-files-are-still-defaults).
 
 Level resolution of adapter properties is a different question and unaffected: `vanillabp.workflow-modules.loan-approval.adapters.camunda8.*` beats `vanillabp.adapters.camunda8.*` because it is [the more specific key](Workflow-modules#how-name-clashes-are-avoided), no matter which file either of them stands in. Precedence decides who wins for the *same* key; specificity decides between *different* ones. A module which writes its own `vanillabp.workflow-modules.<its id>.*` therefore still beats an adapter-wide value of the application, and the application takes that back by writing the module-level key itself.

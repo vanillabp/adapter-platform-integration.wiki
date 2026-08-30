@@ -1,25 +1,33 @@
+Everything on this page is about one question: where a marker file, an index and a configuration
+file have to sit so that Quarkus finds them. The [workflow modules](Workflow-modules) page explains
+what a workflow module is and why it exists.
+
+1. [Runtime considerations](#runtime-considerations)<br>
+   What Quarkus does not isolate for you, and the two conventions which keep modules apart.
+1. [Defining a workflow module](#defining-a-workflow-module)<br>
+   The marker file, and where it belongs in a single-module and in a multi-module project.
+1. [Provide index for workflow modules](#provide-index-for-workflow-modules)<br>
+   Why a sub-module needs a Jandex index, and what it needs one for.
+1. [Publishing a workflow module](#publishing-a-workflow-module)<br>
+   What a module consumed by a stranger has to bring, which is little, and what still collides.
+1. [Where the BPMN files live](#where-the-bpmn-files-live)<br>
+   The conventional location, and why a module's own test needs no property for it.
+1. [Configuration](#configuration)<br>
+   The files a module ships, where they are searched, and the ordinals which order them.
+
 ## Runtime considerations
 
 ### Classloader isolation
 
-In Quarkus there is **no classloader isolation** between workflow modules, so you have to avoid classpath conflicts yourself, for classes as well as for resources.
+Quarkus gives workflow modules no classloader isolation, so you have to avoid classpath conflicts yourself, for classes as well as for resources.
 
-For each workflow module, you must use:
-- a unique Java package for all classes, and
-- a unique subdirectory for all resources.
+Give each workflow module a Java package of its own for all its classes, and a subdirectory of its own
+for all its resources. By convention that subdirectory is named after the workflow module ID. For the
+*loan approval* module of an online banking application that reads:
 
-By convention, the resource subdirectory is named after the workflow module ID.
-
-Example:
-
-1. Java package: `com.awesomebank.onlinebanking.loanapproval`
-
-Examples of resources belonging to the workflow module and sharing a common directory:
-
-1. Download guidelines: `loan-approval/downloads/guidelines.pdf`
-1. Email templates: `loan-approval/templates/confirmation-email.tpl`
-
----
+1. Java package `com.awesomebank.onlinebanking.loanapproval`
+1. Download guidelines in `loan-approval/downloads/guidelines.pdf`
+1. Email templates in `loan-approval/templates/confirmation-email.tpl`
 
 ## Defining a workflow module
 
@@ -27,14 +35,9 @@ A workflow module is defined by a marker text file `META-INF/workflow-module` co
 
 Where that file belongs depends on your project setup:
 
-1. **Single-module project:**<br>
-   Create the file in `src/main/resources/META-INF`.
-
-1. **Multi-module project:**
-   1. *The multi-module project represents a single use case:*<br>
-      Place the file in `src/main/resources/META-INF` of the main Quarkus application module.
-   1. *The multi-module project represents multiple use cases:*<br>
-      Place one file per use case in `src/main/resources/META-INF` of each use case module to mark it as a workflow module of its own.
+1. In a single-module project, create the file in `src/main/resources/META-INF`.
+1. In a multi-module project which represents a single use case, place the file in `src/main/resources/META-INF` of the main Quarkus application module.
+1. In a multi-module project which represents several use cases, place one file per use case in `src/main/resources/META-INF` of each use case module, which marks it as a workflow module of its own.
 
 Examples: *Microservice for online banking processes*
 1. Project name `online-banking`
@@ -101,11 +104,11 @@ Examples: *Microservice for online banking processes*
             ...
    ```
 
-### Provide index for workflow modules
+## Provide index for workflow modules
 
 In a Maven/Gradle multi-module setup a workflow module is typically a separate sub-module and therefore not processed by `quarkus-maven-plugin`. Build a *Jandex index* to make `quarkus-maven-plugin` (run by the main module) aware of the classes the sub-module provides.
 
-*Note:* The Jandex index is only necessary for the discovery of `@WorkflowService` annotated classes (and other classes, like `AggregatePersistenceAware` implementations and the resolver beans named by `@MultiInstanceElement(resolverBean = ...)`) inside sub-modules. It is *not* necessary for the detection of the workflow module itself: the `META-INF/workflow-module` file is registered as an application-archive marker, so sub-modules containing only the descriptor and resources (e.g. BPMN files and configuration) are detected even without an index. This also means Gradle users, who cannot use the `jandex-maven-plugin`, only need to provide an index (e.g. using the [Jandex Gradle plugin](https://github.com/kordamp/jandex-gradle-plugin)) if the sub-module contains classes to be discovered.
+The Jandex index is only necessary for the discovery of `@WorkflowService` annotated classes (and other classes, like `AggregatePersistenceAware` implementations and the resolver beans named by `@MultiInstanceElement(resolverBean = ...)`) inside sub-modules. It is *not* necessary for the detection of the workflow module itself: the `META-INF/workflow-module` file is registered as an application-archive marker, so sub-modules containing only the descriptor and resources (e.g. BPMN files and configuration) are detected even without an index. This also means Gradle users, who cannot use the `jandex-maven-plugin`, only need to provide an index (e.g. using the [Jandex Gradle plugin](https://github.com/kordamp/jandex-gradle-plugin)) if the sub-module contains classes to be discovered.
 
 Add this to your sub-module:
 
@@ -147,17 +150,17 @@ The dependency brings into your project:
 1. The Jakarta enterprise CDI-API
 1. Helper classes used during development only, for the best developer experience
 
-### Publishing a workflow module
+## Publishing a workflow module
 
 A module which somebody else consumes needs nothing beyond the index above: its classes become visible to the build of the application, and CDI resolves beans by type, so two modules never fight over a bean name. What does collide once two modules meet in one application is everything named outside the type system - JPA entity names (`@Entity(name = "LoanRepayment")`, because one persistence unit cannot hold two entities called `Aggregate`), HTTP paths, and the identifiers the BPMS sees ([name clash avoidance](Workflow-modules#how-name-clashes-are-avoided)). The counterpart of this section for the other platform is [Publishing a workflow module](Workflow-modules-in-Spring-Boot#publishing-a-workflow-module-it-brings-its-own-wiring).
 
-### Where the BPMN files live
+## Where the BPMN files live
 
 Unless configured otherwise, the BPMN files of a workflow module are read from the conventional location `classpath*:<workflow-module-id>/processes/<adapter-id>`. Where the application's own artifact declares the single workflow module, `classpath*:processes/<adapter-id>` is searched as well, whichever of the two holds files. See [the convention and how to deviate from it](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
 
 That second location matters for testing: a workflow module tested inside its own Maven module is the root application archive of that test, so it counts as "the application IS the workflow module" - while its BPMN files sit below the module ID, where the packaged application needs them. Both are searched, so the module's own test needs no `resources-location` property.
 
-### Configuration
+## Configuration
 
 As described in [Workflow modules](Workflow-modules#configuration), properties specific to a workflow module belong in separate files named after the workflow module ID:
 
@@ -181,7 +184,7 @@ The same applies to `.properties` files and profile-specific variants.
 
 #### Priority
 
-Within the workflow module those properties are read like any other, and a workflow module ships **defaults**: whatever the application configures wins, whichever file it uses. Quarkus orders its config sources by an *ordinal*, and the module's files sit below every file of the application (highest priority first):
+Within the workflow module those properties are read like any other, and a workflow module ships defaults: whatever the application configures wins, whichever file it uses. Quarkus orders its config sources by an *ordinal*, and the module's files sit below every file of the application (highest priority first):
 
 | Source | Ordinal |
 |---|---|

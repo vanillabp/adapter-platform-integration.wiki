@@ -1,9 +1,26 @@
-## BPMS migration
-
 VanillaBP runs an application against more than one BPMS at a time. That is what
 makes moving from one BPMS to another possible without touching business code: from
 an on-premises cluster to SaaS, from an old engine version to a new one, or from one
 vendor to another.
+
+1. [How it works](#how-it-works)<br>
+   The configuration which is the whole feature, and what happens to new and to existing workflows.
+1. [Election guarantees](#election-guarantees)<br>
+   What VanillaBP promises about which BPMS an operation reaches.
+1. [Adapters which can only guess](#adapters-which-can-only-guess)<br>
+   The one property of a BPMS a migration stands or falls on.
+1. [The election cache](#the-election-cache)<br>
+   What is remembered about a successful election, and why losing it costs nothing but time.
+1. [When a workflow ends](#when-a-workflow-ends)<br>
+   What happens to a cached election once its workflow is over.
+1. [Watching the cache](#watching-the-cache)<br>
+   The meters the cache publishes, and what a rising number means.
+1. [Naming adapter ids, and never renaming them](#naming-adapter-ids-and-never-renaming-them)<br>
+   Why an id is persisted state, and what to do instead of renaming one.
+1. [Consistency of workflow starts (remote BPMS)](#consistency-of-workflow-starts-remote-bpms)<br>
+   What the two-phase start guarantees while several BPMS are configured.
+1. [Leaving tenants behind](#leaving-tenants-behind)<br>
+   Changing the name-clash-avoidance mode as a migration rather than as a setting.
 
 ### How it works
 

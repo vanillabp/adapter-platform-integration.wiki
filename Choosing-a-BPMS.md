@@ -1,5 +1,3 @@
-# Choosing a BPMS
-
 Most applications arrive here with the engine already decided, and then the [adapter](BPMS-adapters) for it is all
 you need. This page is for the other case: you found VanillaBP first and the engine question is still open.
 
@@ -10,6 +8,17 @@ compares, and every cell links the page which carries the detail.
 
 Nothing here is a recommendation. Picking one and moving to another later is what
 [BPMS migration](BPMS-migration) is for, so this is a first decision rather than a final one.
+
+1. [What differs](#what-differs)<br>
+   A row-by-row comparison of what each engine can tell VanillaBP and what it asks of your application.
+1. [I have a Camunda 7 in production](#i-have-a-camunda-7-in-production)<br>
+   What adding VanillaBP to an existing embedded engine means, and what it does not change.
+1. [I run a Camunda 8 cluster](#i-run-a-camunda-8-cluster)<br>
+   The one decision to take before you build anything, and what follows from the cluster being remote.
+1. [I want to start without an engine](#i-want-to-start-without-an-engine)<br>
+   The adapter with no infrastructure at all, and the list to read before it goes into production.
+1. [And then?](#and-then)<br>
+   Where to continue once the engine is picked.
 
 ## What differs
 

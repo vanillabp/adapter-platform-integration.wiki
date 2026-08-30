@@ -172,7 +172,6 @@ Applications using another persistence technology (or an existing outbox infrast
 
 A custom store persists what the call carries and nothing more: the operation NAME (`call.operation()`), the workflow module, the BPMN process, the serialized aggregate ID, the optional adapter ID, the arguments and the idempotency key. It never interprets any of them - at dispatch time it hands the persisted values back to VanillaBP's router, which resolves the operation. Operation names may be namespaced (`my-extension:NOTIFY`) because extensions contribute operations of their own, so store the name as text of at least 255 characters.
 
-
 ### What the outbox guarantees
 
 - **Every scheduled operation carries an idempotency key** the store enforces as unique AMONG THE ENTRIES STILL WAITING for their dispatch, so scheduling the same operation again before the first one reached the BPMS is a no-op. The key says the operation is planned once, not that it ever happened: the same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate as long as the start is pending; correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again). The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one deliberate exception: it shares the plain start's key.
@@ -225,8 +224,6 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   records instead of waiting for the retention, see
   [Workflow tasks](Workflow-tasks#how-long-a-delivery-is-remembered). Both stores above implement the deletion; a
   store of your own which does not is named at startup together with the property.
-
-
 
 ## Creating the tables with Liquibase or Flyway
 

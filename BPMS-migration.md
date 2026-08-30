@@ -132,8 +132,9 @@ and repairs the entry. A stale entry costs one extra probe, never correctness. [
 
 Elections are not the only thing that fills the cache: VanillaBP also records what it
 knows without asking anybody, namely after it started a workflow in a BPMS and whenever
-a BPMS delivers something of that workflow (a task, a user task, the end of the workflow,
-a start the BPMS performed itself).
+a BPMS delivers something of that workflow (a task, a user task, a start the BPMS
+performed itself). The end of a workflow is recorded too, and differently: see
+[When a workflow ends](#when-a-workflow-ends).
 
 That record is what lets an operation shortly after a start succeed on a BPMS which
 answers from an eventually consistent read model. Such a BPMS honestly reports a workflow
@@ -171,6 +172,8 @@ if your application keeps more workflows hot than the cache holds, raise its bou
 |---|---|---|
 | `vanillabp.workflow-adapter-cache.max-entries` | 10&nbsp;000 | how many records are kept, the least recently used one is dropped beyond that |
 | `vanillabp.workflow-adapter-cache.time-to-live` | `PT1H` | how long a record is kept |
+| `vanillabp.workflow-adapter-cache.ended-time-to-live` | `PT5M` | how long the record of a workflow which ended is kept |
+| `vanillabp.workflow-adapter-cache.release-on-workflow-end` | `false` | whether the BPMS reports the end of a workflow so its record can go early |
 
 A record costs roughly 300 bytes, so the default cache fills about 3&nbsp;MB and
 100&nbsp;000 records about 30&nbsp;MB. The bound is hard on purpose: a lost record
@@ -184,7 +187,8 @@ because by then the workflow is searchable. Sharing the cache removes the case.
 
 Applications running as a cluster can let all instances share elections by defining a
 single bean implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` (three
-methods: `get`, `put`, `invalidate`) backed by their own caching infrastructure
+methods to write: `get`, `put`, `invalidate`, plus `putEnded` where you want the shorter
+lifetime of the next section) backed by their own caching infrastructure
 (Redis, Hazelcast, ...). The application-provided bean replaces the default
 automatically: on Spring Boot by bean overriding, on Quarkus because the default is a
 `@DefaultBean`. VanillaBP does not ship a distributed cache implementation, since your
@@ -197,6 +201,44 @@ started the workflow writes the association and every other node reads it, so th
 asked once per workflow rather than once per workflow and node. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry) Nothing else has to change,
 and the entries stay hints: a node reading one still probes the adapter it names, so a wrong
 or stale entry costs a walk and never a wrong route.
+
+### When a workflow ends
+
+A workflow which ended has a record in the cache, and that record can never be useful
+again. It is not deleted, though, because "the workflow is over" does not mean "nothing
+else arrives": a `completeTask` which lost its race with a timeout, a message correlated
+by an endpoint which did not learn about the end, an outbox entry dispatched behind it and
+a read of the viewer API all still show up. With the record each of them asks the BPMS
+which held the workflow, hears that it is completed and becomes the warned no-op described
+above. Without the record the full walk runs, and once the BPMS has forgotten the instance
+that no-op turns into a `WorkflowNotFoundException` (Camunda 7 forgets after its
+`history-time-to-live`, Camunda 8 when the secondary storage drops the finished process).
+
+So the record is MARKED rather than deleted. It still answers, and it is kept for
+`ended-time-to-live` (five minutes) instead of `time-to-live` (one hour). That is what
+makes the difference in a shared cache: a cluster of a dozen nodes running thousands of
+workflows a day pays for the records of workflows which are long over, and this is what
+takes them out.
+
+For VanillaBP to know that a workflow ended, the BPMS has to say so, and it says so only
+where somebody asked. Three things ask: a `@WorkflowEnded` method of your application,
+`vanillabp.delivery.release-on-workflow-end`, and
+`vanillabp.workflow-adapter-cache.release-on-workflow-end`. Each of them attaches a
+listener respectively a worker to every deployed process of the workflow module, and one
+of them is as expensive as three, so the cache costs nothing extra where you already use
+one of the others. That is why the switch defaults to `false`: an application which never
+asked about the end of its workflows should not start paying for it because of a cache.
+
+It stays best effort. The Process-Engine-API does not report the end of a workflow at all,
+and Camunda 8 reports a completed workflow but never a terminated one. Where no
+notification arrives, the record lives its ordinary time-to-live, which is what it did
+before.
+
+Your own cache bean decides for itself. `putEnded` is a default method falling back to
+`put`, so a bean written against the three methods it had before keeps working unchanged,
+and its records of ended workflows live as long as any other. Implement the method to give them a life of
+their own, the way your infrastructure expresses it (Redis: an `EX` of its own; Hazelcast:
+a per-entry `ttl`).
 
 ### Watching the cache
 
@@ -212,10 +254,17 @@ VanillaBP reports these meters:
 | `vanillabp.workflow.adapter.cache.evictions` | records dropped because the cache was full |
 | `vanillabp.workflow.adapter.cache.evictions.unused` | records dropped before they were ever used |
 | `vanillabp.workflow.adapter.cache.lost.hints` | operations which would have been a hit with a bigger cache |
+| `vanillabp.workflow.adapter.cache.ended.marks` | records of workflows which ended, since the application started |
+| `vanillabp.workflow.adapter.cache.size.ended` | how many of the records held belong to ended workflows |
 
 Without Micrometer nothing of this is published and your application runs as before.
-Hits and misses are reported for your own cache bean as well; size and evictions are
-not, because only the cache itself knows them.
+Hits, misses and marks are reported for your own cache bean as well; the two sizes and the
+evictions are not, because only the cache itself knows them.
+
+Whether the release works is the last row: it rises while workflows end and falls again as
+the shorter lifetime takes those records away. A row which stays at zero while workflows
+are ending means the end is not reported to VanillaBP, so the switch of the previous
+section is the place to look.
 
 Whether the cache is too small shows in the last row, not in a full cache: a full
 cache is normal, and a record of a workflow nobody ever asks about again is no loss.

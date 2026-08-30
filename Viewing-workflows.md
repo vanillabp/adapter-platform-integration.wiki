@@ -42,10 +42,25 @@ Viewing is not limited to running workflows: as long as the BPMS still holds the
 history are served for ended workflows too, which is what most viewers show. Once the BPMS cleaned it up (history
 retention), a guiding `WorkflowNotFoundException` explains it.
 
+## Right after the start
+
+A BPMS which answers from an eventually consistent read model (Camunda 8 searches its query API, fed by an
+exporter) reports a workflow created moments ago as unknown, although it is running. A viewer opened right after
+the start is exactly that case, so a read waits: where VanillaBP knows which BPMS holds the workflow, because it
+started it there or received a delivery of it, it asks that BPMS again until the workflow shows up or the BPMS'
+own window has passed (Camunda 8:
+[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
+10 seconds by default). In normal operation that is a wait of one to three seconds, and your call returns the
+history it asked for.
+
+A workflow nobody recorded is not waited for: a wrong id fails at once, as it should. And where the window passes
+without an answer, the `WorkflowNotFoundException` names the BPMS which was expected to hold the workflow, because
+an exporter which has stopped looks exactly like one which is a moment behind.
+
 ## Errors
 
-- `WorkflowNotFoundException` — no configured BPMS knows the workflow (never started, started elsewhere, or its
-  history was cleaned up).
+- `WorkflowNotFoundException` — no configured BPMS knows the workflow (never started, started elsewhere, its
+  history was cleaned up, or an expected BPMS stayed silent for the whole window above).
 - `ProcessDefinitionNotFoundException` — the given definition id is malformed, belongs to an adapter which is not
   configured (any more), or names a definition the BPMS does not hold any more.
 

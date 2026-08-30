@@ -152,6 +152,10 @@ read model which has not caught up - happens where the entry is dispatched, and 
 costs the entry an attempt rather than your application a connection.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#27-phase-one-asks-once-and-the-waiting-happens-where-no-transaction-is-open)
 
+Reading is the exception, and for the same reason: `getWorkflowHistory` and
+`getProcessDefinitions` have nothing to plan and nobody repeats them later, so they do
+the waiting themselves, bounded by the same record and the same window.
+
 What you see per case: a BPMS which reports itself unreachable fails your call at once,
 naming the adapter. A task the BPMS does not know fails at once as well - that answer is
 exact, and asking again would change nothing. A workflow your application started which

@@ -103,6 +103,16 @@ that either - what an adapter knows is how often it hands unacknowledged work ou
 and says nothing about the horizon. The period counts from the last delivery VanillaBP answered from that record,
 so a task your application leaves open keeps its record for as long as the BPMS asks about it.
 
+**Replacing the backend of a BPMS needs one step of yours.** A record is remembered under the adapter id together
+with the identity the BPMS gave that delivery, so two configured BPMS never answer for each other, however alike
+their identities look. What that keying cannot catch is one adapter id whose backend was rebuilt: a restored or
+freshly created installation hands its identities out from the beginning again, so a record written before the
+rebuild can answer a delivery made after it, and that task is skipped without your handler being called and without
+a word in the log. So delete the records of that adapter id when you replace its backend. Where a BPMS can be
+rebuilt that way, [its adapter's wiki](BPMS-adapters) names the step and the statement to run (Camunda 8:
+[replacing a cluster](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
+Deleting costs nothing but the deduplication window, since a record only ever speaks about work which is committed.
+
 ### The record also says which BPMS holds the task
 
 A task whose handler declared `@TaskId` waits for your `completeTask`, and that call has to reach the BPMS holding the

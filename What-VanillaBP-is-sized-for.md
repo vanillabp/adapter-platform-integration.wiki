@@ -10,3 +10,8 @@ a project which needs it usually has the budget to build what it needs. Where th
 asking shows up first is a cluster of application nodes, and the answer there is a
 [shared election cache](BPMS-migration#the-election-cache) rather than a different framework:
 one node writes the association when the workflow starts and every other node reads it.
+
+The models it deploys are BPMN. There is no DMN model type, so a decision table is not part of
+a workflow module and no annotation of the SPI addresses one. An application whose processes
+use decision tables deploys and calls them itself, next to VanillaBP rather than through it.
+How DMN would fit into a workflow module is not designed yet, so nothing here promises it.

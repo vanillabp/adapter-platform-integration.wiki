@@ -100,10 +100,19 @@ Nothing changes for you: where there is no record, VanillaBP asks the adapters e
 deployed this version, and on an embedded engine like Camunda 7 - which writes no records at all, because it delivers
 inside your transaction and loses nothing by being asked.
 
+A push into the scope of a task is routed the same way. `aggregateChanged(aggregate, taskId)` writes its values into
+the workflow rather than into the task, but the task it names is open, and the BPMS holding an open task is the BPMS
+holding the workflow around it - so that call is answered from the record too, which on Camunda 8 saves a search
+against the secondary storage. The overload without a task id names nothing to look up and asks the adapters as it
+always did, and once the task has been completed the record stops answering for the push: a task which is over says
+nothing about a workflow which may well still be running.
+
 Two things the record does not change. The dispatch after your commit elects by asking, so a workflow which moved to
 another BPMS in the meantime is still found. And a task which disappeared between the delivery and your call - an
 interrupting boundary event fired, the instance was terminated - still fails your call synchronously, because the
 adapter checks that before your transaction commits.
+
+How often the record answered is `vanillabp.task.elections.from.record`, see [observability](Observability#the-metrics).
 
 Applications which manage their database schema themselves need the two columns this uses, `TASK_ID` and
 `TASK_CLOSED_AT`, plus an index on the first: the changelog of `io.vanillabp:vanillabp-schema` ships them, and

@@ -24,12 +24,19 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.task.delivery.duration` | timer | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How long a handler takes, measured around the transaction VanillaBP opens for it. A slow handler is visible as a slow handler, not as a quiet system |
 | `vanillabp.task.redeliveries.deduplicated` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery was answered from the delivery record instead of running your method again (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). A rising rate points at a lock which is too short |
 | `vanillabp.task.redeliveries.concurrent` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery arrived while the delivery it repeats was still running, so no record existed yet and your method ran twice (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). Each one also writes a WARNING naming the task, the workflow, the adapter and the delivery key |
+| `vanillabp.task.elections.from.record` | counter | `adapter`, `workflow.module`, `bpmn.process`, `operation` | How often the BPMS which holds a task was read from that task's delivery record instead of being asked for, see [the record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task). Only the answers are counted; read it against how many of your calls name a task at all, and see [what the missing half would mean](#why-nothing-counts-the-elections-which-walked) |
 | `vanillabp.outbox.pending` | gauge | `store` | How many phase-two calls are waiting to be dispatched. Published only by the stores which can count them, which is every store VanillaBP ships. Counting is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
 | `vanillabp.outbox.dispatches` | counter | `operation` | How much the outbox is doing, per [phase-two operation](Starting-workflows) |
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
 
 The election cache of [BPMS migration](BPMS-migration) publishes its own meters under `vanillabp.workflow.adapter.cache.*`, and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
+
+### Why nothing counts the elections which walked
+
+`vanillabp.task.elections.from.record` has no sibling counting the calls which asked a BPMS after all, and that is deliberate. A delivery-record store which cannot be queried by a task answers nothing, which looks exactly like a task no record was ever written for, and a counter cannot tell the two apart. Counting both as a miss would report a problem in deployments which have none.
+
+So the counter is a rate to read against your own traffic: how many of your calls name a task at all. Where the two are close, the record is answering nearly everything and every one of those answers is a round trip your application did not pay for. Where the counter stays near zero although your application completes tasks, the reason is on the list in [the record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task): no store, deduplication switched off, a retention which has passed, or an engine which writes no records because it delivers inside your transaction.
 
 ### Reading the counter and the timer together
 

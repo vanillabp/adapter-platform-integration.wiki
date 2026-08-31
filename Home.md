@@ -17,14 +17,12 @@ you did there and what else VanillaBP offers.
 1. [Glossary](#glossary)<br>
    The words this wiki uses for the concepts above, in the sense it uses them.
 
-![How the pieces fit together](https://raw.githubusercontent.com/vanillabp/adapter-platform-integration/main/diagrams/overview.png)
+[![How the pieces fit together](https://raw.githubusercontent.com/vanillabp/adapter-platform-integration/main/diagrams/overview.png)](https://github.com/vanillabp/adapter-platform-integration/blob/main/diagrams/overview.excalidraw)
 
 The picture shows the layers the rest of this wiki talks about: your application uses the SPI, a
 platform integration brings the SPI to life, the VanillaBP core does the work which is the same on
 every BPMS, and one adapter per BPMS talks to the engine. Your database holds the workflow
 aggregate and the two tables VanillaBP owns; with Camunda 7 the engine's tables live there as well.
-The source of the picture is
-[`diagrams/overview.excalidraw`](https://github.com/vanillabp/adapter-platform-integration/blob/main/diagrams/overview.excalidraw).
 
 ## To read before you start coding with VanillaBP
 

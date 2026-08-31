@@ -29,6 +29,12 @@ identical across all BPMS. Several adapters may be active at the same time, whic
 
 An up-to-date list is also published at [https://www.vanillabp.io](https://www.vanillabp.io).
 
+A BPMS which is not in that table needs an adapter written for it, and the guide for that is
+[`ADAPTER-AUTHORS.md`](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/ADAPTER-AUTHORS.md):
+the two interfaces an adapter implements, what the VanillaBP core does on its behalf so that no adapter builds it
+twice, and the promises an adapter's answers make. It is written for the team building an adapter, not for an
+application using one.
+
 ## The dependency to add
 
 | BPMS | Spring Boot artifact | Quarkus extension |

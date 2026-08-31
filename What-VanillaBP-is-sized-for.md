@@ -15,3 +15,15 @@ The models it deploys are BPMN. There is no DMN model type, so a decision table 
 a workflow module and no annotation of the SPI addresses one. An application whose processes
 use decision tables deploys and calls them itself, next to VanillaBP rather than through it.
 How DMN would fit into a workflow module is not designed yet, so nothing here promises it.
+
+Authorization is not part of it either. VanillaBP authorizes nothing and publishes no
+endpoint of its own: `ProcessService` is a Java interface your code calls, its viewer
+methods only read, and who may complete a user task or look at the history of a workflow
+is decided where your application decides every other business operation. The one thing
+which does serve HTTP is a module you add on purpose, the Camunda 7 adapter's
+[Cockpit, Tasklist and Admin](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Cockpit-Tasklist-and-Admin),
+and those are Camunda's own web applications with Camunda's own users and authorizations.
+What VanillaBP does own is the connection an adapter opens to its BPMS: how credentials,
+tokens and certificates are configured there is written out on the adapter's page, most
+thoroughly for
+[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#proving-who-you-are).

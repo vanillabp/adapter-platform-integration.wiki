@@ -89,6 +89,12 @@ application knowing anything about it. What that takes is platform-specific and 
 platform pages: [Spring Boot](Workflow-modules-in-Spring-Boot#publishing-a-workflow-module-it-brings-its-own-wiring)
 and [Quarkus](Workflow-modules-in-Quarkus#publishing-a-workflow-module).
 
+### Testing a workflow module
+
+A workflow module is a JAR and cannot be started on its own, so testing it means bringing a minimal application
+along which boots the module, its persistence and an adapter. What such a test can prove without any
+infrastructure, and what it takes to run the model itself, is on [Testing](Testing).
+
 ### Workflow module ID
 
 Each workflow module has its own ID. This identifier is used to define scopes of visibility and to

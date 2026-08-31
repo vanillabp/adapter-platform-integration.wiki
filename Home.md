@@ -67,6 +67,9 @@ most out of it, you should be familiar with them.
 1. **Observability:**<br>
    Every task delivery is counted and measured, the BPMS adapters report what they know about their BPMS to your health endpoint, and every log line your handler writes names the workflow it belongs to. [Learn more...](Observability)
 
+1. **Testing a workflow module:**<br>
+   A workflow service is ordinary code and is tested like ordinary code; running the module itself takes either an in-memory engine or a real BPMS, and the difference is what each of the two can prove. [Learn more...](Testing)
+
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
 

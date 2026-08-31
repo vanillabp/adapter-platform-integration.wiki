@@ -178,13 +178,49 @@ A custom store persists what the call carries and nothing more: the operation NA
 - **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
 - **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it.
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
-- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention. Monitoring the outbox store for blocked entries is an operations duty.
+- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Monitoring the outbox store for blocked entries is an operations duty.
 
 Both stores of this platform are VanillaBP's own and keep the guarantees above the same way, by the unique
 `DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. On Spring Boot the default
 store belongs to gruelbox and differs in two points, which the
 [Spring Boot page](Spring-Boot-integration#what-the-stores-do-differently) lists for whoever runs both platforms.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
+
+### How long it tries, and how to open a blocked entry again
+
+`attempt-frequency` times `block-after-attempts` is the whole envelope: thirty seconds apart, ten attempts, which
+is about five minutes of trying with the defaults. That number is worth holding against the outage you have in
+mind, because a BPMS which is away longer than the envelope turns every operation pending in that window into an
+entry somebody has to open again. An application whose BPMS is taken down for maintenance longer than five minutes
+raises `block-after-attempts` before the maintenance rather than after it.
+
+A blocked entry stays in the store, and the retention never touches it: that one deletes entries which are DONE.
+The reason is that the operation still has to happen, so an entry deleted unfinished is a workflow which quietly
+never went on. The entry also keeps its idempotency key while it sits there, so the same operation cannot be
+scheduled anew in the meantime, and such a schedule is discarded with the warning about a duplicate.
+
+Once the cause is gone, the way back is a statement which sets the entry open and due again:
+
+```sql
+UPDATE VANILLABP_PHASE_TWO_OUTBOX
+   SET STATUS = 'OPEN', ATTEMPTS = 0, NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
+ WHERE ID = '...';
+```
+
+`ATTEMPTS` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
+below `block-after-attempts`. In the MongoDB collection the same three fields are named `status`, `attempts` and
+`nextAttemptAt`. The next poll takes the entry, so at most `poll-interval` later it is on its way.
+
+Reopening is where at-least-once gets real. An entry may be blocked because the BPMS answered too late rather than
+not at all, and then the reopened dispatch carries the operation there a second time. The idempotency key says
+nothing about that: it is about scheduling an operation once, not about whether it ever arrived. What carries the
+case is what carries it everywhere else. A workflow start probes the recorded BPMS and consumes its entry where
+the workflow is already there, and completing a task which is completed already is a warned no-op. A message
+correlation is the operation where a repetition can really do the work a second time, so an entry carrying one is
+the entry to read before you reopen it.
+
+Editing the store is the supported way today. A user interface which does this without a database client is
+planned.
 
 ## What VanillaBP remembers about delivered tasks
 

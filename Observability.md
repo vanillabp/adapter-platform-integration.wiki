@@ -42,8 +42,15 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.outbox.dispatches` | counter | `operation` | How much the outbox is doing, per [phase-two operation](Starting-workflows) |
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
+| `vanillabp.outbox.discarded` | counter | `operation` | How often an operation your application asked for was not planned, because one of the same idempotency key was still waiting for its dispatch. Anything above zero is worth looking at, see [something did not happen and nobody knows whether that was right](#something-did-not-happen-and-nobody-knows-whether-that-was-right) |
 
 The election cache of [BPMS migration](BPMS-migration) publishes its own meters under `vanillabp.workflow.adapter.cache.*`, and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
+
+### Something did not happen and nobody knows whether that was right
+
+`vanillabp.outbox.discarded` is the one counter here which is not about how the system is doing. It counts operations which were dropped: your application asked for a message to be correlated or a workflow to be started, and the outbox found an operation of the same idempotency key still waiting for its dispatch, so it refused the second one. VanillaBP cannot say which of two things happened. Either the same call reached it twice and the first one is still on its way, in which case nothing is lost, or it was a second, legitimate operation, in which case the BPMS will never hear about it and a workflow is now waiting for a message nobody sends again. The WARN which comes with every increment names both causes for the same reason.
+
+That is why the number is worth an alarm even though it may be harmless. A workflow waiting for a message which will never arrive is otherwise found when somebody notices weeks later that an order was never shipped, and this counter puts that in the same hour it happened. Alert on any increase, per workflow module, then read the WARN it belongs to: it names what was dropped, the workflow it belonged to, and it says whether the operation was planned inside an activation of your BPMS, because the remedy differs. If the cause is a scope which repeats, a loop correlating the same message twice in one pass or an endpoint called again, the fix is on the application's side and is described in [correlating from outside a task handler](Message-correlation#correlating-from-outside-a-task-handler): vary the correlation id per round or per element instead of using one id for the whole loop.
 
 ### Why nothing counts the elections which walked
 

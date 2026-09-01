@@ -78,7 +78,7 @@ On **Spring Boot** the adapter pulls the platform integration in transitively, s
 Application modules that must not depend on a specific BPMS use the support modules
 `io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`. They carry the VanillaBP
 APIs such a module needs to compile and no API of any BPMS, and they bring the
-[business SPI](Business-SPI) (`io.vanillabp:vanillabp-integration-spi`) along transitively: the interfaces your
+[integration SPI](Integration-SPI) (`io.vanillabp:vanillabp-integration-spi`) along transitively: the interfaces your
 application may implement where VanillaBP needs something only your application knows, aggregate persistence
 above all.
 

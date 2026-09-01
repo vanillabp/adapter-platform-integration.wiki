@@ -33,7 +33,7 @@ Depending on your project structure, you need to add the following dependencies.
 1. `io.vanillabp:vanillabp-spring-boot-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. Add it to pure [workflow modules](Workflow-modules-in-Spring-Boot#defining-a-workflow-module) in multi-module setups.
    It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/spring-boot-integration/spring-boot-support) lists the APIs it includes.
-   It also brings the [business SPI](Business-SPI) along, the interfaces your application may implement where VanillaBP needs something only your application knows, aggregate persistence above all.
+   It also brings the [integration SPI](Integration-SPI) along, the interfaces your application may implement where VanillaBP needs something only your application knows, aggregate persistence above all.
 
 ### Aligning versions: the VanillaBP BOM
 

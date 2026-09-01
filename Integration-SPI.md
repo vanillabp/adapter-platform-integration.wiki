@@ -1,12 +1,13 @@
-Your business code meets two Java APIs of VanillaBP, and they point in opposite directions. The
-[SPI for Java](https://github.com/vanillabp/spi-for-java) is the one your code calls and is annotated
-with, `@WorkflowTask` and `ProcessService` for instance. The integration SPI is the other direction:
-interfaces your code implements so that VanillaBP calls it, for the few places where the framework
-needs something only your application can know, starting with where a workflow aggregate is stored
-and what a transaction around it is.
+VanillaBP brings its own answer to a handful of questions: where a workflow aggregate is stored, what
+transaction a handler runs in, where a planned BPMS call waits for your commit. Those answers fit the
+usual application, and the integration SPI is how an application which is not the usual one replaces
+one of them with its own. That is rarely necessary: an application whose aggregates live in a
+persistence VanillaBP already supports needs nothing from this page.
 
-Nothing on this page is mandatory. An application whose aggregates live in a persistence VanillaBP
-already supports implements none of these interfaces and never sees them.
+Technically it is the counterpart of the [SPI for Java](https://github.com/vanillabp/spi-for-java).
+That one is the API your code calls and is annotated with, `@WorkflowTask` and `ProcessService` for
+instance. What you find here are interfaces your code implements instead, so that VanillaBP calls
+your answer where it needs something only your application can know.
 
 1. [Why it is an artifact of its own](#why-it-is-an-artifact-of-its-own)<br>
    Why these interfaces are not part of the SPI for Java, although business code implements them.

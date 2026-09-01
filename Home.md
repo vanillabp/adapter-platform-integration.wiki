@@ -35,9 +35,6 @@ most out of it, you should be familiar with them.
 1. **SPI for Java:**<br>
    The Java API of interfaces, annotations and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is how you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
-1. **Integration SPI:**<br>
-   The same API read from the other side: a handful of interfaces your application implements so that VanillaBP calls it, for the places where the framework needs something only your application can know, such as where an aggregate is stored. An application on a supported persistence implements none of them. [Learn more...](Integration-SPI)
-
 1. **Platform-specific integrations:**<br>
    Beyond the SPI, [platform integrations](Platform-integrations) provide implementations tailored to the platform you are running on.
    Currently supported platforms are:
@@ -75,6 +72,9 @@ most out of it, you should be familiar with them.
 
 1. **What VanillaBP is sized for:**<br>
    The kind of business process VanillaBP was built for, and the kind it was deliberately not built for. Worth reading before you decide, rather than in the middle of the introduction. [Learn more...](What-VanillaBP-is-sized-for)
+
+1. **Integration SPI:**<br>
+   VanillaBP answers a handful of questions itself, where an aggregate is stored above all. Where its answer does not fit your application, the integration SPI is the interface to replace it with your own, and an application on a supported persistence never needs it. [Learn more...](Integration-SPI)
 
 ## Coming from VanillaBP 1?
 
@@ -114,5 +114,5 @@ that page is the long answer.
 | **[phase-two outbox](Spring-Boot-integration#configure-the-transaction-outbox)** | the store carrying those plans across the commit, and across a crash. It dispatches at least once, which is why an operation has to be repeatable |
 | **[delivery log](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)** | the record VanillaBP writes for every task delivery it processed, so a repeated delivery is answered from it instead of running your handler again |
 | **extension** | something which takes part in deploying your workflow modules besides the adapter, for instance the [Business Cockpit](https://github.com/vanillabp/business-cockpit). You add its dependency and configure it as its own documentation says |
-| **[integration SPI](Integration-SPI)** | the interfaces your application implements so that VanillaBP calls it, `io.vanillabp:vanillabp-integration-spi`. The SPI for Java is the opposite direction, the API your code calls |
+| **[integration SPI](Integration-SPI)** | the interfaces an application implements to replace what VanillaBP answers by default, aggregate persistence above all, `io.vanillabp:vanillabp-integration-spi`. Rarely needed; the SPI for Java is the API your code calls instead |
 | **platform integration** | the layer bringing VanillaBP to Spring Boot respectively Quarkus. The adapter for your BPMS brings it along on Spring Boot; on Quarkus it is an extension of its own |

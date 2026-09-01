@@ -8,9 +8,6 @@ public void processPayment(final Ride ride) {
 }
 ```
 
-The method is an ordinary method of an ordinary bean, and that is what a test calls: see [Testing](Testing) for
-the double a workflow service is tested with, and for the two ways of running the module itself in a test.
-
 1. [The execution contract](#the-execution-contract)<br>
    What VanillaBP does around your method, on every BPMS and every platform.
 1. [What happens when my handler throws?](#what-happens-when-my-handler-throws)<br>

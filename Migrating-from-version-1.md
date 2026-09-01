@@ -70,15 +70,17 @@ artifact exists for every adapter now:
 |---|---|---|
 | Camunda 7 | `org.camunda.community.vanillabp:camunda7-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda7-adapter-quarkus` |
 | Camunda 8 | `org.camunda.community.vanillabp:camunda8-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda8-adapter-quarkus` |
-| Process-Engine-API | `io.vanillabp:process-engine-api-adapter-spring-boot` | `io.vanillabp:process-engine-api-adapter-quarkus` |
 
 On **Spring Boot** the adapter pulls the platform integration in transitively, so one dependency is enough. On
 **Quarkus** both VanillaBP and the adapter are Quarkus extensions, so both are explicit dependencies (see
 [Quarkus integration](Quarkus-integration)).
 
 Application modules that must not depend on a specific BPMS use the support modules
-`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`, which also bring the
-business SPI (`io.vanillabp:vanillabp-integration-spi`) transitively.
+`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`. They carry the VanillaBP
+APIs such a module needs to compile and no API of any BPMS, and they bring the
+[business SPI](Business-SPI) (`io.vanillabp:vanillabp-integration-spi`) along transitively: the interfaces your
+application may implement where VanillaBP needs something only your application knows, aggregate persistence
+above all.
 
 ### Persistence needs no dependency change
 
@@ -164,9 +166,8 @@ workflows of that module from their configuration.
 
 ### A workflow module's own files are still defaults
 
-Unchanged from version 1, and named here because Version 2 got it wrong for a while: a file named after the
-workflow module (`loan-approval.yaml`, `loan-approval-prod.properties`) carries defaults, and everything the
-application configures wins over it. Version 1 reached that through a `PropertySourcesPlaceholderConfigurer`
+Unchanged from version 1: a file named after the workflow module (`loan-approval.yaml`,
+`loan-approval-prod.properties`) carries defaults, and everything the application configures wins over it. Version 1 reached that through a `PropertySourcesPlaceholderConfigurer`
 resolving against the environment first; Version 2 reaches it by putting the module's property sources below
 everything else, and Quarkus does the same with ordinals. Both platforms answer it the same way now
 ([the order](Workflow-modules#configuration)).
@@ -174,9 +175,6 @@ everything else, and Quarkus does the same with ordinals. Both platforms answer 
 What Version 2 did add: these values are proper configuration properties. Version 1 kept them out of the
 environment, so `${...}` and `@Value` could see them but `Environment#getProperty` and `@ConfigurationProperties`
 could not. Now they can, so a workflow module can be bound to a `@ConfigurationProperties` class of its own.
-
-Earlier snapshots of Version 2 let a module file win over `application.yaml`. If you worked around that by
-moving values out of your `application.yaml`, move them back.
 
 ### Adapter settings move to `vanillabp.adapters.<id>.*`
 
@@ -232,8 +230,7 @@ vanillabp:
 
 The exact keys are the adapter's business, see the adapter wikis:
 [Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration),
-[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration),
-[Process-Engine-API](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration).
+[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration).
 
 ### Key by key
 
@@ -287,7 +284,7 @@ apply, Camunda 8 additionally asks the cluster whether the tenant can be used at
 
 Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided) before switching to
 `use-prefix`: it changes the identifiers the BPMS sees, so it is a
-[migration](BPMS-migration#leaving-tenants-behind), not a property change. Three notes for upgraders:
+[migration](BPMS-migration#leaving-tenants-behind), not a property change. Two notes for upgraders:
 
 - **Camunda 7 users:** nothing to do. Version 1 deployed every workflow module into a tenant named after it, and
   `by-adapter` is the default, so the identifiers the engine answers by stay what they were and the workflows you
@@ -297,12 +294,9 @@ Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoide
 - **Camunda 8 users:** nothing to do either, as long as your cluster has multi-tenancy enabled and knows the tenants:
   version 1's `use-tenants` was on and the tenant defaulted to the workflow module id, which is exactly what
   `by-adapter` deploys. Two cases need one line: a cluster WITHOUT multi-tenancy rejects a tenant id, and an
-  application which ran with `use-tenants: false` (or with an early VanillaBP 2 version, whose adapter put everything
-  into the default tenant) keeps that scoping with
+  application which ran with `use-tenants: false` keeps that scoping with
   `vanillabp.adapters.<id>.name-clash-avoidance: none`. The startup message names both ways out where the cluster
   refuses.
-- **Process-Engine-API users:** that BPMS has no tenants, so `by-adapter` cannot work there. The adapter fails the
-  boot until you choose `use-prefix` or `none`.
 
 ### What you may now delete
 
@@ -319,8 +313,9 @@ later never had them.
 
 ### A new section for remote BPMS: the outbox
 
-Adapters of remote BPMS (Camunda 8, Process-Engine-API) start workflows in two phases through a transaction outbox.
-It works out of the box and is tunable via `vanillabp.outbox.*`. Read
+An adapter whose BPMS is remote cannot take part in your local transaction, so it starts workflows in two phases
+through a transaction outbox. Coming from version 1 that is the Camunda 8 adapter. The outbox works out of the box
+and is tunable via `vanillabp.outbox.*`. Read
 [what it guarantees](Spring-Boot-integration#what-the-outbox-guarantees) before going to production: monitoring
 blocked entries is an operations duty.
 

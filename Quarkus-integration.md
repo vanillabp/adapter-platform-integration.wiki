@@ -40,6 +40,7 @@ Depending on your project structure, you need to add the following dependencies.
 1. `io.vanillabp:vanillabp-quarkus-support`:<br>
    This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).
    It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support) lists the APIs it includes.
+   It also brings the [business SPI](Business-SPI) along, the interfaces your application may implement where VanillaBP needs something only your application knows, aggregate persistence above all.
 
 ### If the extension is missing, Quarkus reports it, not VanillaBP
 

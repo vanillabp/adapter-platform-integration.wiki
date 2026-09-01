@@ -200,7 +200,7 @@ Where VanillaBP can see that a store is not covered, it says so at startup: a WA
 
 One combination cannot be fixed at all: an embedded Camunda 7 needs a relational database, so the transaction of its engine can never cover an aggregate stored somewhere else. An application combining the two accepts that the engine and the aggregate commit separately.
 
-This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the artifact `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`), so no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
+This interface is platform-independent: you implement the very same interface regardless of whether your application runs on Spring Boot or Quarkus. It is part of the [business SPI](Business-SPI) `io.vanillabp:vanillabp-integration-spi` which is available transitively through the platform support module you already use for workflow modules (`io.vanillabp:vanillabp-spring-boot-support` / `io.vanillabp:vanillabp-quarkus-support`), so no additional dependency is required. If more than one implementation matches an aggregate, the one with the most specific generic aggregate type wins (superclasses and implemented interfaces are taken into account).
 
 ## Decoupling BPMN from the data model
 

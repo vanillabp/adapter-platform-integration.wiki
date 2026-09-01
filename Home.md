@@ -35,6 +35,9 @@ most out of it, you should be familiar with them.
 1. **SPI for Java:**<br>
    The Java API of interfaces, annotations and enums (SPI = [Service Provider Interface](https://en.wikipedia.org/wiki/Service_provider_interface)). This is how you use VanillaBP in your business applications. [Learn more...](https://github.com/vanillabp/spi-for-java)
 
+1. **Business SPI:**<br>
+   The same API read from the other side: a handful of interfaces your application implements so that VanillaBP calls it, for the places where the framework needs something only your application can know, such as where an aggregate is stored. An application on a supported persistence implements none of them. [Learn more...](Business-SPI)
+
 1. **Platform-specific integrations:**<br>
    Beyond the SPI, [platform integrations](Platform-integrations) provide implementations tailored to the platform you are running on.
    Currently supported platforms are:
@@ -66,9 +69,6 @@ most out of it, you should be familiar with them.
 
 1. **Observability:**<br>
    Every task delivery is counted and measured, the BPMS adapters report what they know about their BPMS to your health endpoint, and every log line your handler writes names the workflow it belongs to. [Learn more...](Observability)
-
-1. **Testing a workflow module:**<br>
-   A workflow service is ordinary code and is tested like ordinary code; running the module itself takes either an in-memory engine or a real BPMS, and the difference is what each of the two can prove. [Learn more...](Testing)
 
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
@@ -114,4 +114,5 @@ that page is the long answer.
 | **[phase-two outbox](Spring-Boot-integration#configure-the-transaction-outbox)** | the store carrying those plans across the commit, and across a crash. It dispatches at least once, which is why an operation has to be repeatable |
 | **[delivery log](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)** | the record VanillaBP writes for every task delivery it processed, so a repeated delivery is answered from it instead of running your handler again |
 | **extension** | something which takes part in deploying your workflow modules besides the adapter, for instance the [Business Cockpit](https://github.com/vanillabp/business-cockpit). You add its dependency and configure it as its own documentation says |
+| **[business SPI](Business-SPI)** | the interfaces your application implements so that VanillaBP calls it, `io.vanillabp:vanillabp-integration-spi`. The SPI for Java is the opposite direction, the API your code calls; the *adapter SPI* is the one a BPMS adapter implements |
 | **platform integration** | the layer bringing VanillaBP to Spring Boot respectively Quarkus. The adapter for your BPMS brings it along on Spring Boot; on Quarkus it is an extension of its own |

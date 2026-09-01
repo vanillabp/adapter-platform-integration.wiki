@@ -1,3 +1,12 @@
+PARKED, not a wiki page. GitHub creates a page for every file with a markup extension, so this one
+carries `.txt` and stays invisible in the wiki's page list while remaining in the repository's history.
+
+Reason: the testing strategy of the projects is being reworked and will arrive with the blueprints;
+what is written here flows into that page. To publish it again: `git mv parked/Testing.md.txt Testing.md`
+and put back the links in Home.md, Workflow-modules.md and Workflow-tasks.md.
+
+----------------------------------------------------------------------------------------------------
+
 A workflow module is ordinary Java plus a BPMN model, and most of it is tested the way the rest of your
 application is tested. The short version: call your handler methods with a test double of `ProcessService`, boot
 the module against an in-memory engine where a test needs VanillaBP itself, and keep a real BPMS for the tests

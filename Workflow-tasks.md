@@ -122,7 +122,7 @@ is still there.
 
 The record of that task's delivery answers the same question. It names the BPMS which handed the task out, it lives in
 the database of your workflow aggregate, and it is read inside the transaction you are in anyway, so every instance of
-a cluster sees it. Once your completion reached the BPMS, VanillaBP notes that in the record too - which is what makes
+a [cluster](Running-more-than-one-node) sees it. Once your completion reached the BPMS, VanillaBP notes that in the record too - which is what makes
 a second `completeTask` the warned no-op it always was, again without asking anybody.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#30-a-task-operation-is-routed-by-the-record-the-delivery-of-that-task-wrote)
 

@@ -143,7 +143,9 @@ vanillabp:
 
 Successful elections are cached (workflow module, BPMN process, aggregate ID →
 adapter ID), so repeated operations on the same workflow skip the probing walk and
-ask the right BPMS directly. Cache entries are hints, not truth: if a cached
+ask the right BPMS directly. The default cache lives in one application instance, and
+what that means for several of them is collected under
+[running more than one node](Running-more-than-one-node). Cache entries are hints, not truth: if a cached
 adapter no longer knows the workflow, VanillaBP falls back to the full probing walk
 and repairs the entry. A stale entry costs one extra probe, never correctness. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer)
 

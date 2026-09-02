@@ -67,6 +67,9 @@ most out of it, you should be familiar with them.
 1. **Observability:**<br>
    Every task delivery is counted and measured, the BPMS adapters report what they know about their BPMS to your health endpoint, and every log line your handler writes names the workflow it belongs to. [Learn more...](Observability)
 
+1. **More than one node:**<br>
+   Several application instances need no configuration and no leader, and a shared election cache is a decision rather than a requirement. What each node knows, what an empty cache costs and the one case where it costs more than time stand in one place. [Learn more...](Running-more-than-one-node)
+
 1. **BPMS migration:**<br>
    Several BPMS can be configured side by side, ordered by priority: new workflows start in the first-priority BPMS while operations on existing workflows are routed to the BPMS holding them. Migrating to another BPMS is therefore a configuration change, whether you move on-prem to SaaS, upgrade the engine or switch the vendor. [Learn more...](BPMS-migration)
 
@@ -108,6 +111,7 @@ that page is the long answer.
 | **[BPMS adapter](BPMS-adapters)** | the component connecting VanillaBP to one concrete BPMS. Your business code never depends on it. Writing one for a BPMS which has none yet is described in [`ADAPTER-AUTHORS.md`](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/ADAPTER-AUTHORS.md), the guide for adapter authors |
 | **adapter id** | the name of one BPMS instance in your configuration, below `vanillabp.adapters.<id>`. It is persisted with everything belonging to that BPMS, which is why it is [never renamed](BPMS-migration#naming-adapter-ids-and-never-renaming-them) |
 | **[BPMS election](BPMS-migration#election-guarantees)** | asking the configured adapters, in priority order, which of them holds a workflow. New workflows always start in the first-priority adapter; every other operation is routed to the BPMS holding the workflow |
+| **[cluster](Running-more-than-one-node)** | several instances of your application against one database and one BPMS. Nothing has to be configured for it; what changes is what each instance knows |
 | **[election cache](BPMS-migration#the-election-cache)** | what VanillaBP remembers about a successful election. A hint, never an answer: losing one costs a round of asking, never correctness |
 | **migration adapter** | the part of VanillaBP which knows about all configured adapters and elects between them. You never configure it, and it is why several BPMS can run side by side |
 | **two-phase start** | an operation is planned in your transaction and carried out after your commit. What runs before the commit only asks, so a guiding error still arrives where you made the call |

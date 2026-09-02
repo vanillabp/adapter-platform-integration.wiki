@@ -8,7 +8,7 @@ It is deliberately not built for a stream of thousands of workflow operations pe
 application of that shape has to be optimised anyway, in places a framework cannot reach, and
 a project which needs it usually has the budget to build what it needs. Where the cost of
 asking shows up first is a cluster of application nodes, and the answer there is a
-[shared election cache](BPMS-migration#the-election-cache) rather than a different framework:
+[shared election cache](Running-more-than-one-node#the-election-cache-is-per-node) rather than a different framework:
 one node writes the association when the workflow starts and every other node reads it.
 
 The models it deploys are BPMN. There is no DMN model type, so a decision table is not part of

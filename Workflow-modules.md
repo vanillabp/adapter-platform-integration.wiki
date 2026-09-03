@@ -15,7 +15,8 @@ concept exists and what it buys you.
 1. [How name clashes are avoided](#how-name-clashes-are-avoided)<br>
    The three modes, what each BPMS asks for in return, and why changing the mode later is a migration.
 1. [Where VanillaBP looks for BPMN files](#where-vanillabp-looks-for-bpmn-files)<br>
-   The convention which normally needs no configuration, and the one property which overrides it.
+   The convention which normally needs no configuration, the one property which overrides it, and
+   the decision tables which travel with the processes calling them.
 1. [Configuration](#configuration)<br>
    The configuration files a module ships, and what beats what.
 1. [Platforms](#platforms)<br>
@@ -225,6 +226,18 @@ Deviating from the convention is a matter of one property, resolved in this orde
 1. the convention above.
 
 If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the locations which were searched and the property to override them. A workflow module NONE of its adapters found files for is reported as an error, because nothing of that module can run and the failure would otherwise arrive much later, from the BPMS, as an unknown process.
+
+### Decision tables travel with the processes calling them
+
+A `.dmn` file at the same location is deployed with the module, to the same BPMS, in the same deployment. A business rule task of your model therefore finds its decision because the boot which deployed the process deployed the decision as well, and nothing has to be deployed by hand or by a second mechanism.
+
+What a decision does is what DMN says it does: it reads process variables and writes new ones. Reading the result back is nothing new either. A service task following the business rule task receives it like any other variable, through a `@ParamName` parameter of the `@WorkflowTask` method, and what the workflow has to remember about it your handler writes into the [workflow aggregate](Workflow-aggregates). Where the decision only steers the model, a gateway reads the variable directly and no Java code is involved at all.
+
+A decision table alone is not deployed. A module without an executable BPMN process is skipped entirely, its decision tables included, and the boot says so: a decision belongs to the processes calling it.
+
+Prefixing renames your decisions as well. Where the module is scoped by [prefixes](#how-name-clashes-are-avoided) rather than by an isolation of the BPMS, the decision ids of your files are rewritten like the process ids, and the reference of the business rule task is rewritten with them. What breaks under that mode is a business rule task pointing at a decision this module does NOT deploy, one deployed by hand or owned by another application: the reference is rewritten, the decision in the BPMS is not. Deploy the decision with the module, or scope the module by tenant (`by-adapter`, the default), where nothing is rewritten.
+
+Which attributes a business rule task carries is BPMS-specific, so the adapter's wiki says how to model one: [Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki), [Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki).
 
 ## Configuration
 

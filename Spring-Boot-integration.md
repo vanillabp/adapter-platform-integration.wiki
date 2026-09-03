@@ -85,10 +85,15 @@ vanillabp:
     # (used for crash recovery and retries; after a commit the entry is
     # dispatched immediately)
     poll-interval: PT10S
-    # how long to wait after a failed attempt until the entry is retried
+    # the distance to the FIRST retry after a failed attempt; every further
+    # attempt doubles it until max-attempt-frequency is reached
     attempt-frequency: PT30S
-    # after how many failed attempts an entry is blocked (manual cleanup required)
-    block-after-attempts: 10
+    # the longest distance the growing backoff reaches, so a BPMS which comes
+    # back is noticed within it however long it was away
+    max-attempt-frequency: PT5M
+    # after how many failed attempts an entry is blocked (manual cleanup
+    # required); fifty of them span an outage of about four hours
+    block-after-attempts: 50
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
     retention: P7D
@@ -145,16 +150,29 @@ limitations this table names. The table is rewritten when that lands.
 
 ### How long it tries, and how to open a blocked entry again
 
-`attempt-frequency` times `block-after-attempts` is the whole envelope: thirty seconds apart, ten attempts, which
-is about five minutes of trying with the defaults. That number is worth holding against the outage you have in
-mind, because a BPMS which is away longer than the envelope turns every operation pending in that window into an
-entry somebody has to open again. An application whose BPMS is taken down for maintenance longer than five minutes
-raises `block-after-attempts` before the maintenance rather than after it.
+A failed dispatch is retried at a growing distance: `attempt-frequency` for the first retry, doubled for every
+attempt after it, capped at `max-attempt-frequency`. With the defaults that is thirty seconds, then a minute, two,
+four, and five minutes from there on, fifty attempts in total, which is close to four hours of trying. The numbers
+answer two questions at once. The cap says how long after a BPMS comes back the first entry reaches it, five
+minutes at worst, and the attempts say which outage the store survives without anybody's help - four hours is a
+cluster upgrade, and that is the length they were chosen for. An application whose BPMS is taken down longer than
+that raises `block-after-attempts` before the maintenance rather than after it.
+
+Two things are worth knowing about the way the distance grows. It applies to a dispatch which FAILED; an entry
+whose workflow the BPMS has not made searchable yet is a different case and keeps its own short due time, which is
+the adapter's window and not this backoff. And the growth is what the JDBC and MongoDB stores compute themselves,
+while **gruelbox brings a retry policy of its own which knows one fixed distance**: on the JPA default a failed
+entry is retried every `attempt-frequency` until the attempts are used up, so with the defaults it tries for
+twenty-five minutes rather than four hours. That is the third thing the table above cannot promise for that store.
 
 A blocked entry stays in the store, and no retention removes it: the operation still has to happen, so an entry
-deleted unfinished is a workflow which quietly never went on. The entry also keeps its idempotency key while it
-sits there, so the same operation cannot be scheduled anew in the meantime, and such a schedule is discarded with
-the warning about a duplicate.
+deleted unfinished is a workflow which quietly never went on. What a blocked entry does NOT do any more is stand
+in the way of its own repetition. Blocking releases the deduplication key on the stores VanillaBP owns, exactly as
+a dispatched entry releases it, so the application can plan that operation again and the new attempt is an entry of
+its own. Whoever repairs the blocked row therefore has to expect a second row for the same operation - the counter
+`vanillabp.outbox.discarded` no longer rises for this case, because there is nothing left to discard. On gruelbox
+the request id is held by the row until it is removed, so there the dead end remains: as long as the blocked entry
+sits in `TXNO_OUTBOX`, the same operation cannot be scheduled anew.
 
 Where the way back leads depends on the store serving that aggregate. On JPA it leads through gruelbox, which owns
 the table and offers the operation itself: a blocked entry is a row of `TXNO_OUTBOX` whose `blocked` column is set

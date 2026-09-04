@@ -204,14 +204,23 @@ it. An operation reaching any other node has no such record, so it does not wait
 `WorkflowNotFoundException` while the BPMS is still catching up. Retrying the business operation works,
 because by then the workflow is searchable. Sharing the cache removes the case.
 
-Applications running as a cluster can let all instances share elections by defining a
-single bean implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` (three
-methods to write: `get`, `put`, `invalidate`, plus `putEnded` where you want the shorter
-lifetime of the next section) backed by their own caching infrastructure
-(Redis, Hazelcast, ...). The application-provided bean replaces the default
-automatically: on Spring Boot by bean overriding, on Quarkus because the default is a
-`@DefaultBean`. VanillaBP does not ship a distributed cache implementation, since your
-cache infrastructure is your choice.
+Applications running as a cluster let all instances share elections through a single bean
+implementing `io.vanillabp.integration.spi.WorkflowAdapterCache`. That bean replaces the
+default automatically: on Spring Boot by bean overriding, on Quarkus because the default
+is a `@DefaultBean`.
+
+For Hazelcast the bean is shipped and needs no code at all, only the dependency
+`io.vanillabp:hazelcast-shared-election-cache-spring-boot` respectively
+`...-quarkus` and the settings which say where the other nodes are
+([hazelcast-shared-election-cache](https://github.com/vanillabp/hazelcast-shared-election-cache)).
+The nodes of your application form the cluster themselves, and in Kubernetes they find
+each other through a headless service, without multicast and without any address being
+configured.
+
+On any other infrastructure you write the bean yourself, which is three methods (`get`,
+`put`, `invalidate`) plus `putEnded` where you want the shorter lifetime of the next
+section. Redis, a table of your own, whatever the application already runs: this
+interface is the contract, and a cache written against it is not the lesser way.
 
 **A shared cache is also the answer when the probing itself gets expensive.** VanillaBP asks
 the BPMS which adapter holds a workflow rather than keeping a register of its own, and with

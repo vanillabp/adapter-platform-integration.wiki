@@ -44,10 +44,19 @@ message seconds after starting a workflow, from a load balancer's next node, tou
 
 **The way out is a cache the nodes share**, and it is also the answer where the walk itself becomes the
 bottleneck: one node writes the association when the workflow starts, every other node reads it, and the BPMS is
-asked once per workflow instead of once per node. VanillaBP ships no implementation, because the infrastructure
-is yours: define one bean implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` on whatever the
-application already runs, Redis or Hazelcast or a table of your own. What it holds and what its methods have to
-promise is on [the election cache](BPMS-migration#the-election-cache), and
+asked once per workflow instead of once per node.
+
+**For Hazelcast that cache is shipped**, in
+[hazelcast-shared-election-cache](https://github.com/vanillabp/hazelcast-shared-election-cache): add the
+dependency, say where the other nodes are, and the nodes of your application form the cluster themselves, so
+there is no component to install and none to operate. In Kubernetes they find each other through a headless
+service, which needs neither multicast nor any address. Read its README for what a cluster which does not form
+looks like in the log, because a node which finds nobody keeps working and shares nothing.
+
+**On any other infrastructure you write the bean**, and that is the case this SPI was written for: one bean
+implementing `io.vanillabp.integration.spi.WorkflowAdapterCache` on whatever the application already runs, Redis
+or a table of your own. What it holds and what its methods have to promise is on
+[the election cache](BPMS-migration#the-election-cache), and
 [watching the cache](BPMS-migration#watching-the-cache) is how you tell whether yours is doing its job. There is
 deliberately no registry VanillaBP keeps for you
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry).

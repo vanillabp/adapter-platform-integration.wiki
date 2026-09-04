@@ -27,7 +27,8 @@ public void processPayment(final Ride ride) {
 1. [BPMS specifics](#bpms-specifics)<br>
    Where the adapters' own pages carry the rest.
 1. [Versions of a process](#versions-of-a-process)<br>
-   Serving several generations of a model from one code base, and what that costs.
+   Serving several generations of a model from one code base, what that costs, and how a renamed process
+   keeps being served.
 1. [Task-scoped adapter configuration](#task-scoped-adapter-configuration)<br>
    Adapter properties which can be set for a single task.
 
@@ -490,7 +491,17 @@ current model, which is exactly what its version range says, and the start does 
 
 A method whose version range matches no version your BPMS holds is reported too, for all three annotations carrying
 the attribute. It never runs, and the message names what it names ("held: 1, 2, 3"), so a typo, a version deleted
-from the BPMS and code shipped before its model all become visible at the start rather than never.
+from the BPMS and code shipped before its model all become visible at the start rather than never. "Your BPMS holds"
+counts every process the method is registered for, which is what makes the next section work.
+
+### Renaming a BPMN process
+
+Renaming the process id is the one change to a model which reaches into your BPMS: the old id stays there with all
+its versions and with the workflows still running on them, while your application brings only the new name. Declaring
+the old id as a secondary process of the same class keeps those workflows served by your methods, and everything on
+this page then applies to both ids. [Renaming a BPMN process](Renaming-a-BPMN-process) is the recipe, including the
+one trap - each process id is counted from 1 by itself, so the versions of the two ids are different models with the
+same numbers.
 
 ### Declaring versions obsolete
 

@@ -165,6 +165,15 @@ while **gruelbox brings a retry policy of its own which knows one fixed distance
 entry is retried every `attempt-frequency` until the attempts are used up, so with the defaults it tries for
 twenty-five minutes rather than four hours. That is the third thing the table above cannot promise for that store.
 
+The short due time of a workflow which is not searchable yet is the exception, and gruelbox is given it in another
+way: the dispatch waits that window out and asks again while it lasts, so a message correlated right after the
+workflow was started goes through in the second the cluster needs rather than in the next `attempt-frequency`. The
+thread doing so is the one dispatching this store, and everything else waiting in it waits along - which is the
+trade this store makes for not being able to shorten the wait of a single entry. An application which cannot
+afford it runs the JDBC store, where the entry is simply due earlier. What is not waited out is a workflow which
+never becomes visible: the window is bounded, and after it the entry goes back and counts its attempt like any
+other.
+
 A blocked entry stays in the store, and no retention removes it: the operation still has to happen, so an entry
 deleted unfinished is a workflow which quietly never went on. What a blocked entry does NOT do any more is stand
 in the way of its own repetition. Blocking releases the deduplication key on the stores VanillaBP owns, exactly as

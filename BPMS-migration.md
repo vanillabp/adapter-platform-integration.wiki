@@ -283,25 +283,37 @@ If your application uses [Micrometer](https://micrometer.io) (on Spring Boot the
 Actuator exposes whatever Micrometer knows, on Quarkus the Micrometer extension does),
 VanillaBP reports these meters:
 
+These three say what the election asked, and they are reported whichever cache you use -
+the default, the one VanillaBP ships for Hazelcast, or one you wrote yourself:
+
 | Meter | Meaning |
 |---|---|
-| `vanillabp.workflow.adapter.cache.size` | records currently held |
 | `vanillabp.workflow.adapter.cache.hits` | operations answered from the cache |
 | `vanillabp.workflow.adapter.cache.misses` | operations which had to ask the BPMS |
-| `vanillabp.workflow.adapter.cache.evictions` | records dropped because the cache was full |
-| `vanillabp.workflow.adapter.cache.evictions.unused` | records dropped before they were ever used |
-| `vanillabp.workflow.adapter.cache.lost.hints` | operations which would have been a hit with a bigger cache |
 | `vanillabp.workflow.adapter.cache.ended.marks` | records of workflows which ended, since the application started |
-| `vanillabp.workflow.adapter.cache.size.ended` | how many of the records held belong to ended workflows |
 
-Without Micrometer nothing of this is published and your application runs as before.
-Hits, misses and marks are reported for your own cache bean as well; the two sizes and the
-evictions are not, because only the cache itself knows them.
+These five are the default cache's own, because only it can know them. They carry the name
+of that implementation, and a different cache publishes what IT knows under a prefix of its
+own instead:
 
-Whether the release works is the last row: it rises while workflows end and falls again as
-the shorter lifetime takes those records away. A row which stays at zero while workflows
+| Meter | Meaning |
+|---|---|
+| `vanillabp.inmemory.election.cache.size` | records currently held |
+| `vanillabp.inmemory.election.cache.size.ended` | how many of the records held belong to ended workflows |
+| `vanillabp.inmemory.election.cache.evictions` | records dropped because the cache was full |
+| `vanillabp.inmemory.election.cache.evictions.unused` | records dropped before they were ever used |
+| `vanillabp.inmemory.election.cache.lost.hints` | operations which would have been a hit with a bigger cache |
+
+Without Micrometer nothing of this is published and your application runs as before. And
+with a shared cache in use the second table is simply absent rather than reporting zeros:
+a meter which cannot mean anything is worse than one which is missing, since a dashboard
+shows it as a cache which is broken.
+
+Whether the release works is `size.ended`: it rises while workflows end and falls again as
+the shorter lifetime takes those records away. A number which stays at zero while workflows
 are ending means the end is not reported to VanillaBP, so the switch of the previous
-section is the place to look.
+section is the place to look. With a cache which does not report its size, `ended.marks` of
+the first table answers the same question.
 
 Whether the cache is too small shows in the last row, not in a full cache: a full
 cache is normal, and a record of a workflow nobody ever asks about again is no loss.

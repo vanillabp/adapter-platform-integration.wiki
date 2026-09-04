@@ -44,7 +44,7 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
 | `vanillabp.outbox.discarded` | counter | `operation` | How often an operation your application asked for was not planned, because one of the same idempotency key was still waiting for its dispatch. Anything above zero is worth looking at, see [something did not happen and nobody knows whether that was right](#something-did-not-happen-and-nobody-knows-whether-that-was-right) |
 
-The election cache of [BPMS migration](BPMS-migration) publishes its own meters under `vanillabp.workflow.adapter.cache.*`, and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
+The election cache of [BPMS migration](BPMS-migration) publishes what the election asked of it under `vanillabp.workflow.adapter.cache.*` and what the cache implementation knows about itself under a prefix naming that implementation (the default: `vanillabp.inmemory.election.cache.*`), and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
 
 ### Something did not happen and nobody knows whether that was right
 

@@ -8,6 +8,8 @@ what a workflow module is and why it exists.
    The marker file, and where it belongs in a single-module and in a multi-module project.
 1. [Provide index for workflow modules](#provide-index-for-workflow-modules)<br>
    Why a sub-module needs a Jandex index, and what it needs one for.
+1. [A shared base class does not move your workflow module](#a-shared-base-class-does-not-move-your-workflow-module)<br>
+   Which class decides the module of a workflow service, and what the index has to do with it.
 1. [Publishing a workflow module](#publishing-a-workflow-module)<br>
    What a module consumed by a stranger has to bring, which is little, and what still collides.
 1. [Where the BPMN files live](#where-the-bpmn-files-live)<br>
@@ -149,6 +151,12 @@ The dependency brings into your project:
 1. The [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)
 1. The Jakarta enterprise CDI-API
 1. Helper classes used during development only, for the best developer experience
+
+## A shared base class does not move your workflow module
+
+A workflow service belongs to the workflow module of the archive its class sits in, and the class in question is the one you wrote `@WorkflowService` onto or the one you extended such a class into. So a library shipping an annotated base class for several applications to build on does not pull those applications' workflow services into the library's module: each subclass stays in the JAR it was compiled into, and that JAR's `META-INF/workflow-module` decides. The build resolves that itself, because the Jandex index reports the class an annotation sits on and knows nothing about `@Inherited`. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#32-the-workflow-service-is-the-class-which-serves-not-the-class-which-declares)
+
+The index is what this depends on: a subclass in a sub-module without one is a subclass the build never sees, and the abstract base class is then a declaration nobody serves, which the build says in as many words.
 
 ## Publishing a workflow module
 

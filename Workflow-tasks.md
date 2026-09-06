@@ -24,6 +24,8 @@ public void processPayment(final Ride ride) {
    What is different about a task a person completes.
 1. [Wiring validation at startup](#wiring-validation-at-startup)<br>
    What the boot checks between your BPMN and your methods, and what it says when it does not match.
+1. [A handler method VanillaBP does not see](#a-handler-method-vanillabp-does-not-see)<br>
+   Two ways of writing one which is right there in your source and never runs.
 1. [BPMS specifics](#bpms-specifics)<br>
    Where the adapters' own pages carry the rest.
 1. [Versions of a process](#versions-of-a-process)<br>
@@ -354,6 +356,10 @@ A process called by a call activity on the same workflow aggregate continues the
 
 One workflow aggregate has one `ProcessService`, so exactly one BPMN process is the one `startWorkflow` starts: the `bpmnProcess` of its workflow service. Further processes working on the same aggregate (the classic case is a process called by a call activity) belong into `secondaryBpmnProcesses` of that class, and their handlers may live in classes of their own as long as those declare the same `bpmnProcess`. Two classes of one aggregate declaring DIFFERENT processes are reported while the application starts (Quarkus: while it is built) rather than decided by the order classes were found in.
 
+`@WorkflowService` is `@Inherited`, so a class extending an annotated class is a workflow service too, and the class VanillaBP works with is the one you extended it into. Its own handler methods and the ones it inherited both serve the process, its own simple name is the BPMN process id where the annotation names none, and on Quarkus the JAR it sits in decides its [workflow module](Workflow-modules-in-Quarkus#a-shared-base-class-does-not-move-your-workflow-module). Both platforms read it that way. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#32-the-workflow-service-is-the-class-which-serves-not-the-class-which-declares)
+
+Put the declaration on an abstract base class when several classes are meant to share it. Two subclasses of one base which names no `bpmnProcess` would each name their process after themselves, which is two processes for one aggregate, so name the `bpmnProcess` on the base where they are meant to serve one process. And a class inheriting the declaration has to be a bean of its own, since VanillaBP asks the container for an instance of exactly that class.
+
 On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). What gets validated are the processes a `@WorkflowService` class claims, and a process none of them claims is reported instead, see [below](#a-process-in-the-file-which-nothing-serves). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
 
 The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS, so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
@@ -367,6 +373,31 @@ Such a process is not validated against your methods, because there are none to 
 What such a process still has to get right on its own is whatever its BPMS demands of an executable process, and there your application does not start until it does. On Camunda 8 that is the correlation key of a message the process waits for: the cluster rejects a whole file over a message catch element whose message carries no subscription, and VanillaBP writes that subscription only for a process one of your workflow services claims. So the deployment refuses such a file and says which process and which element it is about ([the adapter's page](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)).
 
 The report is also what a forgotten `@WorkflowService` looks like: a class which is no bean, because its profile is not active or nothing scanned its package, leaves its process claimed by nobody. A process you meant to serve showing up in that WARN is therefore worth following up on, and the [Spring Boot](Workflow-modules-in-Spring-Boot) and [Quarkus](Workflow-modules-in-Quarkus) pages describe what keeps a workflow service from becoming a bean.
+
+## A handler method VanillaBP does not see
+
+Two ways of writing a handler method make it invisible, and both look right in your editor. VanillaBP reads the *public* methods of your workflow service class, so a `protected`, package private or private `@WorkflowTask` method is not among them:
+
+```java
+@WorkflowTask
+protected void processPayment(final Ride ride) {   // never wired
+```
+
+And Java never inherits a method annotation, so a method overriding an annotated one takes the handler with it unless it repeats the annotation:
+
+```java
+public abstract class RideHandlers {
+    @WorkflowTask
+    public void processPayment(final Ride ride) { ... }
+}
+
+public class TaxiRide extends RideHandlers {
+    @Override
+    public void processPayment(final Ride ride) { ... }   // the handler is gone
+}
+```
+
+VanillaBP names both while the application starts, with the method and the class it is declared in, because the wiring validation would otherwise ask you for a method you can point at in your own source. What it will not do is call such a method anyway: reflection could, and then the visibility of your methods would stop being your decision. Make the method public, or repeat the annotation on the override.
 
 ## BPMS specifics
 

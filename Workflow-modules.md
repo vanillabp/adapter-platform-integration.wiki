@@ -279,6 +279,31 @@ Only the module's own profile-specific file beats its plain one. Both platforms 
 
 Property loading mechanisms and conventions are platform-specific, so the pages below carry the detail.
 
+### Configuring an extension
+
+An extension of VanillaBP - the [Business Cockpit](https://github.com/vanillabp/business-cockpit) is the one you are most likely to use - is configured below `vanillabp.extensions.<extension>`, next to the rest of your VanillaBP setup rather than in a tree of its own:
+
+```yaml
+vanillabp:
+  extensions:
+    business-cockpit:
+      rest:
+        base-url: https://cockpit.awesomebank.com
+```
+
+Where one workflow module needs something else, it says so below `vanillabp.workflow-modules.<module>.extensions.<extension>`, and its value wins for that module alone:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      extensions:
+        business-cockpit:
+          workflow-module-uri: https://loans.awesomebank.com
+```
+
+Everything the module says nothing about stays what the section above it says. Which keys an extension understands is the extension's own documentation - VanillaBP owns the place they live in and the rule which of the two wins.
+
 ## Platforms
 
 How a workflow module is defined is written out per platform:

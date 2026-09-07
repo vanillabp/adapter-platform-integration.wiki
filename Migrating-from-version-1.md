@@ -530,8 +530,14 @@ Nothing to change in your code, but worth knowing before you go live.
   adapter still reads the aggregate where the engine has none - logging once what it did. Two cases the sharing
   rules do not cover at all, and both were legal in version 1: an attribute readable only as a FIELD, and an
   `isX()` method returning something other than `boolean`. Give those a getter (`getX()`, or `isX()` returning
-  boolean) and share it. While your application starts, the Camunda 7 adapter lists every expression which needs
-  attention - that list is your migration backlog.
+  boolean) and share it. While your application starts, the Camunda 7 adapter lists the expressions whose path
+  stops short of a value the engine holds, naming the element, the segment which stops it and what this engine
+  will do with the resulting null. That list is your migration backlog, and it is not the whole story: the check
+  reads declared types, so it says nothing where a path runs through a `Map`, an interface or a collection without
+  an element type, and it judges no method call, which leaves `${order.getTotal()}` and `${order.status.name()}`
+  out although both stop working. Those two raise an incident naming the expression, so the engine tells you about
+  them; what the check exists for is the silent half, above all a conditional event, which answers a condition it
+  cannot evaluate with false and then waits for good.
 - **On Camunda 8 your running workflows already carry their variables, and two things can spoil that.** Version 1
   handed the whole workflow aggregate to every command it sent, so an instance started under version 1 has a process
   variable for everything its JSON serialization could read, the ID attribute included, which is what version 2's

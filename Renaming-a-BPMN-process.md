@@ -93,7 +93,7 @@ by what your adapter does with the declaration:
 
 | BPMS | The tasks of the old workflows | The check of the old versions |
 |---|---|---|
-| Camunda 8 | served. Where a job type carries no process id the workers of your deployed processes fetch those jobs anyway; under `name-clash-avoidance: use-prefix` the adapter opens one worker per task definition you declare for the old id. Two cases stay out, see below | reported, where the cluster has its query API |
+| Camunda 8 | served. Where a job type carries no process id the workers of your deployed processes fetch those jobs anyway; under `name-clash-avoidance: use-prefix` the adapter opens one worker per task definition you declare for the old id. Two cases stay out, see below | reported |
 | Camunda 7 | served. The engine evaluates the model a workflow was started with, so the adapter reads the models the engine still holds under the old id and wires their tasks | reported |
 | bpm-crafters Process-Engine-API | no versions at all, so nothing of this applies | not reported |
 

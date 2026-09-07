@@ -25,14 +25,14 @@ Nothing here is a recommendation. Picking one and moving to another later is wha
 | | Camunda 7 | Camunda 8 | bpm-crafters Process-Engine-API |
 |---|---|---|---|
 | Where the engine runs | in your application's JVM, on your application's database | a remote cluster, SaaS or self-managed | behind an API you wire yourself; an in-memory fake by default |
-| What it needs besides the adapter | a `DataSource` and a transaction manager; a serialization format for nested shared values | the cluster's connection and credentials, plus secondary storage for five features | the engine beans of the Process-Engine-API |
+| What it needs besides the adapter | a `DataSource` and a transaction manager; a serialization format for nested shared values | the connection and credentials of a cluster the adapter can search | the engine beans of the Process-Engine-API |
 | Maturity of the adapter | complete; Camunda 7.24 is pinned and its community edition is end-of-life | complete, one release line per cluster minor | experimental, mock-first, with a [longer deviations list](https://github.com/vanillabp/process-engine-api-adapter/wiki/Deviations) than the others |
 | How a task is delivered | the engine's job executor, inside the engine's own transaction - on an engine datasource of its own, in a transaction VanillaBP opens | polling job workers, at least once | the Task Subscription API, at least once |
 | Identity of a delivery | none while the engine shares your datasource, where none is needed: a redelivery proves nothing was committed. On an engine datasource of its own, the id of the job | the job key | the task id |
 | Handlers have to be idempotent | not for delivery reasons, unless the engine runs on its own datasource and handles user tasks or works outside its transaction | yes | yes |
 | When the shared aggregate values reach the BPMS | inside the engine transaction, before the activity is left | after your commit, with the command completing the task | after your commit, with the command completing the task |
 | So a crash between commit and command | cannot leave the two apart | leaves the aggregate ahead of the BPMS until the outbox repeats the command | same |
-| Can the adapter tell that a workflow is unknown to it | yes, exactly, from the engine's own tables | yes with secondary storage; without it the answer is an optimistic yes, warned once | no, the answer is always an optimistic yes |
+| Can the adapter tell that a workflow is unknown to it | yes, exactly, from the engine's own tables | yes, by searching the cluster, which is why it requires one it can search | no, the answer is always an optimistic yes |
 | Reads lag behind writes | no | yes, bounded by `workflow-visibility-timeout` (10 seconds) | possible, depending on the engine behind the API |
 | Keeping workflow modules apart | a tenant, prefixed identifiers, or nothing | a tenant (needs multi-tenancy enabled), prefixed identifiers, or nothing | prefixed identifiers or nothing; a tenant is not expressible |
 | Age of a task nobody completes | not measured: the engine parks the execution and hands nothing out again | measured, and `async-task-max-age-action` can turn it into an incident | measured, and reported |
@@ -41,9 +41,9 @@ Nothing here is a recommendation. Picking one and moving to another later is wha
 | Conditional events | yes, and a pushed aggregate re-evaluates them | do not exist in Camunda 8 | whatever the engine behind the API offers |
 | A workflow the BPMS starts itself | yes, timer, signal and conditional start events | yes, timer and signal start events | refused while deploying |
 | The end of a workflow | reported as `COMPLETED` or `TERMINATED` | reported as `COMPLETED` only | not reported |
-| Viewing a workflow | the engine's repository and history | the query API; without it, the definitions this deployment brought | what this boot deployed, without history |
-| Version ranges of `@WorkflowTask` | numbers and version tags | numbers always, tags need the query API | tags only, and only of the task at hand |
-| Two adapter ids of that type | an own datasource, or a `table-prefix` whose tables exist already | an own cluster; two ids on one cluster need secondary storage | refused |
+| Viewing a workflow | the engine's repository and history | the query API for the history, the definitions this deployment brought for the current version | what this boot deployed, without history |
+| Version ranges of `@WorkflowTask` | numbers and version tags | numbers and version tags | tags only, and only of the task at hand |
+| Two adapter ids of that type | an own datasource, or a `table-prefix` whose tables exist already | an own cluster, or one cluster at the price of a search per elected task | refused |
 
 Three rows are worth reading twice, because they decide how much your own code has to carry.
 
@@ -72,12 +72,12 @@ explains what your code still gets answered synchronously.
 
 ## I run a Camunda 8 cluster
 
-Then the adapter connects to it, and the one decision to take before you build anything is
-[secondary storage](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-cluster-without-secondary-storage-cannot-be-asked-about-workflows).
-Five features need the cluster's query API, and locating a workflow is one of them, so a cluster without it turns
-every election into an optimistic yes. Everything else follows from the cluster being remote and eventually
-consistent: your handlers are called at least once, an operation right after a start waits for the cluster to
-catch up, and the adapter version carries the cluster minor it was built against
+Then the adapter connects to it, and what it asks of the cluster is that it can be
+[searched](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search):
+secondary storage on the cluster and credentials allowed to read what the adapter asks for. A SaaS cluster has
+both. Everything else follows from the cluster being remote and eventually consistent: your handlers are called at
+least once, an operation right after a start waits for the cluster to catch up, and the adapter version carries the
+cluster minor it was built against
 ([release lines](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Home#which-release-line-to-use)).
 
 ## I want to start without an engine

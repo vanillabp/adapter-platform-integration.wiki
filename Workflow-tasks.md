@@ -137,7 +137,7 @@ inside your transaction and loses nothing by being asked.
 A push into the scope of a task is routed the same way. `aggregateChanged(aggregate, taskId)` writes its values into
 the workflow rather than into the task, but the task it names is open, and the BPMS holding an open task is the BPMS
 holding the workflow around it - so that call is answered from the record too, which on Camunda 8 saves a search
-against the secondary storage. The overload without a task id names nothing to look up and asks the adapters as it
+of the cluster. The overload without a task id names nothing to look up and asks the adapters as it
 always did, and once the task has been completed the record stops answering for the push: a task which is over says
 nothing about a workflow which may well still be running.
 
@@ -493,7 +493,7 @@ rolling deployment when another node has already deployed a newer version.
 | BPMS | Version | Version tags |
 |---|---|---|
 | Camunda 7 | yes, with every task, start and end | yes |
-| Camunda 8 | yes, with every job | yes, if the cluster has its query API (secondary storage) |
+| Camunda 8 | yes, with every job | yes, read from the cluster |
 | bpm-crafters Process-Engine-API | no | only the tag of the current task, where the engine behind the API supplies it |
 
 An application whose methods carry no `version` is unaffected by all of this: the default `*` serves every version,
@@ -566,8 +566,8 @@ Two things VanillaBP insists on:
   than have those workflows walk into an incident. The default is `LOG`: whether living with old workflows or with an
   application which refuses to start is the smaller evil is your call, not VanillaBP's.
 
-Where a BPMS cannot answer - it does not count versions, or its query API is unavailable - VanillaBP says so once per
-process and carries on. The check is off there, and outfading still applies.
+Where a BPMS cannot answer - it counts no versions, or it no longer holds the one being asked about - VanillaBP says
+so once per process and carries on. The check is off there, and outfading still applies.
 
 ## Task-scoped adapter configuration
 

@@ -466,7 +466,8 @@ Nothing to change in your code, but worth knowing before you go live.
   completion had written. `ProcessService.aggregateChanged(aggregate)` pushes on demand, and
   `aggregateChanged(aggregate, taskId)` into the scope of one task instance
   (see [Workflow aggregates](Workflow-aggregates#telling-the-bpms-that-the-aggregate-changed)). On Camunda 7 this is
-  what makes conditional events usable; on Camunda 8 it needs a cluster with secondary storage.
+  what makes conditional events usable; on Camunda 8 it locates the workflow by searching the cluster, which is
+  one of the reasons that adapter requires a cluster it can search.
 - **Workflows the BPMS starts on its own now get a workflow aggregate.** A timer, signal or conditional start
   event could not be used in version 1: the workflow had no aggregate, so nothing could be routed to it.
   VanillaBP 2 builds the aggregate itself, and an optional `@WorkflowStartedByBpms` method lets your code have a

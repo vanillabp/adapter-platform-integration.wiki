@@ -98,17 +98,20 @@ ready to serve its workflows.
 
 ### Adapters which can only guess
 
-An adapter answers the election from what its BPMS can be asked. Two configurations cannot ask, and
-then the answer is an optimistic yes:
+An adapter answers the election from what its BPMS can be asked, and two configurations cannot ask,
+so then the answer is an optimistic yes:
 
-- **Camunda 8 on a cluster without secondary storage.** Finding a workflow means searching the query
-  API, and that cluster has none, so the adapter reports every workflow of its scope as active and
-  says so once as a warning while the application starts.
-- **The Process-Engine-API adapter**, always: the API delivers tasks and answers no question about a
+- **The Process-Engine-API adapter**, always: that API delivers tasks and answers no question about a
   running instance.
+- **A Camunda 8 adapter which booted DEGRADED.** That adapter
+  [requires a cluster it can search](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search),
+  and normally a cluster which refuses ends the boot. What survives it is an adapter which is not the
+  module's first-priority adapter and carries `deployment-failure: warn` - it deployed nothing, so it
+  cannot locate a workflow either. That is exactly the migration AWAY from such a cluster, which is
+  why this case exists at all.
 
 Such an adapter wins every election it takes part in, because the walk stops at the first `ACTIVE`.
-With one BPMS configured that costs nothing, and it is why both configurations are allowed at all: the
+With one BPMS configured that costs nothing, and it is why the configuration is allowed at all: the
 only candidate is the right one. In a migration it decides everything. Two adapters in
 `prioritized-adapters`, the first of them a guessing one, means every operation goes to that first one,
 whatever BPMS really holds the workflow, and the second one is never asked. The setup then routes by
@@ -121,10 +124,12 @@ deployed, because an adapter only knows then what its BPMS can do, and before an
 workflow.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope)
 
-What to do about it, in this order: give that BPMS what it needs to answer exactly, which on Camunda 8
-is the [cluster's query API](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-cluster-without-secondary-storage-cannot-be-asked-about-workflows); or, where the guessing adapter is the OLD BPMS of the migration and no
-workflow of it is left, remove it from the list. A migration whose new BPMS can only guess is one to
-postpone.
+What to do about it, in this order: give that BPMS what it needs to answer exactly, which on
+Camunda 8 means a cluster the adapter can search; or, where the guessing adapter is the OLD BPMS of
+the migration and no workflow of it is left, remove it from the list. A migration whose new BPMS can
+only guess is one to postpone. A migration off a Camunda 8 cluster which cannot be searched is the
+one case where accepting the routing below is the answer rather than a shortcut: the old adapter
+cannot be given what it needs, which is why you are migrating away from it.
 
 Where you want that routing anyway - a test setup, a migration you are steering by hand - say so and
 the message becomes a warning instead of the end of the boot:

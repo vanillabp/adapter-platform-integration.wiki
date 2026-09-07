@@ -84,27 +84,29 @@ while its workflows finish.
 file and keep the old file next to it, so your workflow module deploys `order_approval` and
 `OrderApproval`. Everything is wired on every BPMS, because both processes are deployed: the tasks of
 the old workflows reach your methods exactly as they did before, new workflows start under the new id,
-and the only thing you carry is a BPMN file you know you will delete. This is the way which asks
-nothing of your BPMS, and it is the one to take where the running workflows still have work to do.
+and the only thing you carry is a BPMN file you know you will delete. This is the way which asks nothing
+of your BPMS and nothing of this page, and it covers the two cases the second way does not.
 
 **Let the old model go and keep the declaration.** Delete the old BPMN file and declare its id, as
-above. Nothing is deployed under the old id any more, and what your BPMS does with the workflows still
-running there differs:
+above. Nothing is deployed under the old id any more, and the workflows still running there are served
+by what your adapter does with the declaration:
 
 | BPMS | The tasks of the old workflows | The check of the old versions |
 |---|---|---|
-| Camunda 8 | served, as long as the task definitions do not carry the process id - which they do under `name-clash-avoidance: use-prefix` (see below) | reported, where the cluster has its query API |
-| Camunda 7 | NOT served yet: the engine evaluates the model a workflow was started with, and the adapter wires the tasks of the models it deploys. Such a workflow ends in an incident at its next task | reported |
+| Camunda 8 | served. Where a job type carries no process id the workers of your deployed processes fetch those jobs anyway; under `name-clash-avoidance: use-prefix` the adapter opens one worker per task definition you declare for the old id. Two cases stay out, see below | reported, where the cluster has its query API |
+| Camunda 7 | served. The engine evaluates the model a workflow was started with, so the adapter reads the models the engine still holds under the old id and wires their tasks | reported |
 | bpm-crafters Process-Engine-API | no versions at all, so nothing of this applies | not reported |
 
-Both adapters say which of the two you are in while the application starts, so the decision does not
-depend on reading this table at the right moment. Under Camunda 8 with `use-prefix`, a task definition
-is deployed as `<module>__<process>__<task>`, so the jobs of the old workflows carry the OLD process id
-and no worker of the renamed application asks for them: those workflows stand still without an
-incident. Either take the process id off the task definitions
-(`vanillabp.workflow-modules.<module>.adapters.<adapter>.prefix-task-definitions-per-process: false`,
-which renames the task definitions of every process of that module and is a change of its own) or take
-the first way and deploy both models for a while.
+Both adapters say while your application starts what they wired for a declared id, so you read it
+before the first of those workflows reaches a task rather than afterwards.
+
+Two cases on Camunda 8 are not covered, both because a worker there subscribes to a NAME and composing
+that name needs a model your application no longer brings. A `@WorkflowTask(id = "Activity_...")`
+method names no task definition at all, so no job type can be composed for it, and the start says so.
+And a multi-instance task of the old model is served without its iteration context, because
+`@MultiInstanceElement` and its siblings are answered from the elements of the models your module
+deploys. For either of them, take the first way and deploy both models for a while. On Camunda 7
+neither applies: the models are read from the engine, so the elements are there.
 
 ## What the start says afterwards
 
@@ -128,7 +130,11 @@ Two other lines are worth acting on:
   whose version range covers that version, or [declare the version obsolete](Workflow-tasks#declaring-versions-obsolete);
 - a declared id the BPMS holds NO version of at all is one warning naming the ids your module deploys.
   After a rename that is the good news - see [below](#when-the-old-id-can-go) - and before the last
-  workflow ended it means the id is misspelled.
+  workflow ended it means the id is misspelled;
+- one line per declared id from your adapter, saying what it wired for it: the workers Camunda 8 opened
+  for the job types of the old id, the versions Camunda 7 read the models of, or that nothing had to be
+  opened because the deployed processes reach those jobs anyway. A line saying that something cannot be
+  reached is the one to act on, and it names what to change.
 
 Where a BPMS cannot be asked about the versions of a process, the old id keeps being served exactly as
 described above and only the reports stay silent. What each BPMS can tell is in

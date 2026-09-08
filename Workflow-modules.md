@@ -281,14 +281,13 @@ Property loading mechanisms and conventions are platform-specific, so the pages 
 
 ### Configuring an extension
 
-An extension of VanillaBP - the [Business Cockpit](https://github.com/vanillabp/business-cockpit) is the one you are most likely to use - is configured below `vanillabp.extensions.<extension>`, next to the rest of your VanillaBP setup rather than in a tree of its own:
+An extension of VanillaBP is configured below `vanillabp.extensions.<extension>`, next to the rest of your VanillaBP setup rather than in a tree of its own:
 
 ```yaml
 vanillabp:
   extensions:
-    business-cockpit:
-      rest:
-        base-url: https://cockpit.awesomebank.com
+    audit-trail:
+      endpoint: https://audit.awesomebank.com
 ```
 
 Where one workflow module needs something else, it says so below `vanillabp.workflow-modules.<module>.extensions.<extension>`, and its value wins for that module alone:
@@ -298,11 +297,13 @@ vanillabp:
   workflow-modules:
     loan-approval:
       extensions:
-        business-cockpit:
-          workflow-module-uri: https://loans.awesomebank.com
+        audit-trail:
+          endpoint: https://loans-audit.awesomebank.com
 ```
 
 Everything the module says nothing about stays what the section above it says. Which keys an extension understands is the extension's own documentation - VanillaBP owns the place they live in and the rule which of the two wins.
+
+An extension may own a section outside these two, and the [Business Cockpit](https://github.com/vanillabp/business-cockpit) does: it reads `vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which is where its version 1 read them, and it binds that part of the tree itself. [Adapters and extensions](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) says how that works.
 
 ## Platforms
 

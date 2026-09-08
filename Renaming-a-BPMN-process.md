@@ -85,7 +85,7 @@ file and keep the old file next to it, so your workflow module deploys `order_ap
 `OrderApproval`. Everything is wired on every BPMS, because both processes are deployed: the tasks of
 the old workflows reach your methods exactly as they did before, new workflows start under the new id,
 and the only thing you carry is a BPMN file you know you will delete. This is the way which asks nothing
-of your BPMS and nothing of this page, and it covers the two cases the second way does not.
+of your BPMS and nothing of this page, and it covers the one case the second way does not.
 
 **Let the old model go and keep the declaration.** Delete the old BPMN file and declare its id, as
 above. Nothing is deployed under the old id any more, and the workflows still running there are served
@@ -93,20 +93,27 @@ by what your adapter does with the declaration:
 
 | BPMS | The tasks of the old workflows | The check of the old versions |
 |---|---|---|
-| Camunda 8 | served. Where a job type carries no process id the workers of your deployed processes fetch those jobs anyway; under `name-clash-avoidance: use-prefix` the adapter opens one worker per task definition you declare for the old id. Two cases stay out, see below | reported |
+| Camunda 8 | served. Where a job type carries no process id the workers of your deployed processes fetch those jobs anyway; under `name-clash-avoidance: use-prefix` the adapter opens one worker per task definition you declare for the old id, and it reads the models the cluster holds under it, so a task inside a multi-instance element gets its iteration context. One case stays out, see below | reported |
 | Camunda 7 | served. The engine evaluates the model a workflow was started with, so the adapter reads the models the engine still holds under the old id and wires their tasks | reported |
-| bpm-crafters Process-Engine-API | no versions at all, so nothing of this applies | not reported |
+| bpm-crafters Process-Engine-API | not served: the API offers no way to read the models the engine holds, and the start warns once per declared id (gap 23 of that adapter's GAPS.md) | not reported |
 
 Both adapters say while your application starts what they wired for a declared id, so you read it
 before the first of those workflows reaches a task rather than afterwards.
 
-Two cases on Camunda 8 are not covered, both because a worker there subscribes to a NAME and composing
-that name needs a model your application no longer brings. A `@WorkflowTask(id = "Activity_...")`
-method names no task definition at all, so no job type can be composed for it, and the start says so.
-And a multi-instance task of the old model is served without its iteration context, because
-`@MultiInstanceElement` and its siblings are answered from the elements of the models your module
-deploys. For either of them, take the first way and deploy both models for a while. On Camunda 7
-neither applies: the models are read from the engine, so the elements are there.
+One case on Camunda 8 is not covered, because a worker there subscribes to a NAME: a
+`@WorkflowTask(id = "Activity_...")` method names no task definition at all, so no job type can be
+composed for it, and the start says so. For that one, take the first way and deploy both models for a
+while. On Camunda 7 it does not apply: the models are read from the engine, so the elements are there.
+
+Two more things follow the workflows across the rename, on both Camunda adapters. A message a waiting
+workflow needs is accepted by `correlateMessage` even where only the OLD model declares its name: the
+check reads the models the BPMS holds for the ids your application declares, not the models this
+application version deployed, and it refuses a name only after reading them again in that very call.
+And where the BPMS itself keeps starting workflows under the old id - Camunda 7 fires the old model's
+timer starts and matches its signal subscriptions for as long as the definitions exist - those starts
+stay full VanillaBP workflows: `@WorkflowStartedByBpms`, the tasks and `@WorkflowEnded` all reach your
+methods. Take the timer respectively signal start out of a last deployment under the old id where that
+is not what you want.
 
 ## What the start says afterwards
 

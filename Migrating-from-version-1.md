@@ -13,7 +13,9 @@ after, plus the behaviors that differ even where your code does not change.
    The three removed overloads, `@BpmnProcess.primary()`, and the annotation to take off your workflow services.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
    What behaves differently even where your code stays as it is.
-1. [Migrate in five steps](#6-migrate-in-five-steps)<br>
+1. [Business Cockpit](#6-business-cockpit)<br>
+   The renamed extension artifacts, the moved keys, and the workflow module which quietly stops reporting.
+1. [Migrate in five steps](#7-migrate-in-five-steps)<br>
    The order to do all of the above in.
 
 ## 1. What stays as it is
@@ -25,7 +27,8 @@ after, plus the behaviors that differ even where your code does not change.
   instance, no process variables).
 - **Your BPMN models**, per BPMS. The wiring conventions are unchanged and Camunda 8 models even stay
   byte-identical: VanillaBP 2 injects the same `zeebe:taskListener`s and subscription correlation keys as version 1
-  did, so upgrading deploys **no new process version**.
+  did, so upgrading deploys **no new process version**. An extension may add something of its own to a model
+  though, and the Business Cockpit does, see [below](#6-business-cockpit).
 - **Your workflow modules** as a concept, their ids and their per-module configuration files
   (`<module-id>.yaml`/`.properties`). How a module is DECLARED changes though, see
   [the descriptor](#workflow-modules-are-declared-by-a-descriptor-file).
@@ -552,7 +555,84 @@ Nothing to change in your code, but worth knowing before you go live.
   engine has no such command. A guiding error explains it. Model the error path explicitly until Camunda's listener
   support arrives.
 
-## 6. Migrate in five steps
+## 6. Business Cockpit
+
+An application which reported to the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)
+keeps its Java code: `@UserTaskDetailsProvider`, `@WorkflowDetailsProvider`, `@DetailsEvent`, the prefilled
+details objects and `BusinessCockpitService` are what they were. What changes is the dependency, where the keys
+live and the moment a report is sent.
+
+### The artifacts
+
+Version 1 shipped the cockpit's integration as adapters of the cockpit's own repository,
+`io.vanillabp.businesscockpit:camunda7-spring-boot-adapter` and `camunda8-spring-boot-adapter` on top of
+`adapters-commons`. They ran on Spring Boot only, and only next to VanillaBP 1's `spring-boot-support`. Version 2
+makes the cockpit an [extension](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) of the VanillaBP
+core, with one repository per BPMS and a variant per platform, all of them below the same group
+`io.vanillabp.businesscockpit`:
+
+| BPMS | Spring Boot artifact | Quarkus extension | Documentation |
+|---|---|---|---|
+| Camunda 7 | `businesscockpit-camunda7-adapter-spring-boot` | `businesscockpit-camunda7-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki) |
+| Camunda 8 | `businesscockpit-camunda8-adapter-spring-boot` | `businesscockpit-camunda8-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki) |
+| Process-Engine-API | `businesscockpit-process-engine-api-adapter-spring-boot` | `businesscockpit-process-engine-api-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter/wiki) |
+
+The Camunda 8 artifact is released once per Camunda 8 minor, so its version names the line it was built against,
+`0.x.y-8.9`. The Process-Engine-API half has no version-1 predecessor; what that engine is able to tell the
+cockpit today, and what it is not, stands on its wiki. On Quarkus the platform-neutral half is a Quarkus
+extension of its own and is added next to the BPMS one, which the wikis show.
+
+### The configuration moves into the extension's section
+
+Every key moved: `vanillabp.cockpit.*` became `vanillabp.extensions.business-cockpit.*`, and
+`vanillabp.workflow-modules.<id>.cockpit.*` became
+`vanillabp.workflow-modules.<id>.extensions.business-cockpit.*`. Those two locations are the ones the VanillaBP
+core reserves for any extension. The full table, key by key and with the keys which have no successor among
+them, is the *Configuration* page of the wiki of your BPMS ([Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Configuration),
+[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Configuration),
+[Process-Engine-API](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter/wiki/Configuration)).
+
+The case to watch while upgrading is the workflow module which kept the version-1 keys and nothing else. A module
+which says something below the new keys and leaves something out ends the boot with a message naming every gap.
+A module which says nothing at all below them is read as a module which does not want to report, and the
+application starts. Two things show it: one INFO line per such module while the application starts, naming the
+key which would let it report, and a cockpit server which never hears of the module again.
+
+### Code changes
+
+The details-provider methods and `BusinessCockpitService` keep their API. One attribute is refused now: a
+`@UserTaskDetailsProvider` which names a `version` ends the boot with a message naming the method. Version 1
+documented that attribute and never read it, and the events the extension reacts to do not say which version of
+a process they came from, so nothing could decide between two methods anyway. Match by `id` or `taskDefinition`
+instead.
+
+### A report is sent after your commit
+
+A report is an outbox entry now, written in the transaction which caused it and dispatched once that transaction
+committed. Your details provider therefore runs at dispatch time rather than inside the engine's own work, and
+an aggregate it changes is saved in that later transaction rather than in the one the task ran in. What you get
+for it is a report which survives a cockpit server that is down, and a burst of changes to one task which
+collapses into a single report carrying the current state.
+
+### What differs per BPMS
+
+On Camunda 8 the cockpit's own three task listeners of a user task are byte-identical to the version-1 ones,
+but the start of a workflow is now reported from an execution listener on every start event instead of one at
+the process, which is what lets it name the business case the workflow is about. The model your application
+deploys after the upgrade therefore differs from the one the cluster holds, and the first deployment creates a
+new process version. Workflows which are already running stay on the version they started on and keep reporting
+their user tasks.
+
+On Camunda 7 the engine has to write history, which version 1 never asked of it: a workflow's lifecycle is
+read from the engine's history now rather than from the Camunda Spring Boot starter's eventing. Every level from
+`activity` upwards carries what is read, Camunda's default `audit` among them, so an engine you never lowered
+needs no change; one whose history is switched off ends the boot with a message.
+
+The full list per BPMS, the settings which are gone included, is the *Migrating from version 1* page of the
+[Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Migrating-from-version-1) and the
+[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Migrating-from-version-1) wiki.
+
+## 7. Migrate in five steps
 
 0. **Camunda 8 with user tasks: check the models first, and finish what is open.** Up to VanillaBP 1.6.3 a user task
    was a plain BPMN user task served by a job worker, and its `zeebe:formDefinition` named a `formKey`. Release 1.7.0

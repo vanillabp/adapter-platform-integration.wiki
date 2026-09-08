@@ -11,7 +11,7 @@ identical across all BPMS. Several adapters may be active at the same time, whic
 1. [What happens if you forget the adapter](#what-happens-if-you-forget-the-adapter)<br>
    The message VanillaBP writes while booting, and the case where Quarkus reports the gap instead.
 1. [Adapters are not the only thing that plugs in](#adapters-are-not-the-only-thing-that-plugs-in)<br>
-   What an extension is, and what using one asks of you.
+   What an extension is, where its configuration lives, and the one you can look at.
 1. [What is documented in the adapter's wiki?](#what-is-documented-in-the-adapters-wiki)<br>
    Which parts of the documentation only the adapter can write, so you know where to look for what.
 
@@ -81,10 +81,36 @@ page shows that error and which dependencies belong where.
 
 ## Adapters are not the only thing that plugs in
 
-Besides the BPMS adapter, an *extension* may take part in deploying your workflow modules. It sees the
-same BPMN models the adapter sees, may wire its own annotations against them and starts and stops
-alongside the adapter. The [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)
-is the reference case: it needs to know which workflows and user tasks exist to show them.
+Besides the BPMS adapter, an *extension* may take part in deploying your workflow modules. It joins the
+deployment after the adapter has read and deployed a model, sees that same model, wires its own concerns
+against it and starts and stops alongside the adapter. What it never does is talk to the BPMS on
+VanillaBP's behalf; that stays the adapter's job.
+
+An extension may bring annotations of its own. Your workflow service then carries methods VanillaBP
+itself knows nothing about, found by the same scan which finds your `@WorkflowTask` methods, and what
+such a method means is described by the extension rather than by this wiki. Where an extension reports
+something to a system outside your application, it writes that report into the
+[phase-two outbox](Spring-Boot-integration#configure-the-transaction-outbox) your application already
+has. The report is therefore sent once your transaction committed and repeated until it arrives, and a
+receiver which is down costs a delay rather than the report.
+
+Configuration lives in the two places the VanillaBP core reserves for an extension.
+`vanillabp.extensions.<extension>.*` holds what is true for the whole application,
+`vanillabp.workflow-modules.<id>.extensions.<extension>.*` what one workflow module says for itself.
+Which keys stand there is the extension's own documentation. VanillaBP hands that section over as it was
+written and declares nothing inside it.
+
+The [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the extension to look
+at if you want a concrete one. It reports the user tasks and the workflows of your modules to a cockpit
+server where users then work on their tasks, and your application says what the cockpit shows about each
+of them by writing details providers. Its platform-neutral half `extensions-commons` lives in the
+cockpit's own repository and knows no BPMS. The half which knows one comes in a repository per BPMS, and
+its wiki carries the dependency, the keys and what that engine is able to tell the cockpit:
+[Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter),
+[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter) and the
+[Process-Engine-API](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter).
+Coming from version 1, [Business Cockpit](Migrating-from-version-1#6-business-cockpit) on the migration
+page says what an upgrade changes.
 
 As a user of an extension you only add its dependency and configure it as its own documentation
 describes. Building one is a different matter: the mechanism (`ExtensionWiringService`, ordering, model

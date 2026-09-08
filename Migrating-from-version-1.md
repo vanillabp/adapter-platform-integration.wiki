@@ -582,21 +582,29 @@ The Camunda 8 artifact is released once per Camunda 8 minor, so its version name
 cockpit today, and what it is not, stands on its wiki. On Quarkus the platform-neutral half is a Quarkus
 extension of its own and is added next to the BPMS one, which the wikis show.
 
-### The configuration moves into the extension's section
+### The configuration stays where it is
 
-Every key moved: `vanillabp.cockpit.*` became `vanillabp.extensions.business-cockpit.*`, and
-`vanillabp.workflow-modules.<id>.cockpit.*` became
-`vanillabp.workflow-modules.<id>.extensions.business-cockpit.*`. Those two locations are the ones the VanillaBP
-core reserves for any extension. The full table, key by key and with the keys which have no successor among
-them, is the *Configuration* page of the wiki of your BPMS ([Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Configuration),
+The Business Cockpit reads the keys it read in version 1, in the places it read them:
+`vanillabp.cockpit.*` for the whole application, `vanillabp.workflow-modules.<id>.cockpit.*` for a
+workflow module, and `vanillabp.workflow-modules.<id>.workflows.<process>.cockpit.*` with its
+`user-tasks.<task>.cockpit.*` for the two levels below it. An application upgrades by changing a
+dependency, and what the cockpit became inside is nothing its configuration has to know about. The
+keys which are gone, and the reason for each of them, are on the *Configuration* page of the wiki of
+your BPMS ([Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Configuration),
 [Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Configuration),
 [Process-Engine-API](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter/wiki/Configuration)).
 
-The case to watch while upgrading is the workflow module which kept the version-1 keys and nothing else. A module
-which says something below the new keys and leaves something out ends the boot with a message naming every gap.
-A module which says nothing at all below them is read as a module which does not want to report, and the
-application starts. Two things show it: one INFO line per such module while the application starts, naming the
-key which would let it report, and a cockpit server which never hears of the module again.
+VanillaBP itself declares nothing below `vanillabp.cockpit`. The cockpit binds that part of the tree
+itself, which is the same overlay a BPMS adapter uses for keys of its own, so a key which is neither
+VanillaBP's nor the cockpit's still ends a Quarkus startup rather than being swallowed.
+
+A key which is gone does nothing on Spring Boot where it is left standing, and on Quarkus it ends the
+build with a message naming it, because that platform refuses a key below `vanillabp` which nothing
+reads. The case to watch on either platform is a workflow module whose section is incomplete: a module
+which says something and leaves something out ends the boot with a message naming every gap of the
+application, while a module which says nothing at all is read as a module which does not want to
+report, and the application starts. One INFO line per such module names the key which would let it
+report, and the cockpit server never hears of it.
 
 ### Code changes
 

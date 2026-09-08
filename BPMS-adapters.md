@@ -100,6 +100,14 @@ Configuration lives in the two places the VanillaBP core reserves for an extensi
 Which keys stand there is the extension's own documentation. VanillaBP hands that section over as it was
 written and declares nothing inside it.
 
+An extension may own a section of the tree outside those two, and one does: the Business Cockpit reads
+`vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which are the places its version 1
+read, so an application upgrading to version 2 keeps its configuration. Such an extension binds that part
+of the tree itself, with the same overlay a BPMS adapter uses for keys of its own: a
+`@ConfigurationProperties("vanillabp")` class on Spring Boot, a second `@ConfigMapping(prefix = "vanillabp")`
+on Quarkus. VanillaBP neither reads those keys nor knows them, and on Quarkus the overlay is what keeps a
+key below `vanillabp` from ending the startup.
+
 The [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) is the extension to look
 at if you want a concrete one. It reports the user tasks and the workflows of your modules to a cockpit
 server where users then work on their tasks, and your application says what the cockpit shows about each

@@ -461,7 +461,7 @@ What a BPMS DOES with new values is its own business: Camunda 7 re-evaluates the
 
 ### Where the second writer comes from
 
-A workflow aggregate belongs to one workflow, so it looks like a single writer. That holds as long as the process runs one token at a time. It stops holding at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess.
+A workflow aggregate belongs to one workflow, so it looks like a single writer. That holds as long as the process runs one token at a time. It stops holding at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess, an ad-hoc subprocess.
 
 The classic case is the reminder:
 
@@ -477,6 +477,8 @@ The classic case is the reminder:
 While the approval task is open, the reminder branch runs. Both branches change the same aggregate: the reminder branch in the transaction VanillaBP opens for its `@WorkflowTask` method, the approval in the transaction your application opens around the API call answering the task. Each of them loads the aggregate, changes what it is about and saves it.
 
 A persistence layer writes the whole record. So the transaction committing second writes back the values it read when it started, and what the other branch committed in between is gone. Nothing reports it: no exception, no log line, and the process runs exactly as modelled. That is why this is usually found late, and on the BPMS where the branches overlap longest.
+
+The ad-hoc subprocess is on that list for a reason of its own. It holds activities without sequence flows between them and runs the ones something outside the model picked, so how many tokens it produces is not in the drawing: the same model runs one activity for one workflow and three for the next. VanillaBP therefore names it even where the list it reads is one entry long today, because that list is data and data changes. Which attribute of a model carries the list, and which BPMS has the element at all, is on [the adapter's](BPMS-adapters) page.
 
 ### Four ways to deal with it
 

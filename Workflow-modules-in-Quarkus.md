@@ -10,6 +10,8 @@ what a workflow module is and why it exists.
    Why a sub-module needs a Jandex index, and what it needs one for.
 1. [A shared base class does not move your workflow module](#a-shared-base-class-does-not-move-your-workflow-module)<br>
    Which class decides the module of a workflow service, and what the index has to do with it.
+1. [A workflow service which is no bean stops the build](#a-workflow-service-which-is-no-bean-stops-the-build)<br>
+   Why this platform meets a forgotten `@ApplicationScoped` while building rather than while starting.
 1. [Publishing a workflow module](#publishing-a-workflow-module)<br>
    What a module consumed by a stranger has to bring, which is little, and what still collides.
 1. [Where the BPMN files live](#where-the-bpmn-files-live)<br>
@@ -157,6 +159,12 @@ The dependency brings into your project:
 A workflow service belongs to the workflow module of the archive its class sits in, and the class in question is the one you wrote `@WorkflowService` onto or the one you extended such a class into. So a library shipping an annotated base class for several applications to build on does not pull those applications' workflow services into the library's module: each subclass stays in the JAR it was compiled into, and that JAR's `META-INF/workflow-module` decides. The build resolves that itself, because the Jandex index reports the class an annotation sits on and knows nothing about `@Inherited`. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#32-the-workflow-service-is-the-class-which-serves-not-the-class-which-declares)
 
 The index is what this depends on: a subclass in a sub-module without one is a subclass the build never sees, and the abstract base class is then a declaration nobody serves, which the build says in as many words.
+
+## A workflow service which is no bean stops the build
+
+Knowing its bean set while building is what lets Quarkus be stricter than a warning here. Every class carrying `@WorkflowService` has to be satisfied by a bean of that type or of a subtype, and where none is, the build fails naming the class - a missing `@ApplicationScoped`, or a class the index reports without anything ever producing it. Nothing of that kind reaches a start, so a workflow service which does nothing is a case this platform does not have.
+
+Spring Boot cannot answer the same question while building, so it answers it while starting: the report about [a process in the file which nothing serves](Workflow-tasks#a-process-in-the-file-which-nothing-serves) names the class there. Both messages point at the same section, and the difference is only when you meet them.
 
 ## Publishing a workflow module
 

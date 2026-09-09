@@ -374,6 +374,10 @@ What such a process still has to get right on its own is whatever its BPMS deman
 
 The report is also what a forgotten `@WorkflowService` looks like: a class which is no bean, because its profile is not active or nothing scanned its package, leaves its process claimed by nobody. A process you meant to serve showing up in that WARN is therefore worth following up on, and the [Spring Boot](Workflow-modules-in-Spring-Boot) and [Quarkus](Workflow-modules-in-Quarkus) pages describe what keeps a workflow service from becoming a bean.
 
+On Spring Boot the report names the class itself. A boot which is already reporting an unclaimed process reads the class files of the workflow module it is reporting and names every class which carries `@WorkflowService` for that process without being a bean, together with the ways to make it one: a bean-defining annotation such as `@Service`, a `@Bean` method, or the auto-configuration of the workflow module the class belongs to. It says the other reading in the same breath, because the boot cannot tell the two apart: the class may belong to a profile which is not active or to another application on the same classpath. A healthy start reads no class files at all, since nothing is reported and the search never runs.
+
+On Quarkus the same case never reaches a start. The build knows its bean set, so a class carrying `@WorkflowService` which no bean satisfies fails the build naming the class, which is why that platform has nothing to add to this report.
+
 ## A handler method VanillaBP does not see
 
 Two ways of writing a handler method make it invisible, and both look right in your editor. VanillaBP reads the *public* methods of your workflow service class, so a `protected`, package private or private `@WorkflowTask` method is not among them:
@@ -521,6 +525,14 @@ WARN  Version '1' of BPMN process 'TaxiRide' (workflow module 'taxi-ride') is st
 Where workflows still run on that version the same finding is reported as an error, naming how many: each of them
 will fail with an incident at its next task nobody serves. A method kept for an older version needs no task in your
 current model, which is exactly what its version range says, and the start does not complain about it.
+
+The same reading covers the start events your BPMS fires on its own. For a BPMN process id you declare without
+deploying a model for it, nothing wires the model this start could judge a `@WorkflowStartedByBpms` method against,
+so VanillaBP asks your BPMS for the start events of the versions it still holds under that id: a method naming a
+start event none of them has, and a declaration whose held versions start on their own nowhere at all, are both
+named while the application starts rather than never. Both are warnings naming the versions they were read from,
+because the models they were read from are ones nobody can change any more, and where one of them cannot be read
+nothing is said at all.
 
 A method whose version range matches no version your BPMS holds is reported too, for all three annotations carrying
 the attribute. It never runs, and the message names what it names ("held: 1, 2, 3"), so a typo, a version deleted

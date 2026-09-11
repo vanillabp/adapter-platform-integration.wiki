@@ -19,6 +19,12 @@ processService.startWorkflow(ride);
 
 The aggregate carries the ID that identifies the workflow from then on, and `startWorkflowByMessage` does the same for a process whose start event waits for a message. Everything about this is your decision, including what the aggregate's ID is.
 
+### On a remote BPMS the start finishes after your commit
+
+Where the BPMS runs outside your application, `startWorkflow` cannot ask it inside your transaction: a BPMS which accepted the start and a transaction which then rolled back would leave a workflow without an aggregate. So your transaction writes the aggregate together with a note that this workflow has to be created, the call returns, and the BPMS is asked once that transaction committed. The note lives in the transaction outbox, and a dispatcher works it off.
+
+That second half can fail after your code is done with it, and your application is not told. Usually the BPMS is only briefly away and the next attempt goes through. Where the reason does not go away, the outbox gives up on the note and keeps it for somebody to repair, which leaves a workflow your application believes in and the BPMS never heard of. You find out in two places. The error written at that moment names the workflow module, the BPMN process and the aggregate. And `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)) counts it, which is the number to alert on. What the outbox promises, how long it tries and how such a note is opened again is on your platform's page, [Spring Boot](Spring-Boot-integration#what-the-outbox-guarantees) or [Quarkus](Quarkus-integration#what-the-outbox-guarantees).
+
 ## The BPMS starts it
 
 A process may also start without anybody asking: a **timer** start event fires (once or on a cycle), a **signal** start event receives a broadcast, or a **conditional** start event's condition becomes true. Nobody handed VanillaBP an aggregate here, yet the workflow needs one: tasks are routed by the aggregate's ID and BPMN expressions read its attributes.

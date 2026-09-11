@@ -228,20 +228,28 @@ the same as nobody being able to answer: those names live in the BPMN model, and
 models back. Reading every model a BPMS holds is what VanillaBP will not do, because that is one read
 per version and the number of versions only grows, so a start would get slower every year. Where a
 model is read anyway, the question is free, and the next two checks are exactly that. A task
-definition is the one kind no model read helps with, because it is visible only while there is work
-waiting for it, and on Camunda 7 it is not scoped at all. The Process-Engine-API answers nothing,
+definition is read off a model too, and whether it is scoped at all depends on the BPMS: on Camunda 7
+task definitions are process-local and stay as you wrote them, while a Camunda 8 job type is what a
+worker subscribes to cluster-wide and is prefixed. The Process-Engine-API answers nothing,
 because its API has no read operation. The [adapter pages](BPMS-adapters) say which question each
 adapter puts.
 
 ### When two of your own workflow modules share a name
 
 The same name can collide without any other application being involved. Two of your workflow modules
-may declare the same message name, the same signal name, the same BPMN error code or the same
-escalation code, and under `use-prefix` that is harmless, because each name carries its own module id.
+may declare the same message name, the same signal name, the same BPMN error code, the same escalation
+code or, where your BPMS scopes them, the same task definition, and under `use-prefix` that is
+harmless, because each name carries its own module id.
 Under `none` nothing is scoped, and under `by-adapter` with one `tenant-id` configured for the whole
 adapter every module lands in the same tenant: the BPMS then sees one name where you mean two, a
 message correlated for one module can reach a workflow of the other, and a signal broadcast reaches
 both.
+
+A shared task definition is the most expensive of these on a BPMS where a task definition is a job
+type a worker subscribes to cluster-wide, which Camunda 8's is: under `none` two modules end up with
+one job type, and the worker of one module fetches the jobs of the other. Two processes of ONE module
+sharing a task definition is not reported - by default their names differ by the process anyway, and
+where you switched `prefix-task-definitions-per-process` off you said so deliberately.
 
 VanillaBP reports that while the modules deploy, with a warning naming both modules, the name, the
 form the BPMS sees and the way out. It is a warning and not a boot failure, because both models stay
@@ -254,7 +262,8 @@ reported: the scope of such a name is the module, and processes inside it are me
 ### And the name a module deployed years ago
 
 A message name lives in the model, so a name you removed from your models is still there in the
-versions the BPMS holds, and nothing but those models records it. While VanillaBP checks whether you
+versions the BPMS holds, and nothing but those models records it. A job type of such a version is not
+even dormant: it is live for as long as workflows run on that version. While VanillaBP checks whether you
 still serve the older versions a BPMS holds, it reads those models anyway, so it reads their names too
 and holds them against what your modules declare today. A held version of the module which still uses
 the name is your own model carried forward and stays quiet. A held version of ANOTHER module carrying

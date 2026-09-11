@@ -222,13 +222,49 @@ adapter often cannot rule that out, and the line then says so in as many words. 
 rename anything. Nothing about the check ends a boot: the deployment on the other side may
 belong to an application which is running correctly, and stopping yours would not help it.
 
-What it cannot see is most of the list. A BPMN process id and a DMN decision id can be asked about on
-Camunda 7 and on Camunda 8. A message name, a signal name, a BPMN error code and an escalation code
-cannot be asked about anywhere, because those names live only inside a BPMN model and no engine keeps
-an index of them. A task definition is visible only while there is work waiting for it, and on
-Camunda 7 it is not scoped in the first place. The Process-Engine-API cannot be asked about anything,
-because its API has no read operation. So silence from this check means "nobody asked" for those
-kinds, and the [adapter pages](BPMS-adapters) say which question each one puts.
+What a search answers is a BPMN process id and a DMN decision id, on Camunda 7 and on Camunda 8. A
+message name, a signal name, a BPMN error code and an escalation code are in no index, which is not
+the same as nobody being able to answer: those names live in the BPMN model, and a BPMS hands its
+models back. Reading every model a BPMS holds is what VanillaBP will not do, because that is one read
+per version and the number of versions only grows, so a start would get slower every year. Where a
+model is read anyway, the question is free, and the next two checks are exactly that. A task
+definition is the one kind no model read helps with, because it is visible only while there is work
+waiting for it, and on Camunda 7 it is not scoped at all. The Process-Engine-API answers nothing,
+because its API has no read operation. The [adapter pages](BPMS-adapters) say which question each
+adapter puts.
+
+### When two of your own workflow modules share a name
+
+The same name can collide without any other application being involved. Two of your workflow modules
+may declare the same message name, the same signal name, the same BPMN error code or the same
+escalation code, and under `use-prefix` that is harmless, because each name carries its own module id.
+Under `none` nothing is scoped, and under `by-adapter` with one `tenant-id` configured for the whole
+adapter every module lands in the same tenant: the BPMS then sees one name where you mean two, a
+message correlated for one module can reach a workflow of the other, and a signal broadcast reaches
+both.
+
+VanillaBP reports that while the modules deploy, with a warning naming both modules, the name, the
+form the BPMS sees and the way out. It is a warning and not a boot failure, because both models stay
+as they are and two modules sharing a name can be a deliberate design - one module broadcasting a
+signal the other one catches. Under `by-adapter` the warning says one more thing: whether your BPMS
+really keeps the two modules apart is its own isolation, which VanillaBP does not see, so that line is
+a question and may be harmless. Several processes of ONE workflow module sharing a name is never
+reported: the scope of such a name is the module, and processes inside it are meant to share.
+
+### And the name a module deployed years ago
+
+A message name lives in the model, so a name you removed from your models is still there in the
+versions the BPMS holds, and nothing but those models records it. While VanillaBP checks whether you
+still serve the older versions a BPMS holds, it reads those models anyway, so it reads their names too
+and holds them against what your modules declare today. A held version of the module which still uses
+the name is your own model carried forward and stays quiet. A held version of ANOTHER module carrying
+a name your current deployment uses is the warning, and it says how many workflows still run on that
+version, because that is what decides how urgent it is.
+
+Nobody can change a model the BPMS already holds, so the way out is on the side being deployed: rename
+there, or scope the modules apart. And there is one thing this cannot see: a workflow module your
+application no longer deploys at all is not asked about, so the names of its held versions stay
+invisible.
 
 ### Changing the mode later is a BPMS migration
 

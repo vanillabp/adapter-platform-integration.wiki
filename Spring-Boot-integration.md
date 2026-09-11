@@ -83,7 +83,8 @@ vanillabp:
   outbox:
     # fixed delay between two background polls for unprocessed entries
     # (used for crash recovery and retries; after a commit the entry is
-    # dispatched immediately)
+    # dispatched immediately, except while the application is still starting,
+    # see "What the stores do differently")
     poll-interval: PT10S
     # the distance to the FIRST retry after a failed attempt; every further
     # attempt doubles it until max-attempt-frequency is reached
@@ -149,6 +150,13 @@ blocked entry waits for nobody, so on every other store the same operation can b
 row sits there for repair. Here it cannot until somebody removes the row, and a second attempt is refused with the
 warning of a discarded schedule. Worth knowing since a failure the adapter calls permanent is blocked on the first
 attempt: repair the row before you ask again.
+
+What every store does alike is wait for VanillaBP. Spring Boot answers requests before the BPMN models have
+reached the BPMS, so an application can be asked to start a workflow its BPMS does not hold the process for yet.
+An entry scheduled in that window waits for the first poll instead of going out at once, which costs at most
+`vanillabp.outbox.poll-interval` and happens once per application start. Sent right away it would be answered
+with "no such process", one of the failures blocked on the first attempt, and a start which was only early would
+be waiting for somebody to repair it.
 
 A future version replaces the default on Spring Boot with the JDBC store Quarkus already uses, which is
 VanillaBP's own and behaves like the rows below it; gruelbox stays available as a module you opt into, with the

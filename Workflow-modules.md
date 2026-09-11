@@ -199,6 +199,37 @@ not end up under the same prefixed identifier. Both fail the boot naming what to
 prefixing on every BPMS either: each [adapter's wiki](BPMS-adapters) documents what it rewrites and why (Camunda 7,
 for example, leaves task definitions alone because they are process-local there).
 
+### And what the BPMS already holds
+
+Both guardrails above look at the workflow modules this application deploys. They cannot see what
+somebody else deployed into the same engine or cluster before: another application's BPMN process id,
+a decision id of a module nobody has touched in years. Your deployment then succeeds and the BPMS
+alone decides which side a start or a message reaches.
+
+So the adapter asks. Where its BPMS can be searched for the identifiers it holds, it asks for the ones
+this workflow module is about to deploy, and what comes back is a warning per workflow module naming
+both sides: what you call the identifier, what the BPMS sees instead, the mode and the property which
+produced that form, and whatever the adapter could find out about the holder. The fix it names depends
+on the mode, because each mode leaves a different way out. Under `use-prefix` the prefix already
+carries your workflow module id, so the other side uses the same id and one of the two has to be
+renamed. Under `none` nothing is scoped at all, and prefixing or a tenant is what frees the name.
+Under `by-adapter` both applications deploy into the same scope of the BPMS, so the `tenant-id` of the
+two is what to compare.
+
+A warning here may well name a deployment which is perfectly fine, namely your own from an earlier
+version of the same application. No engine records which application deployed a definition, so the
+adapter often cannot rule that out, and the line then says so in as many words. Read it before you
+rename anything. Nothing about the check ends a boot: the deployment on the other side may
+belong to an application which is running correctly, and stopping yours would not help it.
+
+What it cannot see is most of the list. A BPMN process id and a DMN decision id can be asked about on
+Camunda 7 and on Camunda 8. A message name, a signal name, a BPMN error code and an escalation code
+cannot be asked about anywhere, because those names live only inside a BPMN model and no engine keeps
+an index of them. A task definition is visible only while there is work waiting for it, and on
+Camunda 7 it is not scoped in the first place. The Process-Engine-API cannot be asked about anything,
+because its API has no read operation. So silence from this check means "nobody asked" for those
+kinds, and the [adapter pages](BPMS-adapters) say which question each one puts.
+
 ### Changing the mode later is a BPMS migration
 
 Switching a running application from `by-adapter` to `use-prefix` is not a configuration change: the identifiers

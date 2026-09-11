@@ -144,6 +144,12 @@ Two things follow for an application on JPA. Support loses the trail of a dispat
 be interesting, which is a second operation carrying the same key. And a duplicate start after a hard crash is
 mitigated by everything except the probe, so the residual window is wider there than on the other stores.
 
+A blocked entry on this store keeps its key too. The key is meant to deduplicate what is still waiting, and a
+blocked entry waits for nobody, so on every other store the same operation can be planned again while the blocked
+row sits there for repair. Here it cannot until somebody removes the row, and a second attempt is refused with the
+warning of a discarded schedule. Worth knowing since a failure the adapter calls permanent is blocked on the first
+attempt: repair the row before you ask again.
+
 A future version replaces the default on Spring Boot with the JDBC store Quarkus already uses, which is
 VanillaBP's own and behaves like the rows below it; gruelbox stays available as a module you opt into, with the
 limitations this table names. The table is rewritten when that lands.

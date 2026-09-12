@@ -195,9 +195,52 @@ is an anti-pattern. If you do it deliberately, switch that part off with
 `prefix-task-definitions-per-process: false`; the module part always stays.
 
 Two guardrails protect you at startup: a workflow module id must not contain `__`, and two different processes must
-not end up under the same prefixed identifier. Both fail the boot naming what to rename. Not every identifier needs
+not end up under the same identifier, which is the [next section](#two-workflow-modules-under-one-process-id). Both
+fail the boot naming what to rename. Not every identifier needs
 prefixing on every BPMS either: each [adapter's wiki](BPMS-adapters) documents what it rewrites and why (Camunda 7,
 for example, leaves task definitions alone because they are process-local there).
+
+### Two workflow modules under one process id
+
+Whatever mode you choose, two BPMN processes of your application must not reach the BPMS under one identifier. This one
+clash loses a model: the BPMS keeps one definition under that identifier and not the other, so one of the two workflow
+modules would run on a model nobody deployed. VanillaBP therefore **fails the boot** here. Every other name clash it finds is a
+warning, because nothing is lost there: two workflow modules sharing a message name keep both models and only make
+the name ambiguous, which an application may have arranged on purpose.
+
+The message names both workflow modules, both process ids as your BPMN files write them, the identifier the two share,
+the mode which produced it and the property key which sets that mode, so you can act without reading this page:
+
+```
+Two BPMN processes deployed to adapter 'camunda7' reach the BPMS under the SAME identifier! The BPMS keeps one definition under that identifier and loses the other, so one of the two workflow modules would run on a model nobody deployed.
+What collides:
+  - BPMN process 'RiskAssessment' of workflow module 'loan-approval' (mode 'none', vanillabp.adapters.camunda7.name-clash-avoidance) and BPMN process 'RiskAssessment' of workflow module 'payment-handling' (mode 'none', vanillabp.adapters.camunda7.name-clash-avoidance) both reach the BPMS as 'RiskAssessment'
+What to change:
+  - where the mode is 'none': nothing is scoped, so two workflow modules using one BPMN process id share the definition. Put the module id in front of it with 'vanillabp.adapters.camunda7.name-clash-avoidance: use-prefix', let the BPMS keep the modules apart with 'vanillabp.adapters.camunda7.name-clash-avoidance: by-adapter', or rename one of the two BPMN processes
+```
+
+A workflow module is deployed on its own, so the boot ends while the **second** of the two modules deploys and the
+first one is already in the BPMS. That is deliberate: an application which starts with two modules silently sharing a
+process id is worse than one which stops and says which two met. Deploy again once you have renamed one side.
+
+What counts as a clash depends on the mode, and the modes do not behave alike:
+
+| Mode | When two modules collide |
+|---|---|
+| `none` | whenever they use the same process id. Nothing is scoped, so the two ids are one id |
+| `use-prefix` | only where the composition is ambiguous: module `a` with process `b` reaches the BPMS as `a__b`, and so does any module with a process literally named `a__b` |
+| `by-adapter` | only where the BPMS would deploy both modules into one scope. The adapter answers that question, because the scope is its business: the Camunda adapters compare the tenants they would really use, and a BPMS without isolation of its own reports every such pair |
+
+The mode is resolvable per workflow module and per workflow, so the two sides of a clash may well run under different
+modes, and then the message names a mode per side. That also makes a clash inside a single workflow module possible:
+process `x` under `use-prefix` reaches the BPMS as `m__x`, and a process of the same module literally named `m__x`
+under `none` reaches it as `m__x` too. Only a rename helps there, because both processes are scoped by the same
+module.
+
+An adapter-wide `tenant-id` is the one `by-adapter` case worth knowing about: it puts every workflow module of the
+application into one tenant, so the tenant stops separating anything and your process ids have to be unique across
+modules again. Set the tenant per workflow module
+(`vanillabp.workflow-modules.<module>.adapters.<id>.tenant-id`) if you meant to name it yourself.
 
 ### Changing the mode later is a BPMS migration
 

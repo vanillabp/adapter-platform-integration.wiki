@@ -14,7 +14,7 @@ Everything below explains why it is built that way and what you can control abou
 1. [Fine-grained control over attributes synchronized to the BPMS](#fine-grained-control-over-attributes-synchronized-to-the-bpms)<br>
    What the BPMS gets to see, what the annotations decide, and when the values are handed over.
 1. [Two writers on one aggregate](#two-writers-on-one-aggregate)<br>
-   Where a second token comes from, what it costs, and what VanillaBP makes visible about it.
+   Which pairs of writers meet on one aggregate, and which way out reaches each of them.
 
 ## What is an "Aggregate"?
 
@@ -461,7 +461,9 @@ What a BPMS DOES with new values is its own business: Camunda 7 re-evaluates the
 
 ### Where the second writer comes from
 
-A workflow aggregate belongs to one workflow, so it looks like a single writer. That holds as long as the process runs one token at a time. It stops holding at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess, an ad-hoc subprocess.
+A workflow aggregate belongs to one workflow, so it looks like a single writer. It is not, and a second token in the model is only the second writer you can see in the drawing. An extension reporting about the workflow writes too. A task delivered to two nodes runs twice. So does your own code, from wherever you call it. [The pairs you can run into](#the-pairs-you-can-run-into) lists them.
+
+The token is where it usually starts. One token at a time means one writer at a time, and that stops at the first construct putting a second token into the workflow: a non-interrupting boundary event, a parallel or inclusive gateway, a parallel multi-instance activity, a non-interrupting event subprocess, an ad-hoc subprocess.
 
 The classic case is the reminder:
 
@@ -480,20 +482,122 @@ A persistence layer writes the whole record. So the transaction committing secon
 
 The ad-hoc subprocess is on that list for a reason of its own. It holds activities without sequence flows between them and runs the ones something outside the model picked, so how many tokens it produces is not in the drawing: the same model runs one activity for one workflow and three for the next. VanillaBP therefore names it even where the list it reads is one entry long today, because that list is data and data changes. Which attribute of a model carries the list, and which BPMS has the element at all, is on [the adapter's](BPMS-adapters) page.
 
-### Four ways to deal with it
+### The pairs you can run into
 
-Which one fits depends on what the branches do, not on preference:
+Every pair below loses a write the same way. What differs is who the second writer is, how long the two overlap and which way out reaches them. The time window is the part worth reading first: a pair which overlaps for milliseconds is a bug you will meet once a year, and a pair which overlaps for the length of a remote call is one you will meet this week.
 
-1. One entity per phase, so the branches do not share a record at all: the reminder branch counts in its own entity related to the aggregate. The collision cannot happen, at the price of a data model which says what the workflow does.
-2. `@DynamicUpdate` (JPA/Hibernate), which writes only the columns a transaction actually changed. Branches writing DIFFERENT attributes then no longer overwrite each other. Two branches writing the SAME attribute still do.
+#### An extension's handler against your own code
+
+An extension asks VanillaBP to run a method of your workflow service, and that method writes something into the aggregate while it answers. The Business Cockpit does it when it reports a task or a workflow: the provider may note down what it reported. VanillaBP loads the aggregate, runs the method and saves it afterwards.
+
+You recognise it by a method carrying an annotation of an extension which sets something on the aggregate. A method which only reads is not a writer here, and an extension is able to say that the aggregate must not be saved at all - the Business Cockpit says it when it builds the details of a task somebody opened.
+
+The window starts when VanillaBP loads the aggregate for the handler and ends when that transaction commits. Where the extension calls in from a transaction of yours, the handler joins that transaction, so the second writer is gone and what remains is your own code against itself. Where it calls in after a commit, which is what a report sent through the outbox does, the window is as long as the handler plus the save, and that includes whatever the handler asks the outside world.
+
+A version attribute plus a retry in your own code reaches this pair. So does an attribute only the handler ever writes, because then the two sides do not meet. `@DynamicUpdate` on its own does not reach it where both sides write the same attribute.
+
+#### Two extensions against each other
+
+Two extensions are installed, both have a handler for the same event and both let the aggregate be saved. Each extension plans its own outbox entry, so the two dispatches run on threads of their own and can overlap completely.
+
+You recognise it by two extensions in your dependencies whose annotations sit on the same workflow service class. One extension alone cannot tell you about it, which is why this pair is the one to check by hand when you add the second one.
+
+The window is the overlap of two dispatches, and nothing bounds it: the entries are picked independently and each handler takes as long as it takes.
+
+One entity per extension is the way out which always works, because then nothing is shared. A version attribute turns the loss into an exception instead, and the dispatch which lost is repeated by the outbox. There is no way out inside one extension, so neither `@DynamicUpdate` nor a retry in your own code helps here.
+
+#### Two branches of one model
+
+The reminder above. Two tokens, two `@WorkflowTask` methods, one aggregate, and the branch committing second wins.
+
+You recognise it in the model, and VanillaBP reports it while the application starts (see [what VanillaBP does](#what-vanillabp-does)). The window is the overlap of the two branches, which is usually the longest of all the pairs here: a reminder branch next to an approval task overlaps for as long as the approval is open.
+
+One entity per phase fits this pair best, because the branches do different things and a data model saying so is an improvement anyway. `@DynamicUpdate` fits where the branches write different attributes. Neither fits two branches writing the same attribute, and there a version attribute with a retry is what is left.
+
+#### One task delivered to two nodes
+
+A BPMS delivers a task at least once, so the same task can reach two nodes of your application at the same time. Both load the aggregate, both run your `@WorkflowTask` method, both save.
+
+VanillaBP remembers a processed delivery and answers a repeated one from the record rather than running your method again, so the pair needs the two deliveries to genuinely overlap: the record of the first one is not visible to the second before it commits. You recognise the situation by running more than one node, which every production deployment does, and you see the harmless half of it in the counter `vanillabp.task.redeliveries.deduplicated`.
+
+The window is the length of your method, once, and it is the same window on every BPMS.
+
+A version attribute is the way out. The delivery which lost fails on the conflict, the BPMS redelivers it, and by then the record of the other one is there to answer it. `@DynamicUpdate` does not reach this pair, because both runs write the same attributes, and one entity per phase does not either, because both runs are the same phase.
+
+#### Your application against itself
+
+Two requests change the same aggregate, or a request meets a background job of yours. A form which saves a draft on its own while somebody presses submit is the shape this usually has. VanillaBP is not involved at all, and that is the point of naming it here: the aggregate is an entity of yours and everything which holds for your other entities holds for it.
+
+You recognise it by more than one place in your own code writing the same attribute of the aggregate.
+
+The window is the length of your own transaction.
+
+A version attribute plus a retry is the way out, and it is the only one which is yours to write. One entity per phase does not fit, because both writers are in the same phase.
+
+### What looks like a second writer and is not
+
+Two things look like this and are a different problem, so looking for a version attribute there costs time and finds nothing.
+
+A repeated dispatch which runs the same handler twice is one writer, twice. The second run reads what the first one wrote, so nothing is lost and no version attribute notices anything. What it needs is a handler which survives being run again, which is what [at-least-once delivery](Workflow-tasks) is about. On Spring Boot with JPA the first run is rolled back with the failed dispatch anyway, so the second one starts from where the first one did.
+
+A report which arrives late, or two reports which arrive in the other order, is also not this. The aggregate is intact there and the receiver saw an older state of it. That is a question of which state a report carries, not of which write survived.
+
+### Five ways to deal with it
+
+Which one fits depends on what the writers do, not on preference. The pairs above name the one that reaches them.
+
+1. One entity per phase, so the writers do not share a record at all: the reminder branch counts in its own entity related to the aggregate. The collision cannot happen, at the price of a data model which says what the workflow does.
+2. `@DynamicUpdate` (JPA/Hibernate), which writes only the columns a transaction actually changed. Writers touching DIFFERENT attributes then no longer overwrite each other. Two writers touching the SAME attribute still do.
 3. A version attribute plus a retry of your own: `@Version` (JPA as well as Spring Data) turns the silent overwrite into an optimistic locking exception, and the transaction which lost has to run again - in your code, where the retry belongs (see below).
 4. An additive relation instead of a mutated attribute: the reminder branch adds a row ("reminder sent at ...") rather than incrementing a counter, and whoever needs the number counts the rows. Two writers never touch one value.
+5. A call to the outside sent after the commit rather than during the transaction. This one does not prevent the collision, it makes the retry for number 3 safe: the reason a retry is delicate is the remote call a method may already have made, and a call which leaves through a transaction outbox has not happened yet when the transaction rolls back. On Spring Boot with JPA [gruelbox](https://github.com/gruelbox/transaction-outbox) is already on your classpath because VanillaBP's own outbox uses it there, so an outbox of your own costs a bean rather than a dependency.
+
+### A retry you can write down
+
+"The retry belongs in your code" is true and helps nobody write it. This is what it looks like, with Spring's `@Retryable`:
+
+```java
+@Service
+public class ApprovalService {
+
+  @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5)
+  @Transactional
+  public void approve(final String aggregateId, final String approver) {
+
+    // read INSIDE the retry: the instance of the attempt which lost is stale, and
+    // saving it again would overwrite the writer which won
+    final var aggregate = aggregates
+        .findById(aggregateId)
+        .orElseThrow();
+    aggregate.setApprover(approver);
+    processService.completeTask(aggregate, "approval");
+
+  }
+
+}
+```
+
+Three things decide whether this works.
+
+The retried method is the transaction boundary, not something inside it. `@Retryable` on a method which runs inside a transaction someone else opened repeats the body while the failed transaction stays failed, and every attempt after the first one fails on the same rollback-only mark.
+
+The aggregate is read inside the method, never passed in. An instance from before the retry carries the version the conflict was about.
+
+Everything the method does outside your database has to be safe to repeat, and that is the part no annotation fixes. Where the method calls a remote API, move the call out of the transaction: plan it through an outbox, or do it after the commit. Until that is done a retry is worse than a failure, because it repeats the call with nobody watching.
+
+VanillaBP does not apply this recipe to itself, and it says so where the conflict is reported. A `@WorkflowTask` method may have called a remote API before the commit failed, and a silent retry inside the framework would repeat that call and hide the conflict at the same time. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
 ### What VanillaBP does
 
-It tells you while the application starts. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
+It tells you while the application starts, about two of the pairs above.
+
+The first is the model. An adapter reports the elements of a BPMN process which can put a second token into a running workflow, and if the workflow aggregate of that process has no version attribute, you get one WARN per process naming those elements. An aggregate carrying a version attribute stays quiet, because then the collision is an exception rather than a silent overwrite. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
 The versions your BPMS still holds are read too, where workflows still run on them. A parallel gateway your newest model dropped keeps forking every workflow which was started before it, and those are the workflows which run longest, so a finding drawn from an older model names the version it was read from. It stays one warning per BPMN process either way: the message is about an aggregate which cannot survive two writers, and the model you can still change is the one which speaks first. A BPMS which cannot read a model it holds says nothing, and a version nobody runs on is not read at all.
+
+The second is the extension. Where an extension has a handler for one of your BPMN processes and that handler is allowed to save the aggregate, you get one WARN per process for that as well, naming the extension and the annotation. It is the same condition: the warning is about an aggregate which cannot notice a second writer, so an aggregate carrying a version attribute stays quiet. Whether a single call really saves is decided per call and not at startup, which is why the message says that the handler may save rather than that it does.
+
+The other pairs are yours to find. Two extensions against each other, a task delivered twice and your own code against itself leave no trace a boot can read, and a check which guesses would be worse than this sentence.
 
 It reports the conflict where it owns the transaction, which is a `@WorkflowTask` method, a workflow the BPMS started by itself and the `@WorkflowEnded` notification. When the commit of one of those fails on a version conflict, one ERROR names the workflow module, the BPMN process, the aggregate and the task, and says that whatever the run changed is gone.
 
@@ -502,6 +606,8 @@ It never retries. The exception is passed on unchanged, so the BPMS applies its 
 A retried delivery runs your handler again. The record of a processed delivery ([a repeated delivery does not run your handler again](Workflow-tasks)) is written in the same transaction as the aggregate change, so a run which failed on a conflict leaves none behind. That is not a hole in that feature: a handler with side effects has to survive repetition anyway, and a version conflict is one of the ways it happens.
 
 Where the BPMS owns the transaction, VanillaBP sees nothing of it. An embedded engine (Camunda 7) delivers tasks inside its own transaction, so the conflict fails that transaction and the engine decides what happens next - the same story, seen from the engine's side.
+
+It keeps the number of transactions down where it can. A handler VanillaBP runs for an extension uses the transaction it finds open and opens one only where none runs, so a call arriving from a transaction of yours does not produce a second writer in the first place.
 
 ### Your side of it
 

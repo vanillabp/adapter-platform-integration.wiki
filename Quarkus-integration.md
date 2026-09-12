@@ -143,9 +143,12 @@ The outbox can be tuned using these properties (defaults shown):
 ```yaml
 vanillabp:
   outbox:
-    # fixed delay between two background polls for unprocessed entries
-    # (used for crash recovery and retries; after a commit the entry is
-    # dispatched immediately)
+    # the longest the background poller sleeps while nothing is due. It is a
+    # cap and not a rhythm: the poller asks the store when its earliest
+    # unfinished entry is due and sleeps until exactly that moment, and after a
+    # commit the entry is dispatched at once. Raise it and an application
+    # waiting in a timer stops asking its database at all - see "How late an
+    # entry can be dispatched"
     poll-interval: PT10S
     # the distance to the FIRST retry after a failed attempt; every further
     # attempt doubles it until max-attempt-frequency is reached
@@ -192,6 +195,27 @@ store belongs to gruelbox and differs in two points, which the
 [Spring Boot page](Spring-Boot-integration#what-the-stores-do-differently) lists for whoever runs both platforms.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 
+### How late an entry can be dispatched
+
+The poll interval used to be the answer to that, and it is not any more. The poller asks its store when the
+earliest entry it still owes something to is due and sleeps until exactly that moment, so an entry goes out at its
+due time whatever `poll-interval` says. After a commit it goes out at once, as it always did. What the interval
+bounds is one case only: work a node wrote down before it went away. Nothing tells the other nodes about that row,
+because the node which writes an entry dispatches it itself, and the cap is what makes somebody look anyway (see
+[running more than one node](Running-more-than-one-node#a-node-which-goes-away-may-leave-work-behind)).
+
+So the number is a cost dial rather than a latency dial. Left at ten seconds an application keeps exactly the
+timing it always had. Set to ten minutes, an application with nothing to do pays one small query per store every
+ten minutes instead of 8640 polls a day, and the only thing it gives up is how soon the work of a node which died
+is picked up. Setting it back to seconds because an entry looked late is the one move which buys nothing: that
+entry was waiting for its own due time, not for the poller.
+
+When you move it, the startup log says what else is still awake, and it is worth reading before concluding that
+the database has gone quiet. The retention cleanup of the task-delivery records still looks once an hour, and only
+after a delivery was recorded. The gauge which counts the entries waiting in an outbox asks for them while your
+monitoring scrapes, at most once per `vanillabp.metrics.gauge-cache`. And what an adapter does to find work for
+your handlers is that adapter's own business, which its own documentation explains.
+
 ### How long it tries, and how to open a blocked entry again
 
 A failed dispatch is retried at a growing distance: `attempt-frequency` for the first retry, doubled for every
@@ -223,7 +247,9 @@ UPDATE VANILLABP_PHASE_TWO_OUTBOX
 
 `ATTEMPTS` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
 below `block-after-attempts`. In the MongoDB collection the same three fields are named `status`, `attempts` and
-`nextAttemptAt`. The next poll takes the entry, so at most `poll-interval` later it is on its way.
+`nextAttemptAt`. Nothing tells the poller about your statement, so the entry goes out at the next wake-up, which
+is at most `poll-interval` away (see [how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched));
+restarting the node is the way to have it picked up at once.
 
 Reopening is where at-least-once gets real. An entry may be blocked because the BPMS answered too late rather than
 not at all, and then the reopened dispatch carries the operation there a second time. The idempotency key says

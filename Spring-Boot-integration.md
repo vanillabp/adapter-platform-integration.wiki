@@ -81,10 +81,13 @@ The outbox can be tuned using these properties (defaults shown):
 ```yaml
 vanillabp:
   outbox:
-    # fixed delay between two background polls for unprocessed entries
-    # (used for crash recovery and retries; after a commit the entry is
-    # dispatched immediately, except while the application is still starting,
-    # see "What the stores do differently")
+    # the longest the background poller sleeps while nothing is due. It is a
+    # cap and not a rhythm: the poller asks the store when its earliest
+    # unfinished entry is due and sleeps until exactly that moment. After a
+    # commit the entry is dispatched at once, except while the application is
+    # still starting (see "What the stores do differently"). Raise it and an
+    # application waiting in a timer stops asking its database at all - see
+    # "How late an entry can be dispatched"
     poll-interval: PT10S
     # the distance to the FIRST retry after a failed attempt; every further
     # attempt doubles it until max-attempt-frequency is reached
@@ -153,14 +156,36 @@ attempt: repair the row before you ask again.
 
 What every store does alike is wait for VanillaBP. Spring Boot answers requests before the BPMN models have
 reached the BPMS, so an application can be asked to start a workflow its BPMS does not hold the process for yet.
-An entry scheduled in that window waits for the first poll instead of going out at once, which costs at most
-`vanillabp.outbox.poll-interval` and happens once per application start. Sent right away it would be answered
+An entry scheduled in that window waits for the first poll instead of going out at once, which happens once
+per application start and costs the moment the poller starts rather than a full
+`vanillabp.outbox.poll-interval`. Sent right away it would be answered
 with "no such process", one of the failures blocked on the first attempt, and a start which was only early would
 be waiting for somebody to repair it.
 
 A future version replaces the default on Spring Boot with the JDBC store Quarkus already uses, which is
 VanillaBP's own and behaves like the rows below it; gruelbox stays available as a module you opt into, with the
 limitations this table names. The table is rewritten when that lands.
+
+### How late an entry can be dispatched
+
+The poll interval used to be the answer to that, and it is not any more. The poller asks its store when the
+earliest entry it still owes something to is due and sleeps until exactly that moment, so an entry goes out at its
+due time whatever `poll-interval` says. After a commit it goes out at once, as it always did. What the interval
+bounds is one case only: work a node wrote down before it went away. Nothing tells the other nodes about that row,
+because the node which writes an entry dispatches it itself, and the cap is what makes somebody look anyway (see
+[running more than one node](Running-more-than-one-node#a-node-which-goes-away-may-leave-work-behind)).
+
+So the number is a cost dial rather than a latency dial. Left at ten seconds an application keeps exactly the
+timing it always had. Set to ten minutes, an application with nothing to do pays one small query per store every
+ten minutes instead of 8640 polls a day, and the only thing it gives up is how soon the work of a node which died
+is picked up. Setting it back to seconds because an entry looked late is the one move which buys nothing: that
+entry was waiting for its own due time, not for the poller.
+
+When you move it, the startup log says what else is still awake, and it is worth reading before concluding that
+the database has gone quiet. The retention cleanup of the task-delivery records still looks once an hour, and only
+after a delivery was recorded. The gauge which counts the entries waiting in an outbox asks for them while your
+monitoring scrapes, at most once per `vanillabp.metrics.gauge-cache`. And what an adapter does to find work for
+your handlers is that adapter's own business, which its own documentation explains.
 
 ### How long it tries, and how to open a blocked entry again
 
@@ -215,7 +240,10 @@ db.getCollection('vanillabp-phase-two-outbox').updateOne(
 ```
 
 `attempts` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
-below `block-after-attempts`. The next poll takes the entry, so at most `poll-interval` later it is on its way.
+below `block-after-attempts`. Nothing tells the poller about your statement, so the entry goes out at the next
+wake-up, which is at most `poll-interval` away (see
+[how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched)); restarting the node is the way to
+have it picked up at once.
 
 Reopening is where at-least-once gets real. An entry may be blocked because the BPMS answered too late rather than
 not at all, and then the reopened dispatch carries the operation there a second time. The idempotency key says

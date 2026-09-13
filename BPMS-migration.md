@@ -184,10 +184,13 @@ the waiting themselves, bounded by the same record and the same window.
 What you see per case: a BPMS which reports itself unreachable fails your call at once,
 naming the adapter. A task the BPMS does not know fails at once as well - that answer is
 exact, and asking again would change nothing. A workflow your application started which
-the BPMS has not made searchable yet costs nothing at all: the operation is planned and
-delivered once the BPMS caught up, which in normal Camunda 8 operation is one to three
-seconds. If the exporter of the cluster stops instead, the entry is repeated until it is
-blocked, and where the work hangs on a job the cluster raises its own incident.
+the BPMS has not made searchable yet costs nobody's time: the operation is planned, your
+caller commits, and nothing waits for the cluster. The entry is then due again after the
+window the adapter names for its read model - on Camunda 8 the ten seconds of
+`workflow-visibility-timeout` - so lower that value where your cluster catches up faster and
+you want the operation sooner. If the exporter of the cluster stops instead, the entry is
+repeated until it is blocked, and where the work hangs on a job the cluster raises its own
+incident.
 
 The default cache is in-memory, bounded and expiring. Nothing has to be configured;
 if your application keeps more workflows hot than the cache holds, raise its bounds:

@@ -12,6 +12,8 @@ through.
    Why the delivery record makes that a non-event.
 1. [A node which did not start a workflow waits differently](#a-node-which-did-not-start-a-workflow-waits-differently)<br>
    The visibility window of a remote BPMS, seen from a node which knows nothing about that workflow.
+1. [A node which goes away may leave work behind](#a-node-which-goes-away-may-leave-work-behind)<br>
+   Why no node wakes another, and the one number which decides how late that work goes out.
 1. [What else the second node changes](#what-else-the-second-node-changes)<br>
    The retention cleanup and the metrics, neither of which is a switch.
 
@@ -93,6 +95,29 @@ does not wait a shorter time, it does not wait at all. Which makes the two lever
 and a node's patience stops depending on which node did the starting. Everything an adapter can and
 cannot be asked while its BPMS catches up is on
 [adapters which can only guess](BPMS-migration#adapters-which-can-only-guess).
+
+## A node which goes away may leave work behind
+
+Nothing notifies another node about an outbox entry, and that is deliberate rather than missing. The node which
+writes an entry is awake by definition and dispatches it itself, right after its own commit. A node which sleeps
+through that write loses nothing, because nobody was waiting for that node in particular - every node can serve
+every workflow. So a cluster needs no notification between its nodes, and a database notification such as
+Postgres `LISTEN/NOTIFY` would buy nothing while costing the portability VanillaBP promises across the databases
+it supports and across MongoDB.
+
+What is left is a node which goes AWAY between writing work down and doing it: an entry it inserted, or a retry it
+rescheduled, while the other nodes sleep until a time computed before that entry existed. A crash and a graceful
+shutdown are the same case here, because stopping ends the poller and leaves whatever it had not dispatched.
+
+`vanillabp.outbox.poll-interval` is what covers it, and it covers nothing else. It is the longest a poller sleeps
+while its own store owes nothing, ten seconds by default, which is the rhythm every VanillaBP application polled
+at before the sleeping existed. Raising it to minutes is how a cluster stops paying for polls it does not need,
+and the only thing it costs is how soon the remaining nodes pick up the work of a node which died. Nothing else
+gets later: an entry with a due time is dispatched at that due time, cap or no cap.
+
+Which makes the sizing question a short one. How long may the work of one lost node wait before somebody notices?
+That is your cap. It is not the answer to how late an ordinary entry may go out, and reading it that way is the
+one mistake which gives the whole saving back.
 
 ## What else the second node changes
 

@@ -106,6 +106,12 @@ that either - what an adapter knows is how often it hands unacknowledged work ou
 and says nothing about the horizon. The period counts from the last delivery VanillaBP answered from that record,
 so a task your application leaves open keeps its record for as long as the BPMS asks about it.
 
+A record may also outlive its retention, and that is deliberate. The cleanup looks once an hour and deletes only
+where a delivery was recorded since its last run, so an application which records nothing is never woken for a
+statement which would find nothing. What stays behind is the last batch before it went quiet, until it is used
+again or until it restarts. Keeping a record longer is the safe side of this window: a record which is still there
+answers a redelivery from the record, and one which is gone runs your method again.
+
 **Replacing the backend of a BPMS needs one step of yours.** A record is remembered under the adapter id together
 with the identity the BPMS gave that delivery, so two configured BPMS never answer for each other, however alike
 their identities look. What that keying cannot catch is one adapter id whose backend was rebuilt: a restored or

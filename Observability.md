@@ -2,6 +2,8 @@ VanillaBP measures what it does with your work and tells you which workflow ever
 
 1. [Is my application delivering, or is it stalled?](#is-my-application-delivering-or-is-it-stalled)<br>
    The one number to alert on at three in the morning, and the two which say why it dropped.
+1. [A sleeping outbox looks even quieter](#a-sleeping-outbox-looks-even-quieter)<br>
+   How to tell a system which has nothing to do from one which stopped, once the poller sleeps for minutes.
 1. [The metrics](#the-metrics)<br>
    Every meter VanillaBP publishes, with its tags and the question it answers.
 1. [Looking is free](#looking-is-free)<br>
@@ -24,6 +26,37 @@ A remote BPMS hands work to your application by polling or streaming, and the po
 The delivery counter separates the two cases. A rate of zero on a process which normally runs means either nobody started a workflow or nobody is finishing one, and the second suspicion is answered by `vanillabp.task.delivery.duration`: if its count stays flat while the maximum grows, handlers are running and not returning. Alert on the rate of the counter per workflow module, and look at the timer when it drops.
 
 Two more numbers say why. `vanillabp.task.redeliveries.deduplicated` rising means the BPMS hands the same task out again, which on a remote BPMS usually means the lock is shorter than the handler needs; its sibling `vanillabp.task.redeliveries.concurrent` counts the repeats which arrived too early even for that, while the first handler was still running, and those are the ones which ran your method a second time. `vanillabp.outbox.pending` growing means your application committed work the BPMS never accepted, which is what a broken connection looks like from this side. Watch `vanillabp.outbox.blocked` next to it: an entry a store gave up on leaves the pending gauge, so a backlog which stops growing may be a backlog which was given up on.
+
+## A sleeping outbox looks even quieter
+
+Raising `vanillabp.outbox.poll-interval` makes a quiet application quieter than it used to be. The poller now asks
+its store when the earliest entry it owes something to is due and sleeps until then, so an application waiting in
+a timer issues no database statement and writes no log line for minutes. That is the saving, and it takes one
+signal away from whoever is watching: a poller which asked every ten seconds was a heartbeat, and a heartbeat
+which stops is an alarm.
+
+What replaces it is the same pair of numbers as above, read the other way round. `vanillabp.outbox.pending` is the
+one to watch: a sleeping poller has nothing pending, so a gauge at zero IS the quiet case, and a gauge which
+stands at the same number above zero for longer than the cap is the stalled case. A poller which sleeps cannot
+leave work waiting, because the sleep is computed from that work.
+
+So the three states tell themselves apart without a heartbeat:
+
+| `vanillabp.outbox.pending` | What it means |
+|---|---|
+| zero | nothing to dispatch, and the silence is the feature |
+| rising | the application is committing work faster than its BPMS accepts it |
+| standing still above zero for longer than the cap | entries which are due and not going out, which is the case to page on |
+
+Alert on the last row rather than on the absence of traffic, and give the threshold a little more than the cap so
+a single long sleep does not fire it. `vanillabp.outbox.blocked` stays the other half of the picture, for the same
+reason as above: an entry a store gave up on leaves the pending gauge, so a backlog which stops growing may be a
+backlog nobody is going to deliver.
+
+A thread dump answers the same question directly, and it is worth knowing where to look. The poller runs on a
+daemon thread named `vanillabp-outbox`, one per store, and a thread waiting in its scheduled executor is a
+sleeping poller. A thread which is not there at all is a poller which never started, which is a different defect
+and one the startup log names.
 
 ## The metrics
 

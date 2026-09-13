@@ -389,12 +389,19 @@ vanillabp:
     - camunda8-old      # its workflows ended; whatever is left in the stores is known
 ```
 
-Two limits worth knowing. A store which cannot answer the question keeps the check silent instead of
-inventing an answer, and the gruelbox-based outbox of the Spring Boot integration is such a store:
-it keeps its entries as a serialized invocation, so there is no adapter id to query. And a rename
-while nothing is waiting and no record is left is not detectable at all - there is nothing to
-compare against, and nothing breaks either, except process definition ids an application already
-holds.
+**The default store on Spring Boot answers a little later.** The gruelbox-based outbox keeps its
+entries as one serialized invocation, so a boot cannot ask for the adapter ids without reading the
+whole table, and that cost grows with everything the application ever scheduled. It says the same
+thing at the first dispatch of such an entry instead, where the entry is read anyway: the WARN above,
+word for word, once per adapter id. So on Spring Boot with JPA the answer arrives one poll interval
+of the outbox after the start rather than during it.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#47-a-store-which-cannot-name-its-waiting-adapter-ids-at-a-start-names-them-at-the-first-dispatch)
+
+One limit is left in every setup. An entry which used up `vanillabp.outbox.block-after-attempts` is
+blocked and no longer part of the question, because it waits for a person rather than for a dispatch;
+it has an ERROR of its own naming the workflow it lost. And a rename while nothing is waiting and no
+record is left is not detectable at all - there is nothing to compare against, and nothing breaks
+either, except process definition ids an application already holds.
 
 ### Consistency of workflow starts (remote BPMS)
 

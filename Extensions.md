@@ -1,0 +1,110 @@
+An extension takes part in deploying your workflow modules next to the [adapter](BPMS-adapters) of your
+BPMS. The [Business Cockpit](https://github.com/vanillabp/business-cockpit) is one: you add its
+dependency, configure it, and then write methods in your workflow service which carry annotations of
+that extension, the way you write `@WorkflowTask` methods for the tasks of your model. This page is
+about what happens to those methods, since that part is VanillaBP's and is the same for every
+extension you will ever add.
+
+1. [Methods of yours which belong to an extension](#methods-of-yours-which-belong-to-an-extension)<br>
+   Where they live and what an extension does with them.
+1. [Which of your methods an event reaches](#which-of-your-methods-an-event-reaches)<br>
+   The rule when two of your methods could serve the same element, and the identity VanillaBP is
+   moving to.
+1. [What the start says about them](#what-the-start-says-about-them)<br>
+   The line to read when a method of yours is never called.
+1. [What an extension may do to your workflow aggregate](#what-an-extension-may-do-to-your-workflow-aggregate)<br>
+   The one thing worth knowing before you let a handler write.
+1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
+   The order VanillaBP promises, and the order it deliberately does not.
+
+## Methods of yours which belong to an extension
+
+An extension brings an annotation of its own and you put it on a public method of a
+`@WorkflowService` class. The Business Cockpit's details providers are such methods. VanillaBP finds
+them while your application starts, and when the extension's event happens it loads the workflow
+aggregate, binds the parameters, calls your method and saves the aggregate, all in one transaction.
+Those are the steps a `@WorkflowTask` method goes through, which is why the two kinds of methods can
+stand next to each other in one class.
+
+A method is found only if it is public and only if it carries the annotation itself. An override
+which repeated no annotation is not found, and neither is a protected one. Both are named while your
+application starts, because an extension behaves as if you had never written such a method and
+nothing else would ever tell you.
+
+## Which of your methods an event reaches
+
+An extension names the element its event is about, and it usually has more than one name for it: the
+`id` the modeller gave the element, and the task definition your BPMN carries for it. Your methods
+name one of them, so two methods of yours can both be candidates for one event.
+
+The extension offers those names in an order and the first one a method of yours serves wins. The
+order is the extension's, and VanillaBP asks every extension for the same one: **the BPMN element id
+first, the task definition after it.** So where you have written both, the method naming the element
+id is the one which runs.
+
+That order is a direction rather than a taste. The element id is the identity VanillaBP is moving
+everything to, the `taskDefinition` attribute will disappear from the annotations, and a VanillaBP
+BPMN of our own names element ids only, with the adapter adding what its BPMS needs. A method naming
+the element id therefore keeps working unchanged when that happens, and one naming the task
+definition is the one you will have to touch.
+
+A method which serves every element of a BPMN process is the fallback. It runs where none of the
+offered names is served by anybody, so it may stand next to methods for single elements and the
+specific one always wins. Two methods of yours naming the same element end the start of your
+application: which of them was meant cannot be guessed.
+
+## What the start says about them
+
+For every extension, workflow module and BPMN process, your log carries one line naming the methods
+which were wired and the keys each of them serves:
+
+```
+Extension 'business-cockpit' serves BPMN process 'LoanApproval' of workflow module 'loan' with these
+@UserTaskDetailsProvider methods: 'com.acme.LoanService#reviewDetails' serves 'Activity_Review';
+'com.acme.LoanService#everyTask' serves every element of the BPMN process. Of the keys an invocation
+offers, the first one a method serves wins; a method serving every element runs where none of them is
+served.
+```
+
+Read it when a method you have written is never called. Either it is not in the line, and then it was
+not found, or it is in the line under a key the extension never offers.
+
+## What an extension may do to your workflow aggregate
+
+A handler an extension calls gets your workflow aggregate and may change it, and VanillaBP saves it
+afterwards. That makes the extension a second writer on an aggregate your own code writes too, and
+where your aggregate has no version attribute a lost write goes unnoticed. Your application start
+warns about it once per BPMN process, and
+[Two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate) is the page which
+shows the ways out.
+
+An extension whose handlers never write can say so, and then there is no warning and nothing is
+saved. So a warning you do read is about an extension which may really write.
+
+## If you are building an extension: what runs when
+
+An extension deploys alongside the adapter of the BPMS, and both of them work on the same BPMN model.
+So there is one order to know, and VanillaBP promises it:
+
+**The adapter runs before every extension.** It has wired a BPMN process before any extension sees
+that process, and it is processing workflows before any extension is started. Shutdown is the mirror
+image: extensions are stopped first and the adapters last, so nothing is stopped while something else
+still feeds it.
+
+Build on that instead of on a position. Add what you need relative to what the adapter already put
+there: on Camunda 8 the Business Cockpit adds its `creating` listener behind the last `creating` one
+and its other listeners behind everything, VanillaBP's `canceling` included; on Camunda 7 there is
+`Camunda7EngineCustomizer.parseListenersAfter`, with `parseListenersBefore` for the rare case of
+having to see an element before the adapter touched it. The Process-Engine-API has no listeners and
+nothing to order. An extension which has to run before the adapter says so and gets an entry point of
+its own; do not try to arrange it with a number.
+
+**The order of two extensions among themselves is not promised.** They are sorted by the order each
+of them asks for, and two extensions which do not know each other cannot agree on a number, so two
+asking for the same one run in the order the platform happened to collect their beans in, and nothing
+promises that this order stays. This is why VanillaBP has no first and last position for anybody to
+claim: a relative hook needs no agreement between two extensions, and a number does.
+
+If two extensions have a handler for the same event and both let the aggregate be saved, the order
+is not the only thing you do not get. That pair is in
+[Two writers on one aggregate](Workflow-aggregates#two-extensions-against-each-other).

@@ -490,7 +490,7 @@ Every pair below loses a write the same way. What differs is who the second writ
 
 An extension asks VanillaBP to run a method of your workflow service, and that method writes something into the aggregate while it answers. The Business Cockpit does it when it reports a task or a workflow: the provider may note down what it reported. VanillaBP loads the aggregate, runs the method and saves it afterwards.
 
-You recognise it by a method carrying an annotation of an extension which sets something on the aggregate. A method which only reads is not a writer here, and an extension is able to say that the aggregate must not be saved at all - the Business Cockpit says it when it builds the details of a task somebody opened.
+You recognise it by a method carrying an annotation of an extension which sets something on the aggregate. A method which only reads is not a writer here, and an extension is able to say that the aggregate must not be saved at all. It says it either for a single call or for a whole annotation of its own, and the Business Cockpit says it when it builds the details of a task somebody opened.
 
 The window starts when VanillaBP loads the aggregate for the handler and ends when that transaction commits. Where the extension calls in from a transaction of yours, the handler joins that transaction, so the second writer is gone and what remains is your own code against itself. Where it calls in after a commit, which is what a report sent through the outbox does, the window is as long as the handler plus the save, and that includes whatever the handler asks the outside world.
 
@@ -596,6 +596,8 @@ The first is the model. An adapter reports the elements of a BPMN process which 
 The versions your BPMS still holds are read too, where workflows still run on them. A parallel gateway your newest model dropped keeps forking every workflow which was started before it, and those are the workflows which run longest, so a finding drawn from an older model names the version it was read from. It stays one warning per BPMN process either way: the message is about an aggregate which cannot survive two writers, and the model you can still change is the one which speaks first. A BPMS which cannot read a model it holds says nothing, and a version nobody runs on is not read at all.
 
 The second is the extension. Where an extension has a handler for one of your BPMN processes and that handler is allowed to save the aggregate, you get one WARN per process for that as well, naming the extension and the annotation. It is the same condition: the warning is about an aggregate which cannot notice a second writer, so an aggregate carrying a version attribute stays quiet. Whether a single call really saves is decided per call and not at startup, which is why the message says that the handler may save rather than that it does.
+
+An extension whose handlers never write can say that when it is wired, and then you read nothing about it. So a warning you do read is about an extension which may really write, and there is something for you to decide.
 
 The other pairs are yours to find. Two extensions against each other, a task delivered twice and your own code against itself leave no trace a boot can read, and a check which guesses would be worse than this sentence.
 

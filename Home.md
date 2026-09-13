@@ -76,6 +76,9 @@ most out of it, you should be familiar with them.
 1. **What VanillaBP is sized for:**<br>
    The kind of business process VanillaBP was built for, and the kind it was deliberately not built for. Worth reading before you decide, rather than in the middle of the introduction. [Learn more...](What-VanillaBP-is-sized-for)
 
+1. **Extensions:**<br>
+   An extension deploys alongside the adapter of your BPMS and brings annotations of its own, which you write on methods of your workflow service. Which of your methods an event of it reaches, what the start says about them and what such a method may do to your workflow aggregate. [Learn more...](Extensions)
+
 1. **Integration SPI:**<br>
    VanillaBP answers a handful of questions itself, where an aggregate is stored above all. Where its answer does not fit your application, the integration SPI is the interface to replace it with your own, and an application on a supported persistence never needs it. [Learn more...](Integration-SPI)
 
@@ -117,6 +120,6 @@ that page is the long answer.
 | **two-phase start** | an operation is planned in your transaction and carried out after your commit. What runs before the commit only asks, so a guiding error still arrives where you made the call |
 | **[phase-two outbox](Spring-Boot-integration#configure-the-transaction-outbox)** | the store carrying those plans across the commit, and across a crash. It dispatches at least once, which is why an operation has to be repeatable |
 | **[delivery log](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)** | the record VanillaBP writes for every task delivery it processed, so a repeated delivery is answered from it instead of running your handler again |
-| **extension** | something which takes part in deploying your workflow modules besides the adapter, for instance the [Business Cockpit](https://github.com/vanillabp/business-cockpit). You add its dependency and configure it as its own documentation says |
+| **[extension](Extensions)** | something which takes part in deploying your workflow modules besides the adapter, for instance the [Business Cockpit](https://github.com/vanillabp/business-cockpit). You add its dependency and configure it as its own documentation says |
 | **[integration SPI](Integration-SPI)** | the interfaces an application implements to replace what VanillaBP answers by default, aggregate persistence above all, `io.vanillabp:vanillabp-integration-spi`. Rarely needed; the SPI for Java is the API your code calls instead |
 | **platform integration** | the layer bringing VanillaBP to Spring Boot respectively Quarkus. The adapter for your BPMS brings it along on Spring Boot; on Quarkus it is an extension of its own |

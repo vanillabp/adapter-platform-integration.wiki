@@ -420,9 +420,34 @@ vanillabp:
           endpoint: https://loans-audit.awesomebank.com
 ```
 
-Everything the module says nothing about stays what the section above it says. Which keys an extension understands is the extension's own documentation - VanillaBP owns the place they live in and the rule which of the two wins.
+One BPMN process of that module may say something else again, and one task of that process may say something else than the process around it:
 
-An extension may own a section outside these two, and the [Business Cockpit](https://github.com/vanillabp/business-cockpit) does: it reads `vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which is where its version 1 read them, and it binds that part of the tree itself. [Adapters and extensions](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) says how that works.
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      workflows:
+        LoanApproval:
+          extensions:
+            audit-trail:
+              endpoint: https://loans-audit.awesomebank.com/approval
+          tasks:
+            awaitSignature:
+              extensions:
+                audit-trail:
+                  endpoint: https://loans-audit.awesomebank.com/signatures
+```
+
+So a setting is written at four levels, and the most specific one which writes a key wins:
+
+1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.extensions.<extension>`
+1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.extensions.<extension>`
+1. `vanillabp.workflow-modules.<module>.extensions.<extension>`
+1. `vanillabp.extensions.<extension>`
+
+Everything a level says nothing about stays what the level above it says, key by key, so a workflow can change one value and keep the rest. These are the same four levels and the same rule an [adapter setting](Spring-Boot-integration#configure-the-adapters) follows. Which keys an extension understands is the extension's own documentation - VanillaBP owns the place they live in and the rule which level wins.
+
+An extension may own a section outside this tree, and the [Business Cockpit](https://github.com/vanillabp/business-cockpit) does: it reads `vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which is where its version 1 read them, and it binds that part of the tree itself. [Adapters and extensions](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) says how that works.
 
 ## Platforms
 

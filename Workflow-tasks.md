@@ -90,6 +90,8 @@ respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. 
 kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
 reaches your handler again.
 
+VanillaBP creates the indexes it reads this table by, and one of them is worth knowing about. An extension asking which tasks of a workflow are still open reads by the workflow aggregate, and the column holding the aggregate id is 1024 characters wide, which is more than MySQL with utf8mb4 and DB2 with 4K pages allow in an index key. So the shipped index narrows the read to the records which are open rather than to one aggregate. What this costs grows with the number of tasks your whole application holds open at one time, not with the number of tasks of the workflow being asked about. We have not yet measured where that becomes noticeable and will say so here once we have. If you see it, add an index over `AGGREGATE_ID` yourself, prefixed the way your database spells it, and please open an issue so we learn which sizes this really happens at.
+
 **This number decides correctness, which is why it has one of its own.** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#24-what-a-number-decides-is-what-decides-whether-it-gets-a-property-of-its-own) It used to be
 `vanillabp.outbox.retention`, and on the outbox side that number decides nothing about correctness any more -
 deduplication there ends with the dispatch, and the retention only keeps a dispatched entry readable for whoever

@@ -199,6 +199,82 @@ not end up under the same prefixed identifier. Both fail the boot naming what to
 prefixing on every BPMS either: each [adapter's wiki](BPMS-adapters) documents what it rewrites and why (Camunda 7,
 for example, leaves task definitions alone because they are process-local there).
 
+### And what the BPMS already holds
+
+Both guardrails above look at the workflow modules this application deploys. They cannot see what
+somebody else deployed into the same engine or cluster before: another application's BPMN process id,
+a decision id of a module nobody has touched in years. Your deployment then succeeds and the BPMS
+alone decides which side a start or a message reaches.
+
+So the adapter asks. Where its BPMS can be searched for the identifiers it holds, it asks for the ones
+this workflow module is about to deploy, and what comes back is a warning per workflow module naming
+both sides: what you call the identifier, what the BPMS sees instead, the mode and the property which
+produced that form, and whatever the adapter could find out about the holder. The fix it names depends
+on the mode, because each mode leaves a different way out. Under `use-prefix` the prefix already
+carries your workflow module id, so the other side uses the same id and one of the two has to be
+renamed. Under `none` nothing is scoped at all, and prefixing or a tenant is what frees the name.
+Under `by-adapter` both applications deploy into the same scope of the BPMS, so the `tenant-id` of the
+two is what to compare.
+
+A warning here may well name a deployment which is perfectly fine, namely your own from an earlier
+version of the same application. No engine records which application deployed a definition, so the
+adapter often cannot rule that out, and the line then says so in as many words. Read it before you
+rename anything. Nothing about the check ends a boot: the deployment on the other side may
+belong to an application which is running correctly, and stopping yours would not help it.
+
+What a search answers is a BPMN process id and a DMN decision id, on Camunda 7 and on Camunda 8. A
+message name, a signal name, a BPMN error code and an escalation code are in no index, which is not
+the same as nobody being able to answer: those names live in the BPMN model, and a BPMS hands its
+models back. Reading every model a BPMS holds is what VanillaBP will not do, because that is one read
+per version and the number of versions only grows, so a start would get slower every year. Where a
+model is read anyway, the question is free, and the next two checks are exactly that. A task
+definition is read off a model too, and whether it is scoped at all depends on the BPMS: on Camunda 7
+task definitions are process-local and stay as you wrote them, while a Camunda 8 job type is what a
+worker subscribes to cluster-wide and is prefixed. The Process-Engine-API answers nothing,
+because its API has no read operation. The [adapter pages](BPMS-adapters) say which question each
+adapter puts.
+
+### When two of your own workflow modules share a name
+
+The same name can collide without any other application being involved. Two of your workflow modules
+may declare the same message name, the same signal name, the same BPMN error code, the same escalation
+code or, where your BPMS scopes them, the same task definition, and under `use-prefix` that is
+harmless, because each name carries its own module id.
+Under `none` nothing is scoped, and under `by-adapter` with one `tenant-id` configured for the whole
+adapter every module lands in the same tenant: the BPMS then sees one name where you mean two, a
+message correlated for one module can reach a workflow of the other, and a signal broadcast reaches
+both.
+
+A shared task definition is the most expensive of these on a BPMS where a task definition is a job
+type a worker subscribes to cluster-wide, which Camunda 8's is: under `none` two modules end up with
+one job type, and the worker of one module fetches the jobs of the other. Two processes of ONE module
+sharing a task definition is not reported - by default their names differ by the process anyway, and
+where you switched `prefix-task-definitions-per-process` off you said so deliberately.
+
+VanillaBP reports that while the modules deploy, with a warning naming both modules, the name, the
+form the BPMS sees and the way out. It is a warning and not a boot failure, because both models stay
+as they are and two modules sharing a name can be a deliberate design - one module broadcasting a
+signal the other one catches. Under `by-adapter` the warning says one more thing: whether your BPMS
+really keeps the two modules apart is its own isolation, which VanillaBP does not see, so that line is
+a question and may be harmless. Several processes of ONE workflow module sharing a name is never
+reported: the scope of such a name is the module, and processes inside it are meant to share.
+
+### And the name a module deployed years ago
+
+A message name lives in the model, so a name you removed from your models is still there in the
+versions the BPMS holds, and nothing but those models records it. A job type of such a version is not
+even dormant: it is live for as long as workflows run on that version. While VanillaBP checks whether you
+still serve the older versions a BPMS holds, it reads those models anyway, so it reads their names too
+and holds them against what your modules declare today. A held version of the module which still uses
+the name is your own model carried forward and stays quiet. A held version of ANOTHER module carrying
+a name your current deployment uses is the warning, and it says how many workflows still run on that
+version, because that is what decides how urgent it is.
+
+Nobody can change a model the BPMS already holds, so the way out is on the side being deployed: rename
+there, or scope the modules apart. And there is one thing this cannot see: a workflow module your
+application no longer deploys at all is not asked about, so the names of its held versions stay
+invisible.
+
 ### Changing the mode later is a BPMS migration
 
 Switching a running application from `by-adapter` to `use-prefix` is not a configuration change: the identifiers

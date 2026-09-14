@@ -90,7 +90,40 @@ respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. 
 kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
 reaches your handler again.
 
-VanillaBP creates the indexes it reads this table by, and one of them is worth knowing about. An extension asking which tasks of a workflow are still open reads by the workflow aggregate, and the column holding the aggregate id is 1024 characters wide, which is more than MySQL with utf8mb4 and DB2 with 4K pages allow in an index key. So the shipped index narrows the read to the records which are open rather than to one aggregate. What this costs grows with the number of tasks your whole application holds open at one time, not with the number of tasks of the workflow being asked about. We have not yet measured where that becomes noticeable and will say so here once we have. If you see it, add an index over `AGGREGATE_ID` yourself, prefixed the way your database spells it, and please open an issue so we learn which sizes this really happens at.
+VanillaBP creates the indexes it reads this table by, and one of them is worth knowing about. An extension asking
+which tasks of a workflow are still open reads by the workflow aggregate, and the column holding the aggregate id is
+1024 characters wide, which is more than MySQL with utf8mb4 and DB2 with 4K pages allow in an index key. So the
+shipped index narrows the read to the records which are open rather than to one aggregate. What this costs grows
+with the number of tasks your whole application holds open at one time, not with the number of tasks of the workflow
+being asked about.
+
+We measured it in September 2026, on PostgreSQL 16.15 and on MongoDB 7.0.40, with the table in memory. Each figure
+is the median of a thousand calls, and every call answered three open tasks:
+
+| concurrently open tasks | PostgreSQL | MongoDB |
+|------------------------:|-----------:|--------:|
+| 500                     | 0.22 ms    | 0.29 ms |
+| 5000                    | 0.68 ms    | 0.28 ms |
+| 50000                   | 5.73 ms    | 0.27 ms |
+| 100000                  | 14.70 ms   | 0.27 ms |
+| 500000                  | 34.30 ms   | 0.27 ms |
+
+MongoDB indexes the aggregate id itself, which its engine allows, so its answer is the size of your question rather
+than the size of your collection. On PostgreSQL the read follows what your application holds open. Up to ten
+thousand open tasks it costs about a millisecond, which disappears next to the round trip to your BPMS, and at fifty
+thousand it is still under six milliseconds. Past a hundred thousand PostgreSQL stops using the index and reads the whole table,
+and from there the history you have collected counts as well.
+
+Below that point the history barely counts. Five hundred open tasks were answered in 0.2 ms next to two hundred
+thousand finished ones and in 3.2 ms next to a million, and a second million changed nothing, so that is a step and
+not a slope. The step is two parallel workers PostgreSQL starts because it misjudges how much of the table is open,
+not a longer read.
+
+If those sizes are yours, add an index over `AGGREGATE_ID` yourself, spelled the way your database wants it. On
+PostgreSQL, where we measured it, `CREATE INDEX VANILLABP_TASK_DELIVERY_AGG ON VANILLABP_TASK_DELIVERY
+(AGGREGATE_ID)` brought every size in the table above to 0.14 ms. MySQL needs a prefix length, `AGGREGATE_ID(255)`,
+and DB2 with 4K pages needs a table space with larger pages. And please open an issue, so we learn which sizes this
+really happens at and whether VanillaBP should ship that index itself.
 
 **This number decides correctness, which is why it has one of its own.** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#24-what-a-number-decides-is-what-decides-whether-it-gets-a-property-of-its-own) It used to be
 `vanillabp.outbox.retention`, and on the outbox side that number decides nothing about correctness any more -

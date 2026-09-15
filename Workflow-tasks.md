@@ -90,6 +90,14 @@ respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. 
 kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
 reaches your handler again.
 
+Which tasks such a read names is worth saying out loud, because the answer is not "all of them". The table holds
+the work your application was handed, so a task reaches it only where a `@WorkflowTask` method served it. A user task
+nobody wrote a method for is delivered and completed like any other, but it leaves no record and no read will name
+it. That is a valid way to model: an order like "set the machine to x" can be a real user task which no software can
+check and which changes nothing about the aggregate except that somebody did it, and the process and the task list
+carry it. If your extension has to name those as well, it has to ask the BPMS, which is the round trip this table
+exists to save.
+
 VanillaBP creates the indexes it reads this table by, and one of them is worth knowing about. An extension asking
 which tasks of a workflow are still open reads by the workflow aggregate, and the column holding the aggregate id is
 1024 characters wide, which is more than MySQL with utf8mb4 and DB2 with 4K pages allow in an index key. So the
@@ -189,9 +197,11 @@ adapter checks that before your transaction commits.
 
 How often the record answered is `vanillabp.task.elections.from.record`, see [observability](Observability#the-metrics).
 
-Applications which manage their database schema themselves need the two columns this uses, `TASK_ID` and
-`TASK_CLOSED_AT`, plus an index on the first: the changelog of `io.vanillabp:vanillabp-schema` ships them, and
-VanillaBP names them at startup where they are missing.
+Applications which manage their database schema themselves need the four columns this uses, `TASK_ID`,
+`TASK_CLOSED_AT`, `BPMN_ELEMENT_ID` and `WORKFLOW_ID`, plus an index on the first: the changelog of
+`io.vanillabp:vanillabp-schema` ships them, and VanillaBP names them at startup where they are missing. The last two
+say which element of the model a record belongs to and which workflow of the BPMS it ran in, which is what lets an
+extension show a task in its place in the model and follow it into the tooling of that BPMS.
 
 ### How long a delivery is remembered
 

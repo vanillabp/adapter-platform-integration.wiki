@@ -10,6 +10,8 @@ extension you will ever add.
 1. [Which of your methods an event reaches](#which-of-your-methods-an-event-reaches)<br>
    The rule when two of your methods could serve the same element, and the identity VanillaBP is
    moving to.
+1. [Methods for one version of your model](#methods-for-one-version-of-your-model)<br>
+   How to keep a method for an older model next to the one for the model you deploy today.
 1. [What the start says about them](#what-the-start-says-about-them)<br>
    The line to read when a method of yours is never called.
 1. [What an extension may do to your workflow aggregate](#what-an-extension-may-do-to-your-workflow-aggregate)<br>
@@ -51,7 +53,38 @@ definition is the one you will have to touch.
 A method which serves every element of a BPMN process is the fallback. It runs where none of the
 offered names is served by anybody, so it may stand next to methods for single elements and the
 specific one always wins. Two methods of yours naming the same element end the start of your
-application: which of them was meant cannot be guessed.
+application: which of them was meant cannot be guessed. The next section is the one case where two
+of them may stand there.
+
+## Methods for one version of your model
+
+An extension may let you name the versions of the BPMN process a method is for, the way
+[`@WorkflowTask(version = ...)`](Workflow-tasks#versions-of-a-process) lets you. You write the same
+specifications there, a version tag as well as a number:
+
+```java
+@UserTaskDetailsProvider(element = "Activity_Review", version = "<10")
+public void detailsOfTheOldReview(...)
+
+@UserTaskDetailsProvider(element = "Activity_Review", version = ">=10")
+public void detailsOfTheNewReview(...)
+```
+
+Both methods serve the same element and both may stand there, because the versions they name do not
+overlap. Overlapping ones end the start of your application and the message names both, since which
+of them was meant cannot be guessed. A method naming no version serves every version, so an
+application which knows one generation of its model writes nothing and nothing changes for it.
+
+Two things are worth knowing before you write a version there. The version the extension reports is
+the one your BPMS counts, so what you write is compared to that and not to a version you display
+somewhere. And an extension can only choose by a version it has: a Camunda 8 job carries the version
+of its process, a Camunda 7 process definition knows it, and an engine behind the Process-Engine-API
+reports a version tag only where it fills one. Where an extension reports no version, a method naming
+one can never run, and your start says so for each of them, naming the method and the extension. Then
+either the version goes off your method or the extension is the one to ask.
+
+Unlike a `@WorkflowTask` method, a method of an extension does not take the version of the
+`@BpmnProcess` of its class. It serves every version until it names one itself.
 
 ## What the start says about them
 

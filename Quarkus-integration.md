@@ -502,8 +502,8 @@ prioritized adapter's BPMS, exactly like on Spring Boot. Quarkus specifics:
   the BPMN files are indexed at build time because a packaged Quarkus application
   cannot scan patterns like `**/*.bpmn` at runtime. A `file:` location fails the
   startup with a guiding message.
-- In dev mode changes to existing BPMN files trigger a hot reload; **adding a new**
-  BPMN file requires a restart.
+- In dev mode a change to a BPMN file triggers a hot reload, and so does a new BPMN file
+  you add while the application runs.
 - Workflow processing starts before the application serves traffic (Quarkus'
   `StartupEvent`), whereas Spring Boot starts it once the application is fully ready
   (`ApplicationReadyEvent`). On graceful shutdown both platforms stop workflow

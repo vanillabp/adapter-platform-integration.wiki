@@ -566,6 +566,12 @@ version nobody reported lies within `1-3` cannot be answered, and deciding it by
 reflected in would differ between two starts of the same application. An adapter which cannot report a version is
 still a complete adapter; combining it with version ranges is what does not work.
 
+A BPMS which keeps no catalog of its versions says so while your application starts, and the start then names the
+methods a delivery of that BPMS can never reach. On the Process-Engine-API that is every method whose `version` is a
+number or a range: the tag of the current task is all a delivery carries, so `version = "release-2024"` still works
+and `version = ">2"` never does. You get one warning per BPMN process, naming the methods, and your application keeps
+running. A method named there can be the right one on another BPMS of your `prioritized-adapters`, and it runs there.
+
 ### The versions your BPMS still holds
 
 Your BPMS keeps every version of a process it was ever given, and workflows keep running on them, while your

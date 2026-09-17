@@ -451,6 +451,14 @@ built-in one.
 
 Nothing to change in your code, but worth knowing before you go live.
 
+- **A workflow whose aggregate shares everything does not start.** This is the one item here which stops your
+  first boot. Version 1 had no sync model and the embedded Camunda 7 engine read the aggregate live, so an
+  application which never annotated anything now hands every attribute to the BPMS. Either say what the models
+  need, with `@NoSyncWithBPMS` on the class and `@SyncWithBPMS` on the attributes an expression reads, or allow it
+  per workflow with
+  `vanillabp.workflow-modules.<module>.workflows.<process>.allow-full-sync-with-bpms: true`. The permission is not
+  inherited, so it is written at every workflow it applies to
+  (see [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)).
 - **An application can learn that a workflow ended.** Version 1 offered nothing for it, so applications modelled a
   service task in front of every end event. `@WorkflowEnded` replaces that
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is

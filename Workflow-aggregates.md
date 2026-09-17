@@ -329,6 +329,25 @@ and what it costs to ignore this is measurable, in the coin each BPMS charges in
 with every command, so a large aggregate is paid for on every task, and an embedded Camunda 7 needs a
 [serialization format](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#what-reaches-the-engine) configured before a nested value can be written at all.
 
+**An aggregate which shares everything has to say so.** VanillaBP does not start a workflow whose aggregate
+holds nothing back. The message names the workflow, the aggregate and the attributes which travel, and it leaves
+you the two ways above: annotate what the models need, or allow the full sync for that workflow.
+
+```yaml
+vanillabp:
+  workflow-modules:
+    my-module:
+      workflows:
+        MyProcess:
+          allow-full-sync-with-bpms: true
+```
+
+The permission belongs to the workflow and is not inherited. The same line at a workflow module, at the
+application or in an adapter section is refused with a message saying where it goes, because a permission from
+above would silently cover the next workflow somebody adds. An aggregate holding nothing but its ID needs no
+permission: that value reaches the BPMS in any case. A secondary BPMN process is covered by the permission of the
+process it belongs to. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#66-sharing-a-whole-workflow-aggregate-is-allowed-at-the-workflow-and-nowhere-else)
+
 To minimize the data stored in the BPMS and to decouple your BPMN model from your software as far as possible, synchronize only what is actually required. VanillaBP provides the annotations `@SyncWithBPMS` and `@NoSyncWithBPMS` for that:
 
 ```java

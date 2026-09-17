@@ -194,15 +194,19 @@ Configuration files are searched in several classpath locations. In a single-mod
 The following locations are searched (shown for `loan-approval.yaml`):
 
 1. `loan-approval.yaml` — classpath root
+1. `config/loan-approval.yaml` — config directory
 1. `loan-approval/loan-approval.yaml` — workflow module subdirectory
+1. `loan-approval/config/loan-approval.yaml` — config inside workflow module subdirectory
 
 The same applies to `.properties` files and profile-specific variants.
 
-Those two are the whole list. A `config` directory is not read, neither `config/loan-approval.yaml`
-nor `loan-approval/config/loan-approval.yaml`. Spring Boot reads both of them, the way it reads a
-`config` directory for its own `application.yaml`, so a workflow module built there can arrive
-here with its file in a place this extension never looks at. The application names such a file
-when it starts and says where it belongs, which is the same path one directory up.
+Those four are styles and none of them ranks above another, so the same file may lie in
+exactly one of them. A workflow module which ships `loan-approval.yaml` at the classpath root
+and in `config` ends the boot, with a message naming both places and asking for one of them to
+go. A ranking would leave you with a setting whose file you cannot see from the outside.
+
+Quarkus and Spring Boot read the same four places, so a workflow module keeps its style
+whichever platform it runs on.
 
 A profile-specific file needs the file without the profile next to it. Quarkus reads
 `loan-approval-prod.yaml` only where `loan-approval.yaml` lies in the same directory of the same

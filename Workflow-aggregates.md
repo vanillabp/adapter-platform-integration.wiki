@@ -422,6 +422,7 @@ The BPMS is then given a data structure along these lines:
   between the commit and that command leaves your aggregate ahead of what the BPMS knows until the outbox repeats
   the command. That window does not exist on Camunda 7, and it is the reason the [comparison](Choosing-a-BPMS)
   carries the row.
+- **An attribute a gateway reads means what it means at the sync point**, not at the moment your code wrote it. An attribute your application writes when it decides something says the same thing an hour later, and a gateway reading it takes the branch you meant. An attribute computed from data somebody else keeps changing says whatever it says at the next sync point, and the branch follows that. Both are legitimate; which one an attribute is belongs in the aggregate, not in the model.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
 
 ### Telling the BPMS that the aggregate changed

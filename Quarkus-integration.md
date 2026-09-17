@@ -334,8 +334,8 @@ runtime:
 ```
 
 A table name you configured is a changelog property, so a renamed table needs no fork of the
-changelog: set `vanillabp.outbox.table` respectively `vanillabp.delivery.table` as a changelog
-parameter.
+changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table` respectively
+`vanillabp.payload.table` as a changelog parameter.
 
 The changelog carries the indexes as well, and they are not decoration. The poller asks its store on
 every wake-up when the earliest entry it owes something to is due, and without an index that question

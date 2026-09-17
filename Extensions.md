@@ -18,6 +18,8 @@ extension you will ever add.
    The one thing worth knowing before you let a handler write.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
    The order VanillaBP promises, and the order it deliberately does not.
+1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
+   The outbox of VanillaBP is yours too, and it carries a payload if you need one.
 
 ## Methods of yours which belong to an extension
 
@@ -141,3 +143,34 @@ claim: a relative hook needs no agreement between two extensions, and a number d
 If two extensions have a handler for the same event and both let the aggregate be saved, the order
 is not the only thing you do not get. That pair is in
 [Two writers on one aggregate](Workflow-aggregates#two-extensions-against-each-other).
+
+## If you are building an extension: work for after the commit
+
+Something your extension has to send somewhere else does not belong in the transaction your
+handler runs in. The remote call may succeed while the transaction rolls back, and then you have
+reported something which never happened. VanillaBP has a transaction outbox for exactly that, and
+an extension uses the same one the platform uses for its own two-phase calls.
+
+You register an operation of your own, with a name carrying your namespace
+(`my-extension:NOTIFY`), and you get its calls back in a handler of yours after the transaction
+committed. The store writes the entry in the caller's transaction, so the entry exists if and only
+if the work it belongs to was committed, and it retries your handler until it succeeds.
+
+A call carries identifiers: the workflow module, the BPMN process, the workflow aggregate and the
+arguments you put on it. Where you need the state your extension saw at the moment it planned the
+call - because the receiver wants that state and not the one an hour later - pass it as a payload:
+
+```java
+PhaseTwoCall.of(MY_OPERATION, workflowModuleId, bpmnProcessId, aggregateId, null, args, bytes);
+```
+
+The bytes are yours. VanillaBP stores them, hands them back to your handler unchanged and reads
+nothing in them, so the format is a matter between you and whoever receives them. A payload is at
+most one mebibyte, the same limit on every store, so an application does not discover a narrower
+one by moving from one database to another.
+
+The bytes do not travel in the outbox entry itself. They lie in a store of their own next to it,
+written in the same transaction, and the entry names them. What that costs is one read per dispatch
+attempt of a call which carries a payload, and nothing for a call which carries none: such a call
+writes no row either, and an application whose extensions never pass one keeps a payload store
+which stays empty. The bytes are removed when the entry was dispatched.

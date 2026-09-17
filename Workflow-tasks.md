@@ -269,7 +269,7 @@ Beside the workflow aggregate (matched by type, no annotation) these parameter a
 
 | Annotation | Type | Value |
 |---|---|---|
-| `@TaskParam("name")` | any | a local variable mapped in the BPMN (input mapping) |
+| `@TaskParam("name")` | see [below](#what-a-taskparam-may-be-declared-as) | a local variable mapped in the BPMN (input mapping) |
 | `@TaskId` | `String` | the BPMS-side ID of this task instance |
 | `@TaskEvent` | `TaskEvent.Event` | the event processed (`CREATED` on delivery, `CANCELED` when the open task's activity is canceled, see below) |
 | `@MultiInstanceIndex("element")` | `int` | the current index of the multi-instance iteration |
@@ -297,6 +297,14 @@ well.
 The resolver named by `@MultiInstanceElement(resolverBean = MyResolver.class)` is a component of your application (a Spring bean, a CDI bean) which nothing injects: VanillaBP asks the container for it while the task runs. That is all you have to do, on both platforms - on Quarkus the build keeps such a bean although nothing injects it, and it says while building when the class is no bean at all.
 
 A method declaring a `@TaskId` parameter is an **asynchronous task**: it is *not* completed when the method returns. Complete it later via `ProcessService#completeTask(...)` using that ID. [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#7-an-asynchronous-task-is-a-task-which-keeps-its-id)
+
+### What a `@TaskParam` may be declared as
+
+Declare the type your value has, and VanillaBP converts what the BPMS reported into it. A number reaches any other number type as long as the value survives the trip, and a value which would not survive ends the task with a message instead of arriving wrong. A text the BPMS carries reaches an enum as the name of its constant, and it reaches a `UUID`, a `java.time` value, a `java.util.Date` or a `java.util.TimeZone` as the value that text stands for. Those are the same texts your workflow aggregate is shared as, so a handler reads back what the aggregate wrote.
+
+The list of types is a selection rather than a promise about the JDK, and a type you miss is worth an issue. Which types are carried, what text each of them travels as and which ones are refused is the section [What a `@TaskParam` may be declared as](https://github.com/vanillabp/adapter-platform-integration/blob/main/migration-adapter/README.md#what-a-taskparam-may-be-declared-as-valueconversion) of the migration adapter.
+
+Where nothing in that list fits, declare a `String` and read the text in your own code. A type of your own is refused: a BPMS carries plain values, and what one of your types means is yours to build.
 
 ## Completing and canceling asynchronous tasks
 

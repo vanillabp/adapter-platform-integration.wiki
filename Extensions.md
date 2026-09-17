@@ -19,7 +19,8 @@ extension you will ever add.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
    The order VanillaBP promises, and the order it deliberately does not.
 1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
-   The outbox of VanillaBP is yours too, and it carries a payload if you need one.
+   The outbox of VanillaBP is yours too, it carries a payload if you need one, and the
+   youngest call may replace the one still waiting.
 
 ## Methods of yours which belong to an extension
 
@@ -174,3 +175,42 @@ written in the same transaction, and the entry names them. What that costs is on
 attempt of a call which carries a payload, and nothing for a call which carries none: such a call
 writes no row either, and an application whose extensions never pass one keeps a payload store
 which stays empty. The bytes are removed when the entry was dispatched.
+
+### A younger call takes the place of one still waiting
+
+Two calls of one operation and one workflow collide while the first one waits for its dispatch,
+and the outbox collapses them into one. Which of the two survives is yours to choose.
+
+By default the one planned first survives, and the second `schedule` answers `false`. That is
+right for a call which only names an operation, because the dispatch reads whatever it needs
+when it runs.
+
+It is wrong for a call carrying a payload, because a payload is a state and the older entry
+holds the older state. Say so, and the youngest call takes the waiting entry's place instead:
+
+```java
+outbox.scheduleReplacingWhatIsStillWaiting(
+    PhaseTwoCall.of(MY_OPERATION, workflowModuleId, bpmnProcessId, aggregateId, null, args, bytes)
+        .replacingWhatIsStillWaiting());
+```
+
+The waiting entry keeps its key and gets your younger call, payload and all, in the transaction
+you plan it in. The bytes of the call it replaced go with it, so the store holds one payload per
+waiting entry however often you report. If your receiver stands for ten minutes, the user gets
+one message per workflow afterwards and not ten.
+
+One entry is not replaced: the one a dispatch has already taken for itself. That one runs to its
+end and your younger call becomes an entry of its own, so your handler is called twice and the
+second call carries the younger state. There is no way around it, because the dispatch may have
+reached your receiver already, and taking the work away from it would be a report nobody sent.
+Where two reports of one state are one too many for your receiver, keep the younger by its
+timestamp.
+
+The operations VanillaBP owns cannot ask for this. They write to the BPMS and read what they
+need when they run, so a younger call has nothing to bring along for them. Trying it on one of
+them is refused where you try it, with a message saying why.
+
+An outbox store of your own has to learn this. Implement
+`PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting`, and never replace an entry a dispatch has
+taken. A store which does not implement it keeps the older state and writes a warning naming
+itself, so you find out from the log rather than from a report which is quietly out of date.

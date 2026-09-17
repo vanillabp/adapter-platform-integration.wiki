@@ -19,7 +19,7 @@ extension you will ever add.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
    The order VanillaBP promises, and the order it deliberately does not.
 1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
-   The outbox of VanillaBP is yours too, and it carries a payload if you need one.
+   The outbox of VanillaBP is yours too, and it has two ways of carrying the state you saw.
 
 ## Methods of yours which belong to an extension
 
@@ -174,3 +174,37 @@ written in the same transaction, and the entry names them. What that costs is on
 attempt of a call which carries a payload, and nothing for a call which carries none: such a call
 writes no row either, and an application whose extensions never pass one keeps a payload store
 which stays empty. The bytes are removed when the entry was dispatched.
+
+### The other way: the aggregate as it was
+
+A payload is exact and it costs space. Where the state you want to report is large, or expensive
+to build, there is a second way, and it needs no bytes: ask to see the workflow aggregate as it
+was when you planned the call.
+
+```java
+var auditingId = context.getAuditingId(workflowAggregate);   // while your transaction is open
+outbox.schedule(
+    PhaseTwoCall.of(MY_OPERATION, workflowModuleId, bpmnProcessId, aggregateId, null, args)
+        .askingForTheStateOfTheEvent(auditingId));
+```
+
+```java
+// in your handler, when the call is dispatched
+var asItWas = context.loadWorkflowAggregate(call.workflowAggregateId(), call.auditingId());
+```
+
+This works where the application keeps a history of its aggregates and says so, through the two
+auditing methods of
+[its persistence](Workflow-aggregates#aggregate-persistence). In an application which keeps
+none, `getAuditingId` answers `null`, a call carrying `null` asks for nothing, and your handler
+is served the aggregate as it is at that moment. So you may always ask, and what you get is the
+best the application can give.
+
+Where the state was there and is gone, because the auditing cleaned it up while your entry
+waited, VanillaBP loads the current one and writes a warning naming the aggregate and the id.
+Your report goes out with newer values rather than not at all.
+
+Asking costs nothing when nobody asks: a call without an auditing id reads no history, which is
+what keeps this affordable in an application whose entries are of both kinds. And the operations
+VanillaBP owns cannot ask at all - they write to the BPMS, and the BPMS hears what the aggregate
+says now. Trying it on one of them is refused where you try it, with a message saying why.

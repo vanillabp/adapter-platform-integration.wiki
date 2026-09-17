@@ -198,6 +198,12 @@ The following locations are searched (shown for `loan-approval.yaml`):
 
 The same applies to `.properties` files and profile-specific variants.
 
+Those two are the whole list. A `config` directory is not read, neither `config/loan-approval.yaml`
+nor `loan-approval/config/loan-approval.yaml`. Spring Boot reads both of them, the way it reads a
+`config` directory for its own `application.yaml`, so a workflow module built there can arrive
+here with its file in a place this extension never looks at. The application names such a file
+when it starts and says where it belongs, which is the same path one directory up.
+
 A profile-specific file needs the file without the profile next to it. Quarkus reads
 `loan-approval-prod.yaml` only where `loan-approval.yaml` lies in the same directory of the same
 jar, so a workflow module which ships the first one alone ships settings nobody reads. The

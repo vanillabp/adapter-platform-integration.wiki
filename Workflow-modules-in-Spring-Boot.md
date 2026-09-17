@@ -174,6 +174,14 @@ The following locations are searched (shown for `loan-approval.yaml`):
 
 The same applies to `.properties` files and profile-specific variants.
 
+The two `config` locations are read here and nowhere on Quarkus, which searches the classpath
+root and the subdirectory named after the workflow module and nothing else. A workflow module is
+a library and the platform it ends up on is not always the one it was built on, so a file in a
+`config` directory arrives there where nobody reads it. The boot names such a file of yours
+together with the place it belongs at, which is the same path one directory up. Moving it there
+makes the module work on both platforms, see
+[workflow modules in Quarkus](Workflow-modules-in-Quarkus#file-locations).
+
 A profile-specific file is read here on its own, `loan-approval-prod.yaml` without
 `loan-approval.yaml` included. Quarkus is stricter and reads it only where the file without the
 profile lies next to it, so a workflow module meant for both platforms ships that file as well,

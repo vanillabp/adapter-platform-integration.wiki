@@ -198,6 +198,13 @@ The following locations are searched (shown for `loan-approval.yaml`):
 
 The same applies to `.properties` files and profile-specific variants.
 
+A profile-specific file needs the file without the profile next to it. Quarkus reads
+`loan-approval-prod.yaml` only where `loan-approval.yaml` lies in the same directory of the same
+jar, so a workflow module which ships the first one alone ships settings nobody reads. The
+application names such a file when it starts, and an empty `loan-approval.yaml` next to it is
+enough to fix it. Spring Boot reads the file on its own, which is why a module built there can
+arrive here with the file missing.
+
 #### Priority
 
 Within the workflow module those properties are read like any other, and a workflow module ships defaults: whatever the application configures wins, whichever file it uses. Quarkus orders its config sources by an *ordinal*, and the module's files sit below every file of the application (highest priority first):

@@ -174,6 +174,12 @@ The following locations are searched (shown for `loan-approval.yaml`):
 
 The same applies to `.properties` files and profile-specific variants.
 
+A profile-specific file is read here on its own, `loan-approval-prod.yaml` without
+`loan-approval.yaml` included. Quarkus is stricter and reads it only where the file without the
+profile lies next to it, so a workflow module meant for both platforms ships that file as well,
+and an empty one is enough. The boot names a file of yours which a Quarkus application would
+skip, see [workflow modules in Quarkus](Workflow-modules-in-Quarkus#file-locations).
+
 #### Priority
 
 Within the workflow module those properties are read like any other, and a workflow module ships defaults: whatever the application configures wins, whichever file it uses. This is the resulting order (highest priority first):

@@ -4,6 +4,8 @@ A workflow is started in one of two ways, and they differ in who owns the workfl
    The common case: you build the workflow aggregate and hand it over.
 1. [The BPMS starts it](#the-bpms-starts-it)<br>
    A timer, signal or conditional start event fires and VanillaBP builds the aggregate, with or without your help.
+1. [A workflow started past VanillaBP](#a-workflow-started-past-vanillabp)<br>
+   What the business key of your BPMS has to carry, and what happens when it says something else.
 1. [When a workflow ends](#when-a-workflow-ends)<br>
    How your application learns that a workflow finished, and what each BPMS can report about it.
 
@@ -86,6 +88,41 @@ Message start events are not part of this: those are triggered through `startWor
 
 `@WorkflowStartedByBpms(version = ...)` picks the method by the version of the deployed process definition the BPMS started the workflow from, exactly like [`@WorkflowTask(version = ...)`](Workflow-tasks#versions-of-a-process) picks the method serving a task: numbers, ranges and version tags, with overlapping specifications reported when the application starts. A workflow the BPMS starts on its own is created from the version the BPMS decided to use, so the same rule applies without an exception. The same is true for `@WorkflowEnded(version = ...)`. Both take the range of their [`@BpmnProcess`](Workflow-tasks#one-class-per-generation-of-the-model) where they name none themselves, so a class bound to one generation of a model does not repeat the range on its start and end methods either.
 
+
+## A workflow started past VanillaBP
+
+Both ways above end with VanillaBP knowing the workflow aggregate and its ID. A process can also
+come into being without either of them: somebody calls the API of your BPMS, a test fixture creates
+an instance, an older integration still starts the process the way it always did.
+
+VanillaBP names a workflow by its workflow aggregate and by nothing else. Where that name lives
+differs by BPMS, and that decides what can go wrong.
+
+Camunda 7 keeps a business key, and VanillaBP writes the aggregate's ID into it. The key is the
+only name the instance carries, so nothing can contradict it. A workflow somebody else started
+carries the key that somebody chose, VanillaBP reads it as an aggregate's ID, and there is no
+aggregate of that name. The workflow runs until its first task reaches your application, and that
+delivery fails saying which ID it could not find.
+
+Camunda 8 carries the ID in a process variable. A cluster before 8.10 has no business key at all,
+so again there is only one name. Cluster 8.10 is the first with a business id on an instance, which
+means an instance can hold two names from then on.
+
+Where a BPMS hands VanillaBP a business key AND the aggregate's ID, and the two say different
+things, VanillaBP refuses to work on that workflow. The first task it is handed fails with a
+message naming both values, the workflow module, the BPMN process and the instance in your BPMS.
+Your BPMS then does what it does with any failing task: Camunda 7 and Camunda 8 retry the job and
+raise an incident once the attempts are used up.
+
+There are two ways out, and the message names both. Start the workflow through the `ProcessService`,
+which is the answer wherever the application can reach it. Or, where another system has to start
+it, have that system write the workflow aggregate's ID into the business key.
+
+A workflow which carries **no** business key is not affected. An empty key says nothing, so it
+cannot contradict anything. The same holds the other way round: a workflow you took over when you
+upgraded from VanillaBP 1 on Camunda 7 carries a business key and no process variables at all,
+because version 1 let the model read the aggregate directly. There is nothing to compare the key
+against, so nothing is refused and your migrated workflows keep running.
 
 ## When a workflow ends
 

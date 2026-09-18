@@ -129,7 +129,7 @@ That module is the part of VanillaBP which knows about all configured adapters a
 
 ## What is documented in the adapter's wiki?
 
-Two things, both of which only that adapter can tell you. Everything else, the behavior which is
+Three things, each of which only that adapter can tell you. Everything else, the behavior which is
 identical on every BPMS, is described here in this wiki and not repeated per adapter.
 
 Its *Configuration* page carries the dependencies to add, the minimal configuration and the adapter's
@@ -137,6 +137,11 @@ own keys below `vanillabp.adapters.<id>.*` (and, where a key varies by scope, be
 workflow and task, see [Configure the adapters](Spring-Boot-integration#configure-the-adapters)). It
 also says what your BPMN model has to look like for that BPMS: which attribute names a task definition,
 what a message event needs, and what of the workflow aggregate reaches the BPMS.
+
+Its *What becomes of a shared value* page answers what that BPMS does to the values your aggregate
+shares once VanillaBP has flattened them: which of them it stores as itself, what the rest needs, how
+your application influences that and what it costs to say nothing. Every adapter wiki asks those four
+questions in the same order, so two BPMS can be read side by side.
 
 Its *Deviations* page lists where that adapter does not deliver what this wiki promises, one sentence
 each, with an outlook where there is one. The reasoning behind a deviation lives in the adapter

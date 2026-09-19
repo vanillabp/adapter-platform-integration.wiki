@@ -95,6 +95,14 @@ ready to serve its workflows.
   a warning).
 - If **no** adapter knows the subject, a guiding exception explains the likely
   causes (`TaskNotFoundException` / `WorkflowNotFoundException`). [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#4-an-adapter-answers-the-election-only-for-its-own-scope)
+- Where VanillaBP knows what the BPMS calls the workflow, it passes that id along with
+  the question on the paths which have to wait for an answer. It is a shortcut and never
+  the answer: an adapter may use it to say "yes" earlier than its read model can, and it
+  may never read "the engine does not know this key" as "the workflow is unknown to me",
+  because an engine forgets a workflow the moment it ends and only "unknown" sends the
+  next operation to another BPMS. Nothing new is asked of any BPMS for the id: it comes
+  out of the record VanillaBP wrote when a task of that workflow was delivered, and out
+  of the election cache.
 
 ### Adapters which can only guess
 

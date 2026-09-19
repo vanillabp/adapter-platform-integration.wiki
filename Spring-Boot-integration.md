@@ -337,7 +337,7 @@ every wake-up when the earliest entry it owes something to is due, and without a
 reads the whole table: measured on PostgreSQL 16 with 200000 rows, 11 to 18 ms against 0.05 ms, and
 the first number grows with the table while the second does not. The outbox gets two of them, because
 its two questions filter the same status and order by different moments, and the delivery table gets
-one for what its retention deletes by. An application which applied an earlier version of the
+one for what its retention deletes by plus the ones its reads need. An application which applied an earlier version of the
 changelog picks them up from the changeset of the version which added them. An application whose
 tables VanillaBP created is told at startup which index is missing and which statement adds it,
 because creating an index on a large table is a decision with a lock on it rather than something a

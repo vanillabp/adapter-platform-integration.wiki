@@ -198,10 +198,13 @@ adapter checks that before your transaction commits.
 How often the record answered is `vanillabp.task.elections.from.record`, see [observability](Observability#the-metrics).
 
 Applications which manage their database schema themselves need the four columns this uses, `TASK_ID`,
-`TASK_CLOSED_AT`, `BPMN_ELEMENT_ID` and `WORKFLOW_ID`, plus an index on the first: the changelog of
-`io.vanillabp:vanillabp-schema` ships them, and VanillaBP names them at startup where they are missing. The last two
-say which element of the model a record belongs to and which workflow of the BPMS it ran in, which is what lets an
-extension show a task in its place in the model and follow it into the tooling of that BPMS.
+`TASK_CLOSED_AT`, `BPMN_ELEMENT_ID` and `WORKFLOW_ID`, plus an index on `TASK_ID` and one on `WORKFLOW_ID`: the
+changelog of `io.vanillabp:vanillabp-schema` ships them, and VanillaBP names them at startup where they are missing.
+`BPMN_ELEMENT_ID` says which element of the model a record belongs to, which is what lets an extension show a task in
+its place in the model. `WORKFLOW_ID` says which workflow of the BPMS it ran in: it lets you follow a task into the
+tooling of that engine, and VanillaBP reads the open tasks of one workflow by it whenever a job of that workflow
+arrives. That read happens per job rather than per screen, which is why this column carries an index and the
+aggregate's id does not.
 
 ### How long a delivery is remembered
 
@@ -315,7 +318,27 @@ Business code completes an open asynchronous task with `processService.completeT
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
 - **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe. VanillaBP writes into the record that it completed the task, so the second call is answered from there, with the same warning and without asking a BPMS.
 
-`@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations. Whether cancellations can be delivered is BPMS-specific (see below).
+`@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations.
+
+**When the event arrives.** An embedded engine such as Camunda 7 reports the cancellation of each element itself, out of the transaction which cancels it, so your method is called the moment the workflow moves on. A remote BPMS usually cannot say that, and VanillaBP works the cancellation out instead. Two moments do it:
+
+- **the workflow ended.** VanillaBP knows every task of that workflow which your application still owes an answer for, and a workflow which ended owes none. All of them reach your method as `CANCELED`, and then your `@WorkflowEnded` method runs. Which kind of end it was plays no part: a terminate end event ends a Camunda 8 instance as *completed* while taking an open task with it.
+- **the next job of that workflow.** Whenever the BPMS hands your application a job, VanillaBP asks it about the other tasks it believes are open in the same workflow and reports the ones the engine does not have any more. Ten per wake-up, oldest first; the rest wait for the next one.
+
+What that does not catch: a workflow which walks into a timer or a message wait after the boundary event produces no job, so nothing wakes your application up and the cancellation waits. It arrives at the next job of that workflow, at the end of the workflow, or at your next call naming the task, whichever comes first.
+
+Whatever reports the cancellation, VanillaBP writes into the record of that task that it is over, so nothing reports it twice and nothing keeps showing it as waiting.
+
+The check is on by default and only affects methods which asked for the event. Switch it off where you do not want the new calls:
+
+```yaml
+vanillabp:
+  delivery:
+    check-open-tasks-on-delivery: false   # default: true
+    max-open-tasks-checked: 10            # the default: probes per job of one workflow
+```
+
+Both are overridable per workflow module, per workflow and per task, the way `max-task-age` is. A method which reads a `@TaskParam` or a multi-instance value gets those values as `null` in a cancellation VanillaBP worked out itself, because the element is gone by then - your application is told at startup which of its methods that is.
 
 ## An open task and how old it is
 
@@ -464,8 +487,8 @@ VanillaBP names both while the application starts, with the method and the class
 
 ## BPMS specifics
 
-How a BPMN task names its task definition, how tasks are delivered and retried, and whether cancellations can be
-delivered at all is a property of the BPMS. Each [adapter](BPMS-adapters) documents it on its own *Configuration*
+How a BPMN task names its task definition, how tasks are delivered and retried, and whether the BPMS reports a
+cancellation itself or VanillaBP has to work it out is a property of the BPMS. Each [adapter](BPMS-adapters) documents it on its own *Configuration*
 page, and what it cannot deliver on its *Deviations* page:
 
 1. *Camunda 7* — [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)

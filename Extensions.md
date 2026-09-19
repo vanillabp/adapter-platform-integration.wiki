@@ -16,6 +16,8 @@ extension you will ever add.
    The line to read when a method of yours is never called.
 1. [What an extension may do to your workflow aggregate](#what-an-extension-may-do-to-your-workflow-aggregate)<br>
    The one thing worth knowing before you let a handler write.
+1. [If you are building an extension: which BPMS holds this workflow](#if-you-are-building-an-extension-which-bpms-holds-this-workflow)<br>
+   The question to ask before you talk to a BPMS, and what the answer carries.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
    The order VanillaBP promises, and the order it deliberately does not.
 1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
@@ -116,6 +118,31 @@ shows the ways out.
 
 An extension whose handlers never write can say so, and then there is no warning and nothing is
 saved. So a warning you do read is about an extension which may really write.
+
+## If you are building an extension: which BPMS holds this workflow
+
+Ask before you talk to a BPMS about a running workflow. During a
+[migration](BPMS-migration) the answer changes per workflow, so addressing the first-priority
+adapter would be wrong for every workflow which has already moved. Both platforms give you a
+`WorkflowElection` bean, and it runs the same election every operation of VanillaBP runs.
+
+`adapterIdOfWorkflow` answers which adapter holds the workflow. `locationOfWorkflow` answers the
+same plus the BPMS' own id of that workflow, because both stand in the same row: VanillaBP writes
+a record for every task delivery and keeps the workflow id next to the adapter id. `null` as the
+workflow id means nobody knew one, which is a regular answer.
+
+Write that id into your own records, print it beside ours, and hand it back to VanillaBP later.
+Do not send commands to the engine with it: the shape of that id belongs to the adapter, and an
+extension talking to a cluster behind the adapter's back is outside everything VanillaBP
+promises. And do not read a non-null id as "this workflow is still running" - the record is
+history, the election is the answer about now.
+
+What to know before you call either of them is the waiting. Where a hint says an adapter holds
+the workflow and that adapter's read model has not caught up, the election waits that adapter's
+window out, because nobody repeats the question for an extension. On a Camunda 8 cluster that
+window is ten seconds, and an extension which asks this from inside a transaction of the
+application holds that transaction, its database connection and its locks for as long as the
+wait lasts.
 
 ## If you are building an extension: what runs when
 

@@ -41,7 +41,7 @@ Nothing here is a recommendation. Picking one and moving to another later is wha
 | What correlating checks before your commit | that an execution waits for that message | that a deployed model declares the message name | nothing |
 | Conditional events | yes, and a pushed aggregate re-evaluates them | do not exist in Camunda 8 | whatever the engine behind the API offers |
 | A workflow the BPMS starts itself | yes, timer, signal and conditional start events | yes, timer and signal start events | refused while deploying |
-| The end of a workflow | reported as `COMPLETED` or `TERMINATED` | reported as `COMPLETED` only | not reported |
+| The end of a workflow | reported as `COMPLETED` or `CANCELED` | reported as `COMPLETED`, and as `CANCELED` from release line 8.10 on | not reported |
 | Viewing a workflow | the engine's repository and history | the query API for the history, the definitions this deployment brought for the current version | what this boot deployed, without history |
 | Version ranges of `@WorkflowTask` | numbers and version tags | numbers and version tags | tags only, and only of the task at hand |
 | Two adapter ids of that type | an own datasource, or a `table-prefix` whose tables exist already | an own cluster, or one cluster at the price of a search per elected task | refused |

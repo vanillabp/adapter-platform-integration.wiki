@@ -36,7 +36,7 @@ no reason to know about.
 |---|---|---|
 | `AggregatePersistenceAware<A>` | loading and saving an aggregate in a persistence VanillaBP does not know, an event store or a ledger for instance | [Workflow aggregates](Workflow-aggregates#aggregate-persistence) |
 | `TransactionRunner`, `TransactionRunnerAware<A>` | the unit of work VanillaBP wraps around everything it does with one aggregate, where the platform's transaction does not reach the store | [Workflow aggregates](Workflow-aggregates#aggregate-persistence) |
-| `PhaseTwoOutbox`, `PhaseTwoOutboxAware<A>` | the store carrying a planned BPMS call across your commit, if you have outbox infrastructure already | [Spring Boot](Spring-Boot-integration#configure-the-transaction-outbox), [Quarkus](Quarkus-integration#configure-the-transaction-outbox) |
+| `PhaseTwoOutbox`, `PhaseTwoOutboxAware<A>` | the store carrying work planned for after your commit, a call to a BPMS as much as an extension's own operation, if you have outbox infrastructure already | [Spring Boot](Spring-Boot-integration#configure-the-transaction-outbox), [Quarkus](Quarkus-integration#configure-the-transaction-outbox) |
 | `TaskDeliveryLog`, `TaskDeliveryLogAware<A>` | the record which keeps a redelivered task from running your handler twice | [Workflow tasks](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again) |
 | `WorkflowAdapterCache` | remembering which BPMS holds a workflow, in a cache your cluster shares | [BPMS migration](BPMS-migration#the-election-cache) |
 

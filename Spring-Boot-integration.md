@@ -67,6 +67,8 @@ Two things are worth knowing about it:
 
 Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local transaction as the workflow aggregate and processed reliably after the commit, even if the application crashes and is restarted in between.
 
+Phase two is a moment, not a kind of call: phase one is your transaction and phase two is everything which runs after its commit. A call to a BPMS is one kind of phase-two work, and an operation an [extension](Extensions) registered for itself is another. Both are written into the same outbox, in the same transaction, and both run once it committed.
+
 The **embedded** engine Camunda 7 uses the same path, although it could join your transaction: an operation which loses a concurrency conflict cannot be repeated inside the caller's transaction, and repeating only the engine part would advance the workflow while your data rolls back. An application on Camunda 7 therefore needs an outbox as well (see the [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)).
 
 This works out of the box:

@@ -177,7 +177,10 @@ is not the only thing you do not get. That pair is in
 Something your extension has to send somewhere else does not belong in the transaction your
 handler runs in. The remote call may succeed while the transaction rolls back, and then you have
 reported something which never happened. VanillaBP has a transaction outbox for exactly that, and
-an extension uses the same one the platform uses for its own two-phase calls.
+an extension uses the same one the platform uses for its own two-phase calls. Phase one is the
+transaction your handler runs in and phase two is the moment after its commit, so the names say
+when work runs and not who runs it: a call to a BPMS is one kind of phase-two work and your own
+operation is another.
 
 You register an operation of your own, with a name carrying your namespace
 (`my-extension:NOTIFY`), and you get its calls back in a handler of yours after the transaction

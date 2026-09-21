@@ -63,9 +63,10 @@ and read `vanillabp.outbox.pending` next to it to see how much is behind that ol
 `vanillabp.outbox.dispatch.lag` answers the other half of the same question: how long the entries which did go out
 had waited. A rising lag next to a flat backlog is an outbox which still works and has become slower.
 
-One store publishes no age: gruelbox, the default on Spring Boot with JPA. Its table keeps no moment of writing,
-and the entries most likely to be old are the ones whose moment it has overwritten, so nothing is published rather
-than a number which looks young. There `vanillabp.outbox.pending` and the rule above stay what you alert on.
+One store publishes no age: gruelbox, which a Spring Boot application on JPA can
+[opt into](Spring-Boot-integration#what-the-stores-do-differently). Its table keeps no moment of writing, and the
+entries most likely to be old are the ones whose moment it has overwritten, so nothing is published rather than a
+number which looks young. There `vanillabp.outbox.pending` and the rule above stay what you alert on.
 
 A thread dump answers the same question directly, and it is worth knowing where to look. The poller runs on a
 daemon thread named `vanillabp-outbox`, one per store, and a thread waiting in its scheduled executor is a
@@ -88,7 +89,7 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.task.redeliveries.concurrent` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery arrived while the delivery it repeats was still running, so no record existed yet and your method ran twice (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). Each one also writes a WARNING naming the task, the workflow, the adapter and the delivery key |
 | `vanillabp.task.elections.from.record` | counter | `adapter`, `workflow.module`, `bpmn.process`, `operation` | How often the BPMS which holds a task was read from that task's delivery record instead of being asked for, see [the record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task). Only the answers are counted; read it against how many of your calls name a task at all, and see [what the missing half would mean](#why-nothing-counts-the-elections-which-walked) |
 | `vanillabp.outbox.pending` | gauge | `store` | How many phase-two calls are waiting to be dispatched. Published only by the stores which can count them, which is every store VanillaBP ships. Counting is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
-| `vanillabp.outbox.oldest.pending.age` | gauge | `store` | How long the oldest phase-two call has been waiting for its dispatch, in seconds. Zero means nothing waits, and no value at all means the store cannot say. Every store VanillaBP ships publishes it except gruelbox, which keeps no moment of writing. Asking is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
+| `vanillabp.outbox.oldest.pending.age` | gauge | `store` | How long the oldest phase-two call has been waiting for its dispatch, in seconds. Zero means nothing waits, and no value at all means the store cannot say. Every store VanillaBP ships publishes it except gruelbox, the one an application opts into, which keeps no moment of writing. Asking is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
 | `vanillabp.outbox.dispatch.lag` | timer | `store`, `outcome` | How long an entry waited, from the moment it was written to the end of its dispatch. `outcome` is `succeeded` or `failed`: an attempt which failed is measured as well, because the operation is still owed, and the attempt after it is measured from the same moment again |
 | `vanillabp.outbox.dispatches` | counter | `operation` | How much the outbox is doing, per [phase-two operation](Starting-workflows) |
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |

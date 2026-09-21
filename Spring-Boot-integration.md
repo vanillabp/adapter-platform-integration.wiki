@@ -9,7 +9,7 @@ This section explains the minimum you need to know to get VanillaBP running in a
 1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
    The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
 1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
-   The two tables VanillaBP owns, written out for a project which manages its schema itself.
+   The three tables VanillaBP owns, written out for a project which manages its schema itself.
 1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 
@@ -73,7 +73,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 
 This works out of the box:
 
-- **JPA:** the outbox is based on [gruelbox transaction-outbox](https://github.com/gruelbox/transaction-outbox) and stores entries in the table `TXNO_OUTBOX` (created automatically).
+- **JPA:** entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Quarkus application runs as well, written once for the two platforms.
 - **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`. To get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
 
 The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence, detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
@@ -100,6 +100,10 @@ vanillabp:
     # after how many failed attempts an entry is blocked (manual cleanup
     # required); fifty of them span an outage of about four hours
     block-after-attempts: 50
+    # how many entries the JPA store dispatches at the same time; the workflow
+    # aggregate decides which thread takes an entry - see "Several entries leave
+    # at the same time". The MongoDB store keeps its one thread
+    dispatch-threads: 4
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
     retention: P7D
@@ -107,11 +111,10 @@ vanillabp:
     # if the database schema is managed manually (e.g. Flyway/Liquibase)
     create-schema: true
     jdbc:
-      # disable the JPA/gruelbox default (e.g. if you define your own outbox)
+      # disable the JPA default (e.g. if you define your own outbox)
       enabled: true
-      # custom table name; NOTE: the automatic gruelbox migration always targets
-      # TXNO_OUTBOX - a custom name requires the table to be created manually
-      #table: TXNO_OUTBOX
+      # custom table name (the table is created automatically with this name)
+      #table: VANILLABP_PHASE_TWO_OUTBOX
     mongo:
       # disable the MongoDB default (e.g. if you define your own outbox)
       enabled: true
@@ -119,7 +122,7 @@ vanillabp:
       collection: vanillabp-phase-two-outbox
 ```
 
-A custom store also inherits a promise: VanillaBP calls your aggregate persistence during phase two, on whatever thread your store dispatches on. The default store (gruelbox) runs each dispatch inside a transaction it manages, and Spring Data opens what it needs per call, so nothing is required of you here - but if your store dispatches from a thread pool of its own and your persistence needs a transaction spanning load and save, open one around the dispatch.
+A custom store also inherits a promise: VanillaBP calls your aggregate persistence during phase two, on whatever thread your store dispatches on. The transaction around that call is VanillaBP's to open, and it is the one belonging to the aggregate the entry names, so load and save share it whichever store dispatched. What your persistence must not expect is the thread which served the request. That one is long gone by then.
 
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
@@ -130,32 +133,34 @@ A custom store persists what the call carries and nothing more: the operation NA
 - **Every scheduled operation carries an idempotency key** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#22-an-idempotency-key-says-an-operation-is-planned-once-not-that-it-ever-happened) the store enforces as unique AMONG THE ENTRIES STILL WAITING for their dispatch, so scheduling the same operation again before the first one reached the BPMS is a no-op. The key says the operation is planned once, not that it ever happened: the same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate as long as the start is pending; correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again). The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one deliberate exception: it shares the plain start's key.
 - **A younger call may take the place of one still waiting.** The rule above drops the second call, which is what a call naming an operation wants. A call carrying a payload wants the opposite, because the payload is a state and the older entry holds the older one, so such a call may ask to replace the entry instead - see [work for after the commit](Extensions#a-younger-call-takes-the-place-of-one-still-waiting). A store of your own which never learned this keeps the older state and writes a warning naming itself; implement `PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting` to support it, and never replace an entry a dispatch has already taken. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#68-the-youngest-call-replaces-the-one-still-waiting-and-only-where-it-says-so)
 - **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
-- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it. The one exception is the default store of a JPA application, see [what the stores do differently](#what-the-stores-do-differently).
+- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it. The one exception is gruelbox, which a JPA application can opt into, see [what the stores do differently](#what-the-stores-do-differently).
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Monitoring the outbox store for blocked entries is an operations duty, and `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)) is what to alert on: the gauge of waiting entries falls when one is blocked, so it alone would read as if the backlog had drained.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 
 ### What the stores do differently
 
-The guarantees above are the contract every store keeps. How each one keeps them differs, and on JPA one of them is
-kept only halfway, because gruelbox owns its table and VanillaBP cannot add a column to it:
+The guarantees above are the contract every store keeps. How each one keeps them differs, and the store you can opt
+into keeps one of them only halfway, because gruelbox owns its table and VanillaBP cannot add a column to it:
 
 | Store | How a duplicate is recognised | What happens when the same key is scheduled again | How a re-dispatch is recognised |
 |---|---|---|---|
-| JPA, gruelbox (the default today) | gruelbox' own unique request id, which spans its retained entries as well | while the first entry waits, the second schedule is discarded and logged. Once the first one was dispatched, its row is DELETED to free the key and the new operation is scheduled - so the trail of that dispatch ends there | gruelbox counts an attempt when one FAILS. A hard crash between the BPMS command and the entry being marked processed therefore looks like a first attempt, and the re-dispatch mitigation of a workflow start does not run |
+| JPA (the default) | a unique `DEDUP_KEY` column, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | `STATUS`, `ATTEMPTS` and `NEXT_ATTEMPT_AT` of the row |
 | MongoDB (Spring Boot) | a unique index on the entry's dedup field, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | the status and the attempt count of the document |
-| JDBC (Quarkus, the default there) | a unique `DEDUP_KEY` column, same scheme as MongoDB | same | `STATUS`, `ATTEMPTS` and `NEXT_ATTEMPT_AT` of the row |
+| JDBC (Quarkus) | the store of the first row, running the same code | same | same |
 | MongoDB (Quarkus) | as on Spring Boot | same | same |
+| gruelbox (JPA, opt-in) | gruelbox' own unique request id, which spans its retained entries as well | while the first entry waits, the second schedule is discarded and logged. Once the first one was dispatched, its row is DELETED to free the key and the new operation is scheduled - so the trail of that dispatch ends there | gruelbox counts an attempt when one FAILS. A hard crash between the BPMS command and the entry being marked processed therefore looks like a first attempt, and the re-dispatch mitigation of a workflow start does not run |
 
-Two things follow for an application on JPA. Support loses the trail of a dispatched entry exactly where it would
-be interesting, which is a second operation carrying the same key. And a duplicate start after a hard crash is
-mitigated by everything except the probe, so the residual window is wider there than on the other stores.
+Two things follow for an application which opted into gruelbox. Support loses the trail of a dispatched entry
+exactly where it would be interesting, which is a second operation carrying the same key. And a duplicate start
+after a hard crash is mitigated by everything except the probe, so the residual window is wider there than on the
+other stores.
 
-A blocked entry on this store keeps its key too. The key is meant to deduplicate what is still waiting, and a
+A blocked entry on that store keeps its key too. The key is meant to deduplicate what is still waiting, and a
 blocked entry waits for nobody, so on every other store the same operation can be planned again while the blocked
-row sits there for repair. Here it cannot until somebody removes the row, and a second attempt is refused with the
-warning of a discarded schedule. Worth knowing since a failure the adapter calls permanent is blocked on the first
-attempt: repair the row before you ask again.
+row sits there for repair. On gruelbox it cannot until somebody removes the row, and a second attempt is refused
+with the warning of a discarded schedule. Worth knowing since a failure the adapter calls permanent is blocked on
+the first attempt: repair the row before you ask again.
 
 What every store does alike is wait for VanillaBP. Spring Boot answers requests before the BPMN models have
 reached the BPMS, so an application can be asked to start a workflow its BPMS does not hold the process for yet.
@@ -165,9 +170,37 @@ per application start and costs the moment the poller starts rather than a full
 with "no such process", one of the failures blocked on the first attempt, and a start which was only early would
 be waiting for somebody to repair it.
 
-A future version replaces the default on Spring Boot with the JDBC store Quarkus already uses, which is
-VanillaBP's own and behaves like the rows below it; gruelbox stays available as a module you opt into, with the
-limitations this table names. The table is rewritten when that lands.
+Keeping gruelbox is a decision an application makes for itself, and the last row of the table is what it costs.
+Set `vanillabp.outbox.gruelbox.enabled` to `true` and the default steps aside. VanillaBP no longer puts that
+library on the classpath, so add `com.gruelbox:transactionoutbox-core` and `com.gruelbox:transactionoutbox-spring`
+yourself; asking for the store without them ends the boot with a message which says so. What you keep is
+`TXNO_OUTBOX` with everything waiting in it. What you take on is the fixed retry distance, the key a blocked entry
+holds on to and the row a second schedule deletes. An application which upgrades without opting in is told at
+startup how many entries are left in `TXNO_OUTBOX`, because nothing reads that table any more: dispatch them with
+your previous version, or switch gruelbox on.
+
+### Several entries leave at the same time
+
+The outbox dispatches up to `vanillabp.outbox.dispatch-threads` entries at once, four of them unless you say
+otherwise. Which thread takes an entry is not decided by which thread is free. It is decided by the workflow
+aggregate the entry belongs to, so two operations of one workflow reach the BPMS in the order they were planned,
+while operations of different workflows travel at the same time. Handing the next free thread the next entry would
+have fixed the throughput and broken the order, and nothing downstream would have noticed until a customer did. A
+[broadcast signal](Message-correlation#signals-are-not-messages) names no aggregate, so it is ordered by its BPMN
+process instead and two signals of one process keep their order as well.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#75-one-outbox-for-every-relational-database-and-the-aggregate-decides-which-thread-dispatches)
+
+Raise the number where the BPMS is slow enough that the threads wait for it rather than for the database. Every
+dispatch costs a database connection and a call to the BPMS, so a bigger number only moves the limit into the
+connection pool, where it is harder to see. In a thread dump the dispatching threads are the daemon threads named
+`vanillabp-outbox-dispatch-0` and upwards, next to the poller `vanillabp-outbox` which feeds them.
+
+What this does not order is an entry whose dispatch FAILED. It waits for its backoff, and the next entry of the
+same aggregate passes it in the meantime, which is what a single thread did as well: a failed entry goes back into
+the table either way.
+
+The MongoDB store dispatches on one thread and does not read this setting. Neither does gruelbox, which submits
+through an executor of its own.
 
 ### How late an entry can be dispatched
 
@@ -202,10 +235,11 @@ that raises `block-after-attempts` before the maintenance rather than after it.
 
 Two things are worth knowing about the way the distance grows. It applies to a dispatch which FAILED; an entry
 whose workflow the BPMS has not made searchable yet is a different case and keeps its own short due time, which is
-the adapter's window and not this backoff. And the growth is what the JDBC and MongoDB stores compute themselves,
-while **gruelbox brings a retry policy of its own which knows one fixed distance**: on the JPA default a failed
-entry is retried every `attempt-frequency` until the attempts are used up, so with the defaults it tries for
-twenty-five minutes rather than four hours. That is the third thing the table above cannot promise for that store.
+the adapter's window and not this backoff. And the growth is what the stores VanillaBP owns compute themselves,
+while **gruelbox brings a retry policy of its own which knows one fixed distance**: an application which opted into
+that store retries a failed entry every `attempt-frequency` until the attempts are used up, so with the defaults it
+tries for twenty-five minutes rather than four hours. That is the third thing the table above cannot promise for
+that store.
 
 The short due time of a workflow which is not searchable yet is the exception, and gruelbox is given it in another
 way. Its own policy has already written the next attempt when VanillaBP hears of the failure, so the window the
@@ -225,16 +259,16 @@ its own. Whoever repairs the blocked row therefore has to expect a second row fo
 the request id is held by the row until it is removed, so there the dead end remains: as long as the blocked entry
 sits in `TXNO_OUTBOX`, the same operation cannot be scheduled anew.
 
-Where the way back leads depends on the store serving that aggregate. On JPA it leads through gruelbox, which owns
-the table and offers the operation itself: a blocked entry is a row of `TXNO_OUTBOX` whose `blocked` column is set
-while `processed` is not, and `TransactionOutbox.unblock(entryId)`, called inside a transaction, clears the flag
-and resets the attempt count so the next flush picks the entry up. VanillaBP's instance is the bean
-`vanillaBpTransactionOutbox`, and what else that store offers is written in
-[gruelbox' own documentation](https://github.com/gruelbox/transaction-outbox). The columns of `TXNO_OUTBOX` are
-gruelbox' own, so nothing here promises them; VanillaBP configures the outbox and does not add to its schema.
+Where the way back leads depends on the store serving that aggregate. On JPA it is a statement which sets the
+entry open and due again:
 
-On MongoDB the store is VanillaBP's own, and the entry is opened again by setting three fields of the document in
-the collection `vanillabp-phase-two-outbox`:
+```sql
+UPDATE VANILLABP_PHASE_TWO_OUTBOX
+   SET STATUS = 'OPEN', ATTEMPTS = 0, NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
+ WHERE ID = '...';
+```
+
+On MongoDB the same three fields are set in the document of the collection `vanillabp-phase-two-outbox`:
 
 ```javascript
 db.getCollection('vanillabp-phase-two-outbox').updateOne(
@@ -248,6 +282,14 @@ wake-up, which is at most `poll-interval` away (see
 [how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched)); restarting the node is the way to
 have it picked up at once.
 
+An application which opted into gruelbox goes another way, because that library owns its table and offers the
+operation itself. A blocked entry is a row of `TXNO_OUTBOX` whose `blocked` column is set while `processed` is not,
+and `TransactionOutbox.unblock(entryId)`, called inside a transaction, clears the flag and resets the attempt count
+so the next flush picks the entry up. VanillaBP's instance is the bean `vanillaBpTransactionOutbox`, and what else
+that store offers is written in
+[gruelbox' own documentation](https://github.com/gruelbox/transaction-outbox). The columns of `TXNO_OUTBOX` are
+gruelbox' own, so nothing here promises them; VanillaBP configures the outbox and does not add to its schema.
+
 Reopening is where at-least-once gets real. An entry may be blocked because the BPMS answered too late rather than
 not at all, and then the reopened dispatch carries the operation there a second time. The idempotency key says
 nothing about that: it is about scheduling an operation once, not about whether it ever arrived. What carries the
@@ -256,8 +298,8 @@ the workflow is already there, and completing a task which is completed already 
 correlation is the operation where a repetition can really do the work a second time, so an entry carrying one is
 the entry to read before you reopen it.
 
-Both ways are the supported ones today. A user interface which does this without a database client and without
-code of your own is planned.
+Editing the store is the supported way today. A user interface which does this without a database client and
+without code of your own is planned.
 
 ## What VanillaBP remembers about delivered tasks
 
@@ -267,9 +309,9 @@ it processed so a repeated delivery is answered from that record instead of runn
 workflow aggregate, exactly like the outbox, so a record always rides the aggregate's own transaction:
 
 - JPA/JDBC aggregates get a table `VANILLABP_TASK_DELIVERY`, written through a connection bound to the
-  Spring-managed transaction. This is not gruelbox, on purpose: gruelbox stores calls to be dispatched, a delivery
-  record is a fact to be read back - and the same store answers which BPMS holds a task when you complete it, which
-  is what its `TASK_ID` column and the index on it are for.
+  Spring-managed transaction. It is a table of its own and not the outbox table, on purpose: the outbox holds calls
+  waiting to be dispatched, a delivery record is a fact to be read back - and the same store answers which BPMS
+  holds a task when you complete it, which is what its `TASK_ID` column and the index on it are for.
 - MongoDB aggregates get a collection `vanillabp-task-deliveries` keyed by the delivery, so uniqueness comes from
   the document ID. Records ride the Spring-managed MongoDB transaction, which needs a replica set and a
   `MongoTransactionManager`. Without one a record is written immediately and removed again when its transaction
@@ -387,13 +429,18 @@ application itself.
 
 ### The one table which is not VanillaBP's
 
-On Spring Boot the phase-two outbox is [gruelbox](https://github.com/gruelbox/transaction-outbox), and
-`TXNO_OUTBOX` is gruelbox's table, created by its own migrator and therefore not part of
-`vanillabp-schema`. `create-schema: false` switches that migrator off together with VanillaBP's table
-creation, and a custom `vanillabp.outbox.jdbc.table` switches it off as well, since the migrator only
-ever targets the default name. Both cases leave the table to the application, and both are checked at
-startup like VanillaBP's own two: a missing table ends the boot with a message naming it and the
-property which would have created it.
+This part is for an application which opted into
+[gruelbox](https://github.com/gruelbox/transaction-outbox) (`vanillabp.outbox.gruelbox.enabled`, see
+[what the stores do differently](#what-the-stores-do-differently)). That store keeps its entries in
+`TXNO_OUTBOX`, a table its own migrator creates and therefore not part of `vanillabp-schema`. Everybody
+else can skip ahead: the default store writes into `VANILLABP_PHASE_TWO_OUTBOX`, which the changelog
+above carries like the other two.
+
+`create-schema: false` switches that migrator off together with VanillaBP's table creation, and a custom
+`vanillabp.outbox.jdbc.table` switches it off as well, since the migrator only ever targets the default
+name. Both cases leave the table to the application, and both are checked at startup like VanillaBP's
+own tables: a missing table ends the boot with a message naming it and the property which would have
+created it.
 
 Nothing of that has to be copied out of gruelbox's source. Gruelbox writes its statements itself:
 

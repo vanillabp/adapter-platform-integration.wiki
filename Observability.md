@@ -70,7 +70,9 @@ than a number which looks young. There `vanillabp.outbox.pending` and the rule a
 A thread dump answers the same question directly, and it is worth knowing where to look. The poller runs on a
 daemon thread named `vanillabp-outbox`, one per store, and a thread waiting in its scheduled executor is a
 sleeping poller. A thread which is not there at all is a poller which never started, which is a different defect
-and one the startup log names.
+and one the startup log names. Next to the poller of a JDBC store stand the threads it dispatches on,
+`vanillabp-outbox-dispatch-0` and upwards, and those are idle while nothing is going out (see
+[several entries leave at the same time](Spring-Boot-integration#several-entries-leave-at-the-same-time)).
 
 ## The metrics
 

@@ -161,6 +161,11 @@ vanillabp:
     # after how many failed attempts an entry is blocked (manual cleanup
     # required); fifty of them span an outage of about four hours
     block-after-attempts: 50
+    # how many entries the JDBC store dispatches at the same time; the workflow
+    # aggregate decides which thread takes an entry, so two operations of one
+    # workflow keep their order while different workflows travel at once. The
+    # MongoDB store keeps its one thread
+    dispatch-threads: 4
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
     retention: P7D
@@ -193,8 +198,9 @@ A custom store persists what the call carries and nothing more: the operation NA
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Monitoring the outbox store for blocked entries is an operations duty, and `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)) is what to alert on: the gauge of waiting entries falls when one is blocked, so it alone would read as if the backlog had drained.
 
 Both stores of this platform are VanillaBP's own and keep the guarantees above the same way, by the unique
-`DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. On Spring Boot the default
-store belongs to gruelbox and differs in two points, which the
+`DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. A Spring Boot application on
+JPA runs the very same JDBC store, written once and shared by the two platforms. What differs there is the store
+such an application can opt into, gruelbox, which the
 [Spring Boot page](Spring-Boot-integration#what-the-stores-do-differently) lists for whoever runs both platforms.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 

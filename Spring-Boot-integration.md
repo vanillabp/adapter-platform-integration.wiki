@@ -74,7 +74,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 This works out of the box:
 
 - **JPA:** entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Quarkus application runs as well, written once for the two platforms. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the table. What the housekeeping deletes by age is a payload no entry names any more, which is what a write that never committed leaves behind.
-- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the collection. What the housekeeping deletes by age is a payload no entry names any more, which is what a write outside a MongoDB transaction leaves behind when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched. To get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
+- **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-outbox-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the collection. What the housekeeping deletes by age is a payload no entry names any more, which is what a write outside a MongoDB transaction leaves behind when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched. To get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
 
 The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence, detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
 
@@ -115,19 +115,25 @@ vanillabp:
       enabled: true
       # custom table name (the table is created automatically with this name)
       #table: VANILLABP_PHASE_TWO_OUTBOX
-      # custom name of the table the payloads are stored in
+      # custom table name for the payloads; unset it follows the table above
       #payload-table: VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD
     mongo:
       # disable the MongoDB default (e.g. if you define your own outbox)
       enabled: true
       # custom collection name
       collection: vanillabp-phase-two-outbox
-      # custom name of the collection the payloads are stored in
-      payload-collection: vanillabp-phase-two-payloads
+      # custom collection name for the payloads; unset it follows the collection above
+      #payload-collection: vanillabp-phase-two-outbox-payloads
       # custom name of the collection the records of processed task
       # deliveries live in
       delivery-collection: vanillabp-task-deliveries
 ```
+
+The store of the payloads is named after the outbox it belongs to. Where you set no name for it,
+VanillaBP appends `_PAYLOAD` to the table name and `-payloads` to the collection name. A renamed
+outbox therefore renames the payloads with it. That is what two applications on one schema need: they
+keep themselves apart by the outbox name, and if the payloads stayed behind, the housekeeping of one
+would delete rows of the other.
 
 A custom store also inherits a promise: VanillaBP calls your aggregate persistence during phase two, on whatever thread your store dispatches on. The transaction around that call is VanillaBP's to open, and it is the one belonging to the aggregate the entry names, so load and save share it whichever store dispatched. What your persistence must not expect is the thread which served the request. That one is long gone by then.
 
@@ -409,7 +415,9 @@ runtime:
 
 A table name you configured is a changelog property, so a renamed table needs no fork of the
 changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table` respectively
-`vanillabp.payload.table` as a changelog parameter.
+`vanillabp.payload.table` as a changelog parameter. Remember the payload table where you rename the
+outbox: the runtime names it after the outbox table, so a changelog which renames only
+`vanillabp.outbox.table` builds a payload table VanillaBP will not look for.
 
 The changelog carries the indexes as well, and they are not decoration. The poller asks its store on
 every wake-up when the earliest entry it owes something to is due, and without an index that question

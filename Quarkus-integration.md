@@ -129,7 +129,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 
 This works out of the box:
 
-- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Spring Boot application on JPA runs as well, written once for the two platforms.
+- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Spring Boot application on JPA runs as well, written once for the two platforms.
 - **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and the housekeeping deletes what is left over after `vanillabp.outbox.retention`: the payload of an entry which stayed blocked, and the one a write outside a MongoDB transaction left behind when that transaction did not commit. A backup which covers only the outbox collection therefore restores entries whose bytes are gone.
 
 The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
@@ -178,7 +178,7 @@ vanillabp:
       # custom table name (the table is created automatically with this name)
       #table: VANILLABP_PHASE_TWO_OUTBOX
       # custom name of the table the payloads are stored in
-      #payload-table: VANILLABP_PHASE_TWO_PAYLOAD
+      #payload-table: VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD
     mongo:
       # disable the MongoDB default (e.g. if you define your own outbox)
       enabled: true

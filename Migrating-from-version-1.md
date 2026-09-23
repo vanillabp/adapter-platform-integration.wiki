@@ -319,14 +319,14 @@ and is tunable via `vanillabp.outbox.*`. Read
 [what it guarantees](Spring-Boot-integration#what-the-outbox-guarantees) before going to production: monitoring
 blocked entries is an operations duty.
 
-Two tables come with it, in the database your workflow aggregates live in: the outbox store, and the log of
-processed task deliveries which keeps a redelivered task from running your handler twice. VanillaBP creates both
-at startup, so an application which lets it do that has nothing to prepare. An application whose schema is a
-reviewed artifact applied by its deployment pipeline sets `vanillabp.outbox.create-schema: false` - one switch for
-both tables - and applies the statements itself: they ship as the artifact `io.vanillabp:vanillabp-schema`, which
-holds a Liquibase changelog and generated Flyway scripts per database and pulls no runtime with it. With the switch
-off VanillaBP checks at startup that the tables are there and ends the boot naming the one which is missing,
-instead of failing at the first workflow start (details per platform:
+Three tables come with it, in the database your workflow aggregates live in: the outbox store, the payloads of the
+calls which carry one, and the log of processed task deliveries which keeps a redelivered task from running your
+handler twice. VanillaBP creates all three at startup, so an application which lets it do that has nothing to
+prepare. An application whose schema is a reviewed artifact applied by its deployment pipeline sets
+`vanillabp.outbox.create-schema: false` - one switch for all three - and applies the statements itself: they ship as
+the artifact `io.vanillabp:vanillabp-schema`, which holds a Liquibase changelog and generated Flyway scripts per
+database and pulls no runtime with it. With the switch off VanillaBP checks at startup that the tables are there and
+ends the boot naming the one which is missing, instead of failing at the first workflow start (details per platform:
 [Spring Boot](Spring-Boot-integration#creating-the-tables-with-liquibase-or-flyway),
 [Quarkus](Quarkus-integration#creating-the-tables-with-liquibase-or-flyway)).
 

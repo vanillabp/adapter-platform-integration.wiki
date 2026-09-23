@@ -22,7 +22,7 @@ you did there and what else VanillaBP offers.
 The picture shows the layers the rest of this wiki talks about: your application uses the SPI, a
 platform integration brings the SPI to life, the VanillaBP core does the work which is the same on
 every BPMS, and one adapter per BPMS talks to the engine. Your database holds the workflow
-aggregate and the two tables VanillaBP owns; with Camunda 7 the engine's tables live there as well.
+aggregate and the three tables VanillaBP owns; with Camunda 7 the engine's tables live there as well.
 
 ## To read before you start coding with VanillaBP
 

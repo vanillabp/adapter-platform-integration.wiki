@@ -85,7 +85,8 @@ The switch is [adapter-scoped](#task-scoped-adapter-configuration), so it may be
 single task as well. Turn it off where your handlers are idempotent anyway and you would rather see them run.
 
 The records are stored in the database your workflow aggregates live in, in a table `VANILLABP_TASK_DELIVERY`
-respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. The table is created unless
+respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. On MongoDB
+`vanillabp.outbox.mongo.delivery-collection` gives that collection a name of your own. The table is created unless
 `vanillabp.outbox.create-schema` says otherwise, and `vanillabp.delivery.retention` decides how long a record is
 kept: once that period passed, seven days by default, the record is gone and a delivery repeated later than that
 reaches your handler again.

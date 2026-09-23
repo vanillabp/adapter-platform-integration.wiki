@@ -186,6 +186,9 @@ vanillabp:
       collection: vanillabp-phase-two-outbox
       # custom name of the collection the payloads are stored in
       payload-collection: vanillabp-phase-two-payloads
+      # custom name of the collection the records of processed task
+      # deliveries live in
+      delivery-collection: vanillabp-task-deliveries
 ```
 
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
@@ -291,13 +294,16 @@ workflow aggregate, exactly like the outbox, so a record always rides the aggreg
   the running JTA transaction, so it is enlisted there. The same table answers which BPMS holds a task when you
   complete it, which is what its `TASK_ID` column and the index on it are for.
 - With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
-  `quarkus.mongodb.database`, keyed by the delivery. Where MongoDB Panache registered a session for the running
+  `quarkus.mongodb.database`, keyed by the delivery. Where your database has naming rules,
+  `vanillabp.outbox.mongo.delivery-collection` gives the collection a name of your own, the way `collection` and
+  `payload-collection` do it for the outbox. Where MongoDB Panache registered a session for the running
   transaction the record joins it and commits with the aggregate; without one it is written immediately and removed
   again when the transaction does not commit, the same best-effort compensation the MongoDB outbox does.
 - The STORE settings are the outbox' ones and the retention is not: `vanillabp.outbox.create-schema` decides whether
   VanillaBP creates table respectively index itself, `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the
-  defaults off, and `vanillabp.delivery.retention` decides how long a record is kept after the BPMS last asked about
-  it. That last one is a property of its own because it decides correctness rather than how long support can read
+  defaults off, `vanillabp.outbox.mongo.delivery-collection` names the MongoDB collection, and
+  `vanillabp.delivery.retention` decides how long a record is kept after the BPMS last asked about it. That last
+  one is a property of its own because it decides correctness rather than how long support can read
   along: a delivery arriving later than the retention finds no record and runs your handler a second time, while on
   the outbox side the deduplication window ends with the dispatch and the retention only keeps a dispatched entry
   readable. Where you do not set it, it follows `vanillabp.outbox.retention`, which is where the number lived before

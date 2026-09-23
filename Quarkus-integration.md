@@ -129,8 +129,8 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 
 This works out of the box:
 
-- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Spring Boot application on JPA runs as well, written once for the two platforms.
-- **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and the housekeeping deletes what is left over after `vanillabp.outbox.retention`: the payload of an entry which stayed blocked, and the one a write outside a MongoDB transaction left behind when that transaction did not commit. A backup which covers only the outbox collection therefore restores entries whose bytes are gone.
+- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Spring Boot application on JPA runs as well, written once for the two platforms. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the table. What the housekeeping deletes by age is a payload no entry names any more, which is what a write that never committed leaves behind.
+- **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the collection. What the housekeeping deletes by age is a payload no entry names any more, which is what a write outside a MongoDB transaction leaves behind when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched.
 
 The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
 
@@ -249,6 +249,11 @@ releases the deduplication key, exactly as a dispatched entry releases it, so th
 operation again and the new attempt is an entry of its own. Whoever repairs the blocked row therefore has to expect
 a second row for the same operation - and the counter `vanillabp.outbox.discarded` no longer rises for this case,
 because there is nothing left to discard.
+
+The payload of a blocked entry stays with it. The retention counts at the entry: it deletes a dispatched entry
+together with the bytes that entry named, and it never takes the bytes of an entry which is still waiting or
+blocked. An entry reopened weeks later therefore carries the state its caller planned it with. What is deleted by
+age is a payload no entry names any more, which is what a write that never committed leaves behind.
 
 Once the cause is gone, the way back is a statement which sets the entry open and due again:
 

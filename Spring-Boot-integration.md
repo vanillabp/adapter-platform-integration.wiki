@@ -152,8 +152,8 @@ into keeps one of them only halfway, because gruelbox owns its table and Vanilla
 
 | Store | How a duplicate is recognised | What happens when the same key is scheduled again | How a re-dispatch is recognised |
 |---|---|---|---|
-| JPA (the default) | a unique `DEDUP_KEY` column, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | `STATUS`, `ATTEMPTS` and `NEXT_ATTEMPT_AT` of the row |
-| MongoDB (Spring Boot) | a unique index on the entry's dedup field, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | the status and the attempt count of the document |
+| JPA (the default) | a unique `DEDUP_KEY` column, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | `STATUS`, `ATTEMPTS` and `NEXT_ATTEMPT_AT` of the row, plus `LEASED_BY` - an attempt which ended is counted there, and one whose node died left its name in the claim |
+| MongoDB (Spring Boot) | a unique index on the entry's dedup field, which holds the key while the entry waits and the entry's own id once it is DONE | while it waits, the second schedule is discarded and logged. After the dispatch the key is free, so the same operation is a new one | the status, the attempt count and the claim of the document, the same way |
 | JDBC (Quarkus) | the store of the first row, running the same code | same | same |
 | MongoDB (Quarkus) | as on Spring Boot | same | same |
 | gruelbox (JPA, opt-in) | gruelbox' own unique request id, which spans its retained entries as well | while the first entry waits, the second schedule is discarded and logged. Once the first one was dispatched, its row is DELETED to free the key and the new operation is scheduled - so the trail of that dispatch ends there | gruelbox counts an attempt when one FAILS. A hard crash between the BPMS command and the entry being marked processed therefore looks like a first attempt, and the re-dispatch mitigation of a workflow start does not run |
@@ -240,6 +240,23 @@ minutes at worst, and the attempts say which outage the store survives without a
 cluster upgrade, and that is the length they were chosen for. An application whose BPMS is taken down longer than
 that raises `block-after-attempts` before the maintenance rather than after it.
 
+An entry a dispatch is carrying is held by that dispatch, and the hold outlives the distance above. A poll claims
+an entry by writing down which node took it and how long the claim lasts, one `attempt-frequency`, and the running
+dispatch pushes that moment along for as long as it takes. So an operation which needs a minute against a BPMS
+which needs a minute is carried out once, not once per `attempt-frequency`, and no second node picks it up
+meanwhile. When the node carrying it disappears, nothing pushes the moment along any more, the claim runs out and
+the next poll of any node takes the entry over - which is the recovery that was always there, with a deadline of
+its own instead of one tied to the retry distance.
+
+**`block-after-attempts` counts attempts, not claims.** An attempt is counted when it ENDED, with whatever it
+ended with, so an entry travelling for a long time spends nothing of the budget and an entry which keeps failing
+spends one per failure. A slow BPMS is therefore never the reason an entry is blocked. On JPA the columns are
+`LEASED_BY` and `LEASED_UNTIL`, on MongoDB the fields `leasedBy` and `leasedUntil`, and both are empty as long as
+nobody holds the entry. **gruelbox does it differently and needs neither**: it holds the row with
+`SELECT ... FOR UPDATE` for the whole dispatch, which keeps other nodes off it just as well, at the price of a
+database transaction and a connection held that long. Its attempt count rises when it takes an entry rather than
+when the attempt ended, and since nobody else can take that entry meanwhile the two numbers come to the same.
+
 Two things are worth knowing about the way the distance grows. It applies to a dispatch which FAILED; an entry
 whose workflow the BPMS has not made searchable yet is a different case and keeps its own short due time, which is
 the adapter's window and not this backoff. And the growth is what the stores VanillaBP owns compute themselves,
@@ -276,7 +293,8 @@ entry open and due again:
 
 ```sql
 UPDATE VANILLABP_PHASE_TWO_OUTBOX
-   SET STATUS = 'OPEN', ATTEMPTS = 0, NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
+   SET STATUS = 'OPEN', ATTEMPTS = 0, LEASED_BY = NULL, LEASED_UNTIL = NULL,
+       NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
  WHERE ID = '...';
 ```
 
@@ -285,11 +303,14 @@ On MongoDB the same three fields are set in the document of the collection `vani
 ```javascript
 db.getCollection('vanillabp-phase-two-outbox').updateOne(
     { _id: '...' },
-    { $set: { status: 'OPEN', attempts: 0, nextAttemptAt: new Date() } })
+    { $set: { status: 'OPEN', attempts: 0, nextAttemptAt: new Date() },
+      $unset: { leasedBy: '', leasedUntil: '' } })
 ```
 
 `attempts` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
-below `block-after-attempts`. Nothing tells the poller about your statement, so the entry goes out at the next
+below `block-after-attempts`, and the claim has to be cleared, since no poll takes an entry somebody is holding -
+a blocked entry usually holds none, but one whose node died in the middle of dispatching it does. Nothing tells
+the poller about your statement, so the entry goes out at the next
 wake-up, which is at most `poll-interval` away (see
 [how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched)); restarting the node is the way to
 have it picked up at once.

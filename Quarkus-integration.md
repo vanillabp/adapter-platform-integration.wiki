@@ -242,6 +242,20 @@ minutes at worst, and the attempts say which outage the store survives without a
 cluster upgrade, and that is the length they were chosen for. An application whose BPMS is taken down longer than
 that raises `block-after-attempts` before the maintenance rather than after it.
 
+An entry a dispatch is carrying is held by that dispatch, and the hold outlives the distance above. A poll claims
+an entry by writing down which node took it and how long the claim lasts, one `attempt-frequency`, and the running
+dispatch pushes that moment along for as long as it takes. So an operation which needs a minute against a BPMS
+which needs a minute is carried out once, not once per `attempt-frequency`, and no second node picks it up
+meanwhile. When the node carrying it disappears, nothing pushes the moment along any more, the claim runs out and
+the next poll of any node takes the entry over - which is the recovery that was always there, with a deadline of
+its own instead of one tied to the retry distance.
+
+**`block-after-attempts` counts attempts, not claims.** An attempt is counted when it ENDED, with whatever it
+ended with, so an entry travelling for a long time spends nothing of the budget and an entry which keeps failing
+spends one per failure. A slow BPMS is therefore never the reason an entry is blocked. In the table the columns
+are `LEASED_BY` and `LEASED_UNTIL`, in the MongoDB collection the fields `leasedBy` and `leasedUntil`, and both
+are empty as long as nobody holds the entry.
+
 The growing distance applies to a dispatch which FAILED. An entry whose workflow the BPMS has not made searchable
 yet is a different case and keeps its own short due time, which is the adapter's window and not this backoff.
 
@@ -262,13 +276,15 @@ Once the cause is gone, the way back is a statement which sets the entry open an
 
 ```sql
 UPDATE VANILLABP_PHASE_TWO_OUTBOX
-   SET STATUS = 'OPEN', ATTEMPTS = 0, NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
+   SET STATUS = 'OPEN', ATTEMPTS = 0, LEASED_BY = NULL, LEASED_UNTIL = NULL,
+       NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
  WHERE ID = '...';
 ```
 
 `ATTEMPTS` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
-below `block-after-attempts`. In the MongoDB collection the same three fields are named `status`, `attempts` and
-`nextAttemptAt`. Nothing tells the poller about your statement, so the entry goes out at the next wake-up, which
+below `block-after-attempts`, and the claim has to be cleared, since no poll takes an entry somebody is holding -
+a blocked entry usually holds none, but one whose node died in the middle of dispatching it does. In the MongoDB
+collection the fields are named `status`, `attempts`, `nextAttemptAt`, `leasedBy` and `leasedUntil`. Nothing tells the poller about your statement, so the entry goes out at the next wake-up, which
 is at most `poll-interval` away (see [how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched));
 restarting the node is the way to have it picked up at once.
 

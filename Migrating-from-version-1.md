@@ -617,7 +617,7 @@ report, and the cockpit server never hears of it.
 
 The details-provider methods and `BusinessCockpitService` keep their API. One attribute is refused now: a
 `@UserTaskDetailsProvider` which names a `version` ends the boot with a message naming the method. Version 1
-documented that attribute and never read it, and the events the extension reacts to do not say which version of
+documented that attribute and never read it, and the events the adapter reacts to do not say which version of
 a process they came from, so nothing could decide between two methods anyway. Match by `id` or `taskDefinition`
 instead.
 

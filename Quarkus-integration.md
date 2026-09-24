@@ -11,7 +11,7 @@ This section explains the minimum you need to know to get VanillaBP running in a
 1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
    The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
 1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
-   The three tables VanillaBP owns, written out for a project which manages its schema itself.
+   The three tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
 1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 1. [Building a native image](#building-a-native-image)<br>
@@ -325,7 +325,9 @@ it processed so a repeated delivery is answered from that record instead of runn
 workflow aggregate, exactly like the outbox, so a record always rides the aggregate's own transaction:
 
 - With `quarkus-agroal` the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is acquired within
-  the running JTA transaction, so it is enlisted there. The same table answers which BPMS holds a task when you
+  the running JTA transaction, so it is enlisted there. Where your database has naming rules,
+  `vanillabp.outbox.jdbc.delivery-table` gives the table a name of your own, the way `table` and `payload-table` do
+  it for the outbox. The same table answers which BPMS holds a task when you
   complete it, which is what its `TASK_ID` column and the index on it are for.
 - With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
   `quarkus.mongodb.database`, keyed by the delivery. Where your database has naming rules,
@@ -370,7 +372,8 @@ vanillabp:
     create-schema: false
 ```
 
-With that switch off, VanillaBP checks at startup that the tables exist and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-two-tables-vanillabp-owns-come-from-one-schema-artifact) when
+With that switch off, VanillaBP checks at startup that the tables of your relational database exist
+and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-two-tables-vanillabp-owns-come-from-one-schema-artifact) when
 one is missing, naming the table, the property and the artifact to apply - instead of failing at the
 first workflow start, hours after the deployment.
 
@@ -393,7 +396,15 @@ runtime:
 
 A table name you configured is a changelog property, so a renamed table needs no fork of the
 changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table` respectively
-`vanillabp.payload.table` as a changelog parameter.
+`vanillabp.payload.table` as a changelog parameter. Write the same name on both sides, or the runtime
+looks for a table the changelog did not build. The runtime keys are
+`vanillabp.outbox.jdbc.table`, `vanillabp.outbox.jdbc.payload-table` and
+`vanillabp.outbox.jdbc.delivery-table`.
+
+The generated Flyway files cannot follow a name of yours. They are generated while
+`io.vanillabp:vanillabp-schema` is built, and nobody knows your names then, so they carry the
+defaults. Rename a table and you apply the changelog with Liquibase, or you edit the generated
+statements before you apply them.
 
 The changelog carries the indexes as well, and they are not decoration. The poller asks its store on
 every wake-up when the earliest entry it owes something to is due, and without an index that question
@@ -447,6 +458,38 @@ Camunda 7 engine tables - those ship with the engine, as a Liquibase changelog
 Both shapes are built and tested in the blueprints
 [persistence-liquibase](https://github.com/vanillabp/blueprints) and `persistence-flyway`, each with
 a Quarkus variant which carries the reasons above in its configuration.
+
+### The same switch on MongoDB names indexes, not tables
+
+`vanillabp.outbox.create-schema` reaches the MongoDB stores as well, and it means something else
+there. MongoDB creates a collection with its first document, so there is no collection to create and
+none to check either. What VanillaBP would have created are the indexes its questions are answered
+from, and with the switch off they are yours:
+
+```javascript
+db.getCollection("vanillabp-phase-two-outbox").createIndex({ "dedupKey": 1 }, { "unique": true });
+db.getCollection("vanillabp-phase-two-outbox").createIndex({ "status": 1, "nextAttemptAt": 1 });
+db.getCollection("vanillabp-phase-two-outbox").createIndex({ "status": 1, "doneAt": 1 });
+db.getCollection("vanillabp-phase-two-outbox").createIndex({ "status": 1, "createdAt": 1 });
+db.getCollection("vanillabp-phase-two-outbox").createIndex({ "args.payloadReference": 1 }, { "sparse": true });
+db.getCollection("vanillabp-phase-two-outbox-payloads").createIndex({ "createdAt": 1 });
+db.getCollection("vanillabp-task-deliveries").createIndex({ "lastSeenAt": 1 });
+db.getCollection("vanillabp-task-deliveries").createIndex({ "taskId": 1 });
+db.getCollection("vanillabp-task-deliveries").createIndex({ "aggregateId": 1 });
+db.getCollection("vanillabp-task-deliveries").createIndex({ "workflowId": 1 });
+```
+
+The names are the default ones. Where you gave a collection a name of your own with
+`vanillabp.outbox.mongo.collection`, `vanillabp.outbox.mongo.payload-collection` or
+`vanillabp.outbox.mongo.delivery-collection`, use that name instead.
+
+You do not have to copy this list to find out what is missing. The startup reads what each of the
+three collections carries and warns about every index which is not there, with the statement above
+and a word on what it is read by. That stays a warning. The application boots, and until the index
+is there the question reads the whole collection, which costs more the longer the application has
+been running. The unique index over `dedupKey` is the one to act on first. It is not about speed:
+without it two nodes writing the same operation at the same moment both plan it, and the BPMS is
+called twice.
 
 ## Configure the adapters
 

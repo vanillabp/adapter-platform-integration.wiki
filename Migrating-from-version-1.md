@@ -574,9 +574,9 @@ live and the moment a report is sent.
 Version 1 shipped the cockpit's integration as adapters of the cockpit's own repository,
 `io.vanillabp.businesscockpit:camunda7-spring-boot-adapter` and `camunda8-spring-boot-adapter` on top of
 `adapters-commons`. They ran on Spring Boot only, and only next to VanillaBP 1's `spring-boot-support`. Version 2
-makes the cockpit an [extension](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) of the VanillaBP
-core, with one repository per BPMS and a variant per platform, all of them below the same group
-`io.vanillabp.businesscockpit`:
+makes the cockpit an adapter of its own, added next to the adapter of your BPMS. The VanillaBP core has a word
+of its own for such a thing, and the [glossary](Home#glossary) puts both side by side. There is one repository
+per BPMS and a variant per platform, all of them below the same group `io.vanillabp.businesscockpit`:
 
 | BPMS | Spring Boot artifact | Quarkus extension | Documentation |
 |---|---|---|---|

@@ -94,13 +94,22 @@ something to a system outside your application, it writes that report into the
 has. The report is therefore sent once your transaction committed and repeated until it arrives, and a
 receiver which is down costs a delay rather than the report.
 
-Configuration lives in the two places the VanillaBP core reserves for an extension.
-`vanillabp.extensions.<extension>.*` holds what is true for the whole application,
-`vanillabp.workflow-modules.<id>.extensions.<extension>.*` what one workflow module says for itself.
-Which keys stand there is the extension's own documentation. VanillaBP hands that section over as it was
-written and declares nothing inside it.
+Configuration lives in the places the VanillaBP core reserves for an extension, and there are eight of
+them. A setting is written at four levels, the application, a workflow module, a workflow and a task, and
+every one of those levels has a second position which names one adapter. Those second positions exist
+because an application may run two adapters and has to be able to tell them different things.
+`vanillabp.extensions.<extension>.*` is the most general position,
+`vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.adapters.<adapter>.extensions.<extension>.*`
+the most specific one. The core reads from the general towards the specific and does it key by key, so the
+most specific position which writes a key is the one which counts, and a workflow changes one value
+without repeating the rest.
 
-An extension may own a section of the tree outside those two, and one does: the Business Cockpit reads
+Which keys stand below an extension is the extension's own documentation. An extension which brings no
+configuration of its own from earlier days has nothing to do for any of this: VanillaBP binds
+`vanillabp.extensions.<extension>` itself, as flat text, hands that section over as it was written and
+declares nothing inside it.
+
+An extension may bring a section of the tree of its own instead, and one does: the Business Cockpit reads
 `vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which are the places its version 1
 read, so an application upgrading to version 2 keeps its configuration. Such an extension binds that part
 of the tree itself, with the same overlay a BPMS adapter uses for keys of its own: a

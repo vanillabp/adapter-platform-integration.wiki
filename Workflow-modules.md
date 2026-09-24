@@ -341,8 +341,11 @@ The location is adapter-specific on purpose: BPMN models usually carry BPMS-spec
 Deviating from the convention is a matter of one property, resolved in this order:
 
 1. `vanillabp.workflow-modules.<module>.adapters.<id>.resources-location` — an explicit location for that module and adapter (BPMS-specific BPMN),
+1. `vanillabp.adapters.<id>.resources-location` — one location for that adapter, whatever module a process belongs to,
 1. `vanillabp.resources-location` — one location for BPMN which is not specific to any BPMS,
 1. the convention above.
+
+The key belongs to the [four levels](Spring-Boot-integration#configure-the-adapters) an adapter setting can be written at, but only these two are read. VanillaBP finds the files before it knows which process or which task is in them, so a location written at a workflow or at a task could never be reached.
 
 If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the locations which were searched and the property to override them. A workflow module NONE of its adapters found files for is reported as an error, because nothing of that module can run and the failure would otherwise arrive much later, from the BPMS, as an unknown process.
 

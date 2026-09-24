@@ -18,7 +18,8 @@ concept exists and what it buys you.
    The convention which normally needs no configuration, the one property which overrides it, and
    the decision tables which travel with the processes calling them.
 1. [Configuration](#configuration)<br>
-   The configuration files a module ships, and what beats what.
+   The configuration files a module ships, what beats what, and the levels a single setting may be
+   written at.
 1. [Platforms](#platforms)<br>
    Where to continue for Spring Boot and for Quarkus.
 
@@ -401,56 +402,42 @@ Only the module's own profile-specific file beats its plain one. Both platforms 
 
 Property loading mechanisms and conventions are platform-specific, so the pages below carry the detail.
 
-### Configuring an extension
+### The levels a setting is written at
 
-An extension of VanillaBP is configured below `vanillabp.extensions.<extension>`, next to the rest of your VanillaBP setup rather than in a tree of its own:
+Many settings are not written once for the whole application. The same key may be written again for a workflow module, for a single workflow and for a single task, and the most specific place which writes it is the one which counts. What a level says nothing about stays what the level above it says, key by key, so a workflow changes one value and keeps the rest. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#7-an-adapter-setting-is-resolved-from-the-most-specific-place-which-sets-it)
 
-```yaml
-vanillabp:
-  extensions:
-    audit-trail:
-      endpoint: https://audit.awesomebank.com
-```
+A setting of a BPMS adapter names that adapter at every level, from the most specific place to the most general one:
 
-Where one workflow module needs something else, it says so below `vanillabp.workflow-modules.<module>.extensions.<extension>`, and its value wins for that module alone:
+1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.adapters.<adapter>.<key>`
+1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.adapters.<adapter>.<key>`
+1. `vanillabp.workflow-modules.<module>.adapters.<adapter>.<key>`
+1. `vanillabp.adapters.<adapter>.<key>`
 
-```yaml
-vanillabp:
-  workflow-modules:
-    loan-approval:
-      extensions:
-        audit-trail:
-          endpoint: https://loans-audit.awesomebank.com
-```
-
-One BPMN process of that module may say something else again, and one task of that process may say something else than the process around it:
+Whether a [repeated delivery](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again) runs your handler again knows all four. Switched off for the whole BPMS, switched back on for the one task you would rather not run twice:
 
 ```yaml
 vanillabp:
+  adapters:
+    my-bpms:
+      deduplicate-deliveries: false
   workflow-modules:
     loan-approval:
       workflows:
         LoanApproval:
-          extensions:
-            audit-trail:
-              endpoint: https://loans-audit.awesomebank.com/approval
           tasks:
-            awaitSignature:
-              extensions:
-                audit-trail:
-                  endpoint: https://loans-audit.awesomebank.com/signatures
+            scoreApplicant:
+              adapters:
+                my-bpms:
+                  deduplicate-deliveries: true
 ```
 
-So a setting is written at four levels, and the most specific one which writes a key wins:
+A setting which is not about a BPMS has the same levels without the adapter in the path. How long a task may stay open is one of them, `vanillabp.delivery.max-task-age`, and a workflow module, a workflow and a single task may each say something else about it: [an open task and how old it is](Workflow-tasks#an-open-task-and-how-old-it-is).
 
-1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.extensions.<extension>`
-1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.extensions.<extension>`
-1. `vanillabp.workflow-modules.<module>.extensions.<extension>`
-1. `vanillabp.extensions.<extension>`
+Not every setting knows every level. `outfaded-versions`, the [versions of a process](Workflow-tasks#versions-of-a-process) this application does not serve any more, ends at the workflow. A BPMS counts versions per process, so the tasks inside that process have none of their own to fade out.
 
-Everything a level says nothing about stays what the level above it says, key by key, so a workflow can change one value and keep the rest. These are the same four levels and the same rule an [adapter setting](Spring-Boot-integration#configure-the-adapters) follows. Which keys an extension understands is the extension's own documentation - VanillaBP owns the place they live in and the rule which level wins.
+`resources-location` ends one level higher still. It is read for a workflow module and for an adapter and nowhere below that, because VanillaBP reads the BPMN files before it knows which process or which task is in them, see [where VanillaBP looks for BPMN files](#where-vanillabp-looks-for-bpmn-files). `vanillabp.delivery.retention` has no levels at all: one cleanup per store deletes records by age across the whole table, so a period per workflow module would promise something no store could keep.
 
-An extension may own a section outside this tree, and the [Business Cockpit](https://github.com/vanillabp/business-cockpit) does: it reads `vanillabp.cockpit.*` and the `cockpit` sections of a workflow module, which is where its version 1 read them, and it binds that part of the tree itself. [Adapters and extensions](BPMS-adapters#adapters-are-not-the-only-thing-that-plugs-in) says how that works.
+Which levels a setting knows is therefore written where that setting itself is described, on this wiki or in [your adapter's wiki](BPMS-adapters). Read it there for each setting instead of counting on all four.
 
 ## Platforms
 

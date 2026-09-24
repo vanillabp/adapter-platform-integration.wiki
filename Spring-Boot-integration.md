@@ -100,9 +100,9 @@ vanillabp:
     # after how many failed attempts an entry is blocked (manual cleanup
     # required); fifty of them span an outage of about four hours
     block-after-attempts: 50
-    # how many entries the JPA store dispatches at the same time; the workflow
+    # how many entries a store dispatches at the same time; the workflow
     # aggregate decides which thread takes an entry - see "Several entries leave
-    # at the same time". The MongoDB store keeps its one thread
+    # at the same time". The JPA store and the MongoDB store both read it
     dispatch-threads: 4
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
@@ -214,8 +214,8 @@ What this does not order is an entry whose dispatch FAILED. It waits for its bac
 same aggregate passes it in the meantime, which is what a single thread did as well: a failed entry goes back into
 the table either way.
 
-The MongoDB store dispatches on one thread and does not read this setting. Neither does gruelbox, which submits
-through an executor of its own.
+The MongoDB store dispatches the same way and reads the same setting. gruelbox does not: it submits through an
+executor of its own.
 
 ### How late an entry can be dispatched
 

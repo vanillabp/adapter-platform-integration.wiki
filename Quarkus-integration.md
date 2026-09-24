@@ -161,10 +161,10 @@ vanillabp:
     # after how many failed attempts an entry is blocked (manual cleanup
     # required); fifty of them span an outage of about four hours
     block-after-attempts: 50
-    # how many entries the JDBC store dispatches at the same time; the workflow
+    # how many entries a store dispatches at the same time; the workflow
     # aggregate decides which thread takes an entry, so two operations of one
     # workflow keep their order while different workflows travel at once. The
-    # MongoDB store keeps its one thread
+    # JDBC store and the MongoDB store both read it
     dispatch-threads: 4
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"

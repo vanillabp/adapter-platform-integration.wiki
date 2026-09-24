@@ -169,8 +169,10 @@ vanillabp:
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
     retention: P7D
-    # whether to create the outbox table automatically; disable if the
-    # database schema is managed manually (e.g. Flyway/Liquibase)
+    # whether to create what the outbox reads automatically - both tables,
+    # or both collections on MongoDB, and the indexes on them; disable if
+    # the database schema is managed manually (e.g. Flyway/Liquibase). On
+    # JDBC both tables are then checked at startup instead
     create-schema: true
     jdbc:
       # disable the JDBC default (e.g. if you define your own outbox)
@@ -386,9 +388,14 @@ changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table` respectively
 The changelog carries the indexes as well, and they are not decoration. The poller asks its store on
 every wake-up when the earliest entry it owes something to is due, and without an index that question
 reads the whole table: measured on PostgreSQL 16 with 200000 rows, 11 to 18 ms against 0.05 ms, and
-the first number grows with the table while the second does not. The outbox gets two of them, because
-its two questions filter the same status and order by different moments, and the delivery table gets
-one for what its retention deletes by plus the ones its reads need. An application which applied an earlier version of the
+the first number grows with the table while the second does not. The outbox table gets three of them.
+Each one filters the same status and then reads a moment of its own: when the next entry is due, what
+the retention may delete, and how long the oldest waiting entry has already waited. The last of them
+is what the gauge `vanillabp.outbox.oldest.pending.age` is answered from, measured on PostgreSQL
+16.15 in September 2026 at 0.17 ms with a backlog of 1000 entries, 28 ms with 100000 and 78 ms with
+500000, against 0.07 ms at every size once the index is there. The table holding the payloads carries
+one of its own, over the moment a payload was written, and the delivery table gets one for what its
+retention deletes by plus the ones its reads need. An application which applied an earlier version of the
 changelog picks them up from the changeset of the version which added them. An application whose
 tables VanillaBP created is told at startup which index is missing and which statement adds it,
 because creating an index on a large table is a decision with a lock on it rather than something a

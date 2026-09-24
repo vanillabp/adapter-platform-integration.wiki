@@ -435,7 +435,7 @@ A setting which is not about a BPMS has the same levels without the adapter in t
 
 Not every setting knows every level. `outfaded-versions`, the [versions of a process](Workflow-tasks#versions-of-a-process) this application does not serve any more, ends at the workflow. A BPMS counts versions per process, so the tasks inside that process have none of their own to fade out.
 
-`resources-location` ends one level higher still. It is read for a workflow module and for an adapter and nowhere below that, because VanillaBP reads the BPMN files before it knows which process or which task is in them, see [where VanillaBP looks for BPMN files](#where-vanillabp-looks-for-bpmn-files). `vanillabp.delivery.retention` has no levels at all: one cleanup per store deletes records by age across the whole table, so a period per workflow module would promise something no store could keep.
+`resources-location` ends one level higher still. It is read for a workflow module and for an adapter and nowhere below that, because VanillaBP reads the BPMN files before it knows which process or which task is in them, see [where VanillaBP looks for BPMN files](#where-vanillabp-looks-for-bpmn-files). A line written at a workflow or at a task ends the startup, and the message names the two keys the location belongs at. `vanillabp.delivery.retention` has no levels at all: one cleanup per store deletes records by age across the whole table, so a period per workflow module would promise something no store could keep.
 
 Which levels a setting knows is therefore written where that setting itself is described, on this wiki or in [your adapter's wiki](BPMS-adapters). Read it there for each setting instead of counting on all four.
 

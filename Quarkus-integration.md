@@ -280,6 +280,16 @@ together with the bytes that entry named, and it never takes the bytes of an ent
 blocked. An entry reopened weeks later therefore carries the state its caller planned it with. What is deleted by
 age is a payload no entry names any more, which is what a write that never committed leaves behind.
 
+Keeping those bytes costs something while the entry stays blocked. Before the housekeeping removes a payload by
+age it asks the entries whether one of them still names it, and that question is asked on every poll for as long
+as one payload is older than the retention. On MongoDB the reference is a field of the entry document and an index
+covers it, so the question stays under two milliseconds whatever the collection holds. On a relational database
+the reference lies inside a column of text which no index reaches, so the question reads the outbox table, once
+per hundred payloads it would remove. Measured on PostgreSQL 16.15 in September 2026 with a hundred blocked
+entries, one pass took 121 ms against ten thousand dispatched entries beside them and 4.1 s against a million;
+with a thousand blocked entries it took 1.4 s and with ten thousand 47 s. Repairing the blocked entries is what
+makes that go away, and it was the right thing to do anyway.
+
 Once the cause is gone, the way back is a statement which sets the entry open and due again:
 
 ```sql

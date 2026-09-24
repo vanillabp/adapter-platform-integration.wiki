@@ -471,11 +471,14 @@ This part is for an application which opted into
 else can skip ahead: the default store writes into `VANILLABP_PHASE_TWO_OUTBOX`, which the changelog
 above carries like the other two.
 
-`create-schema: false` switches that migrator off together with VanillaBP's table creation, and a custom
-`vanillabp.outbox.jdbc.table` switches it off as well, since the migrator only ever targets the default
-name. Both cases leave the table to the application, and both are checked at startup like VanillaBP's
-own tables: a missing table ends the boot with a message naming it and the property which would have
-created it.
+`create-schema: false` switches that migrator off together with VanillaBP's table creation, which leaves
+the table to the application. That case is checked at startup like VanillaBP's own tables: a missing
+table ends the boot with a message naming it and the property which would have created it.
+
+`vanillabp.outbox.jdbc.table` names the table VanillaBP writes itself and leaves `TXNO_OUTBOX` alone. The
+two tables hold different columns, so one name for both would describe a schema which does not exist. An
+application which needs gruelbox' table under another name builds the `TransactionOutbox` bean itself,
+under the name `vanillaBpTransactionOutbox`, and VanillaBP steps aside.
 
 Nothing of that has to be copied out of gruelbox's source. Gruelbox writes its statements itself:
 

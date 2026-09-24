@@ -14,7 +14,7 @@ after, plus the behaviors that differ even where your code does not change.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
    What behaves differently even where your code stays as it is.
 1. [Business Cockpit](#6-business-cockpit)<br>
-   The renamed extension artifacts, the moved keys, and the workflow module which quietly stops reporting.
+   The renamed adapter artifacts, the moved keys, and the workflow module which quietly stops reporting.
 1. [Migrate in five steps](#7-migrate-in-five-steps)<br>
    The order to do all of the above in.
 
@@ -27,7 +27,7 @@ after, plus the behaviors that differ even where your code does not change.
   instance, no process variables).
 - **Your BPMN models**, per BPMS. The wiring conventions are unchanged and Camunda 8 models even stay
   byte-identical: VanillaBP 2 injects the same `zeebe:taskListener`s and subscription correlation keys as version 1
-  did, so upgrading deploys **no new process version**. An extension may add something of its own to a model
+  did, so upgrading deploys **no new process version**. An adapter may add something of its own to a model
   though, and the Business Cockpit does, see [below](#6-business-cockpit).
 - **Your workflow modules** as a concept, their ids and their per-module configuration files
   (`<module-id>.yaml`/`.properties`). How a module is DECLARED changes though, see

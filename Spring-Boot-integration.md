@@ -254,13 +254,15 @@ minutes at worst, and the attempts say which outage the store survives without a
 cluster upgrade, and that is the length they were chosen for. An application whose BPMS is taken down longer than
 that raises `block-after-attempts` before the maintenance rather than after it.
 
-An entry a dispatch is carrying is held by that dispatch, and the hold outlives the distance above. A poll claims
-an entry by writing down which node took it and how long the claim lasts, one `attempt-frequency`, and the running
-dispatch pushes that moment along for as long as it takes. So an operation which needs a minute against a BPMS
-which needs a minute is carried out once, not once per `attempt-frequency`, and no second node picks it up
-meanwhile. When the node carrying it disappears, nothing pushes the moment along any more, the claim runs out and
-the next poll of any node takes the entry over - which is the recovery that was always there, with a deadline of
-its own instead of one tied to the retry distance.
+An entry a node has claimed is held by that node, and the hold outlives the distance above. A poll claims an entry
+by writing down which node took it and how long the claim lasts, one `attempt-frequency`, and from the claim on the
+node pushes that moment along until the dispatch is over. The pushing begins at the claim and not at the dispatch,
+because an entry waits for [the thread its aggregate travels on](#several-entries-leave-at-the-same-time) first,
+and a wait longer than the claim would hand the entry to the next poll. So an operation which queues for its thread
+and then needs a minute against a slow BPMS is carried out once, not once per `attempt-frequency`, and no second
+node picks it up meanwhile. When the node carrying it disappears, nothing pushes the moment along any more, the
+claim runs out and the next poll of any node takes the entry over - which is the recovery that was always there,
+with a deadline of its own instead of one tied to the retry distance.
 
 **`block-after-attempts` counts attempts, not claims.** An attempt is counted when it ENDED, with whatever it
 ended with, so an entry travelling for a long time spends nothing of the budget and an entry which keeps failing

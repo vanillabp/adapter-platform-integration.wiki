@@ -109,12 +109,12 @@ What is left is a node which goes AWAY between writing work down and doing it: a
 rescheduled, or an entry it was in the middle of dispatching, while the other nodes sleep until a time computed before that entry existed. A crash and a graceful
 shutdown are the same case here, because stopping ends the poller and leaves whatever it had not dispatched.
 
-An entry which was being dispatched carries the claim of the node which had it, and that claim is what keeps the
-other nodes off it for as long as the dispatch runs - however long that is, because the node carrying it pushes the
-moment along. A node which disappears stops pushing, so the claim runs out one
-`vanillabp.outbox.attempt-frequency` after its last sign of life and the next poll of any node takes the entry
-over. Which node that is does not matter, and the operation reaches the BPMS once rather than twice, because no two
-nodes ever hold one entry at the same moment.
+An entry a node took carries the claim of that node, and the claim is what keeps the other nodes off it from the
+moment it was taken until the dispatch is over - however long that is, because the node holding it pushes the
+moment along. An entry still waiting for its turn is held the same way. A node which disappears stops pushing, so
+the claim runs out one `vanillabp.outbox.attempt-frequency` after its last sign of life and the next poll of any
+node takes the entry over. Which node that is does not matter, and the operation reaches the BPMS once rather than
+twice, because no two nodes ever hold one entry at the same moment.
 
 `vanillabp.outbox.poll-interval` is what covers it, and it covers nothing else. It is the longest a poller sleeps
 while its own store owes nothing, ten seconds by default, which is the rhythm every VanillaBP application polled

@@ -437,7 +437,7 @@ A setting which is not about a BPMS has the same levels without the adapter in t
 
 Not every setting knows every level, and a level a setting does not know is answered in one of two ways. A level the setting simply does not read costs nothing: the line stands in your configuration and nothing happens. A level the setting forbids ends the startup, and the message names the place the line stands at and the key it belongs under.
 
-`outfaded-versions`, the [versions of a process](Workflow-tasks#versions-of-a-process) this application does not serve any more, is of the first kind. It ends at the workflow, because a BPMS counts versions per process, so the tasks inside that process have none of their own to fade out.
+Four settings end at the workflow and forbid what lies below it: `outfaded-versions` and `outfaded-versions-in-use`, the [versions of a process](Workflow-tasks#versions-of-a-process) this application does not serve any more, and `name-clash-avoidance` together with `prefix-task-definitions-per-process`. A BPMS counts versions and names per process, so the tasks inside a process have none of their own to fade out or to keep apart. A line written at a task ends the startup, and the message names every misplaced line at once and the key each one belongs under.
 
 `resources-location` stops one level higher still and forbids what lies below. It is read for a workflow module and for an adapter and nowhere else, because VanillaBP reads the BPMN files before it knows which process or which task is in them, see [where VanillaBP looks for BPMN files](#where-vanillabp-looks-for-bpmn-files). A line written at a workflow or at a task ends the startup, and the message names the two keys the location belongs at.
 

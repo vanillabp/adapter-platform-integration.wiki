@@ -388,6 +388,8 @@ The list of types is a selection rather than a promise about the JDK, and a type
 
 Where nothing in that list fits, declare a `String` and read the text in your own code. A type of your own is refused: a BPMS carries plain values, and what one of your types means is yours to build.
 
+Two declarations are named while your application starts, and you say once that you know what you are doing. One is a type an adapter reports its BPMS hands back as something else. The other names no type at all: `@TaskParam Object` gets a `BigDecimal` from Camunda 7 and a `Double` from Camunda 8, so it is yours to cover with tests. The key and the whole rule are on [Which types may travel](Workflow-aggregates#which-types-may-travel).
+
 ## Completing and canceling asynchronous tasks
 
 Business code completes an open asynchronous task with `processService.completeTask(aggregate, taskId)` or cancels it with `processService.cancelTask(aggregate, taskId, bpmnErrorCode)` (the error code routes the workflow through an error boundary event). Rules:

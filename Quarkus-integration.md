@@ -629,6 +629,10 @@ prioritized adapter's BPMS, exactly like on Spring Boot. Quarkus specifics:
 
 All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file. It cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
 
+A key with a dash in it needs a second look, because the name of a variable is not the name of the property. Quarkus turns everything which is neither a letter nor a digit into an underscore and writes the name in capitals, so `vanillabp.adapters.camunda8.rest-address` is `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS` and the spelling without the dash, `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`, reaches nothing. One rule covers every key, wherever the dash sits.
+
+Spring Boot reads the other spelling: there the form which is always read drops the dash (see [the same section on the Spring Boot page](Spring-Boot-integration#overriding-configuration-via-environment-variables)). An application deployed on both platforms, or a pipeline running one example against both, therefore sets two variables for one property. Nothing reports the wrong one: a variable no property matches is not read, and the setting keeps what the configuration file gave it.
+
 ## Building a native image
 
 The extension builds as a native image. There is nothing to configure for it:

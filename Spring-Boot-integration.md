@@ -119,6 +119,10 @@ vanillabp:
       #table: VANILLABP_PHASE_TWO_OUTBOX
       # custom table name for the payloads; unset it follows the table above
       #payload-table: VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD
+      # custom name of the table the records of processed task deliveries
+      # live in; unset it is VANILLABP_TASK_DELIVERY, and unlike the payloads
+      # it does not follow a renamed outbox
+      #delivery-table: VANILLABP_TASK_DELIVERY
     mongo:
       # disable the MongoDB default (e.g. if you define your own outbox)
       enabled: true

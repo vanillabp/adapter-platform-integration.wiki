@@ -6,6 +6,8 @@ VanillaBP measures what it does with your work and tells you which workflow ever
    How to tell a system which has nothing to do from one which stopped, once the poller sleeps for minutes.
 1. [The metrics](#the-metrics)<br>
    Every meter VanillaBP publishes, with its tags and the question it answers.
+1. [Whether the housekeeping window is wide enough](#whether-the-housekeeping-window-is-wide-enough)<br>
+   Three gauges which are read together, and why the first one alone would mislead you.
 1. [Looking is free](#looking-is-free)<br>
    Why reading a metric never turns into load on the system you are watching, and the one property behind that.
 1. [Starting is not free either, but the price stays the same](#starting-is-not-free-either-but-the-price-stays-the-same)<br>
@@ -98,6 +100,9 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.outbox.retries` | counter | `operation` | Dispatches of an entry which was attempted before. A few are normal, a rising share is not |
 | `vanillabp.outbox.failures` | counter | `operation`, `permanent` | Failed dispatches. `permanent=true` is the adapter saying that repeating cannot help, so the entry is blocked right away |
 | `vanillabp.outbox.blocked` | counter | `store`, `operation`, `permanent` | How many entries a store gave up on, so the operation they carry will not happen until somebody repairs the entry. This is the one to alert on: `vanillabp.outbox.pending` FALLS at that moment, because a blocked entry stops waiting, so the number an operator watches moves as if things had got better. `permanent=true` is the adapter saying that repeating could not have helped, everything else ran out of `vanillabp.outbox.block-after-attempts` |
+| `vanillabp.outbox.housekeeping.remaining` | gauge | `store` | What the last housekeeping window did not get to: the dispatched entries whose retention had passed when it closed. Set when the window closes and held until the next one closes, so reading it costs nothing. Alone it says nothing - see [whether the housekeeping window is wide enough](#whether-the-housekeeping-window-is-wide-enough) |
+| `vanillabp.outbox.housekeeping.removed` | gauge | `store` | How many rows the last housekeeping window removed, entries and payloads together |
+| `vanillabp.outbox.housekeeping.window.used` | gauge | `store` | How much of the last housekeeping window was used, in seconds. Close to the length you configured means the store worked until the deadline |
 | `vanillabp.outbox.discarded` | counter | `operation` | How often an operation your application asked for was not planned, because one of the same idempotency key was still waiting for its dispatch. Anything above zero is worth looking at, see [something did not happen and nobody knows whether that was right](#something-did-not-happen-and-nobody-knows-whether-that-was-right) |
 
 The election cache of [BPMS migration](BPMS-migration) publishes what the election asked of it under `vanillabp.workflow.adapter.cache.*` and what the cache implementation knows about itself under a prefix naming that implementation (the default: `vanillabp.inmemory.election.cache.*`), and your BPMS adapter may add more, which its own wiki lists. Camunda 8 bridges its client's job counters and reports its execution slots, for instance; see [your adapter's wiki](BPMS-adapters).
@@ -117,6 +122,28 @@ So the counter is a rate to read against your own traffic: how many of your call
 ### Reading the counter and the timer together
 
 Both meters count the same deliveries, which looks redundant until you need them apart. The counter carries the outcome and the timer does not, so the counter answers "how many failed" and the timer answers "how long did it take", and neither has to be sliced by the other. A backend which prefers one meter can use `vanillabp.task.delivery.duration`'s count and ignore the other.
+
+
+## Whether the housekeeping window is wide enough
+
+The outbox removes what it does not need any more in a window at night, four to five in the morning unless you
+say otherwise. Three gauges say what happened in the last one, and they are meant to be read together.
+
+`vanillabp.outbox.housekeeping.remaining` alone is the trap. A store with rows left over may be a store which ran
+out of window, and it may equally well be a store which was never house-kept, because the only node which could
+have done it was down or being rolled out at four in the morning. The two look identical from that gauge.
+
+`vanillabp.outbox.housekeeping.window.used` tells them apart. Near the length of the window means the store
+worked until the deadline; near zero means nothing happened at all. So the condition to alert on is the pair: the
+window was used up AND something was left over. The answer to that is a wider window, not a shorter retention.
+
+`vanillabp.outbox.housekeeping.removed` is the third, and it is what makes the other two readable over time. A
+night which removed a lot and left a little is a store catching up; a night which removed nothing and left a lot
+is a store nobody house-kept.
+
+All three carry the `store` tag, because an application in a migration runs two stores and one of them may be
+behind while the other is not. They are set when a window closes and stand until the next one closes, so a
+dashboard which reads them at noon reads last night.
 
 ## Looking is free
 

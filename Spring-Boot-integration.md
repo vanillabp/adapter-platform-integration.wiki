@@ -9,7 +9,7 @@ This section explains the minimum you need to know to get VanillaBP running in a
 1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
    The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
 1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
-   The three tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
+   The four tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
 1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
 
@@ -73,7 +73,7 @@ The **embedded** engine Camunda 7 uses the same path, although it could join you
 
 This works out of the box:
 
-- **JPA:** entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, and the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. Both tables are created automatically and both belong to `io.vanillabp:vanillabp-schema`. It is the store a Quarkus application runs as well, written once for the two platforms. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the table. What the housekeeping deletes by age is a payload no entry names any more, which is what a write that never committed leaves behind.
+- **JPA:** entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`, and which node removes the old rows of a store tonight in `VANILLABP_HOUSEKEEPING`. All three tables are created automatically and all three belong to `io.vanillabp:vanillabp-schema`. It is the store a Quarkus application runs as well, written once for the two platforms. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the table. What the housekeeping deletes by age is a payload no entry names any more, which is what a write that never committed leaves behind.
 - **MongoDB:** entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-outbox-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the collection. What the housekeeping deletes by age is a payload no entry names any more, which is what a write outside a MongoDB transaction leaves behind when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched. To get transactional behavior, MongoDB has to run as a replica set and a `MongoTransactionManager` bean has to be defined - Spring Boot auto-configures none. Without it the startup ends with a message naming it, since an application whose aggregates nothing covers cannot start a workflow at all.
 
 The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate. In a mixed-persistence application (e.g. a JPA workflow module and a MongoDB workflow module during a migration) both defaults are active at the same time and each aggregate is served by the outbox matching its persistence, detected from the aggregate's Spring Data repository. The availability of a required outbox is validated **at startup**: if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies.
@@ -107,6 +107,16 @@ vanillabp:
     # how long successfully dispatched entries (marked DONE) are kept before
     # they are deleted asynchronously - see "What the outbox guarantees"
     retention: P7D
+    housekeeping:
+      # when the outbox removes what it does not need any more: the dispatched
+      # entries whose retention passed and the payloads no entry names. Inside
+      # the window it works off as much as fits, outside it neither costs
+      # anything - see "When the outbox throws things away"
+      start: 04:00
+      end: 05:00
+      # the zone the two times above are read in. Unset means the zone of the
+      # JVM, and a JVM standing on UTC without this key does NOT start
+      #zone: Europe/Vienna
     # whether to create what the outbox reads automatically - both tables,
     # or both collections on MongoDB, and the indexes on them; disable if
     # the database schema is managed manually (e.g. Flyway/Liquibase). On
@@ -123,6 +133,10 @@ vanillabp:
       # live in; unset it is VANILLABP_TASK_DELIVERY, and unlike the payloads
       # it does not follow a renamed outbox
       #delivery-table: VANILLABP_TASK_DELIVERY
+      # custom name of the table the housekeeping takes its claim in; unset it
+      # is VANILLABP_HOUSEKEEPING, and like the deliveries it does not follow a
+      # renamed outbox
+      #housekeeping-table: VANILLABP_HOUSEKEEPING
     mongo:
       # disable the MongoDB default (e.g. if you define your own outbox)
       enabled: true
@@ -133,6 +147,8 @@ vanillabp:
       # custom name of the collection the records of processed task
       # deliveries live in
       delivery-collection: vanillabp-task-deliveries
+      # custom name of the collection the housekeeping takes its claim in
+      housekeeping-collection: vanillabp-housekeeping
 ```
 
 The store of the payloads is named after the outbox it belongs to. Where you set no name for it,
@@ -162,6 +178,48 @@ A custom store persists what the call carries and nothing more: the operation NA
 - **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
 - **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Monitoring the outbox store for blocked entries is an operations duty, and `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)) is what to alert on: the gauge of waiting entries falls when one is blocked, so it alone would read as if the backlog had drained.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
+
+### When the outbox throws things away
+
+Two kinds of row leave the store: the entries which were dispatched longer ago than
+`vanillabp.outbox.retention`, and the payloads no entry names any more. Both used to happen at the end of every
+poll, so every application paid for them all day long. They happen in a window at night now,
+`vanillabp.outbox.housekeeping.start` to `.end`, four to five in the morning unless you say otherwise, and inside
+that window the store works off as much as fits. Outside it neither costs anything.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#91-the-housekeeping-gets-a-window-at-night-one-node-per-store-and-it-measures-how-much-fits)
+
+How much fits is not a number you set. The first batch of a night is a thousand rows, VanillaBP measures how long
+it took, and the next batch is twice as large while twice that time would still fit in what is left of the window.
+A batch which runs past the end halves the size, and the next night starts at half of the largest batch which
+fitted, because your database will not be the same at four in the morning tomorrow.
+
+**Only one node house-keeps a store per night.** Two nodes doing it at once would each measure the other's work,
+so a node writes a claim into the store's own database - the table `VANILLABP_HOUSEKEEPING`, or the collection
+`vanillabp-housekeeping` - and the others leave that store alone until the window closes. The claim is per STORE,
+so an application which runs a JPA outbox and a MongoDB outbox side by side may have them house-kept by two
+different nodes.
+
+**A node which is down for the whole window does not house-keep that night.** A pod scaled to zero at night, or
+one which is being rolled out just then, simply skips it, and VanillaBP builds no mechanism to catch that up -
+what such a mechanism should do would be a guess. The next night takes the backlog with it, and the three meters
+below are where you see it happen.
+
+**Three meters say whether the window is wide enough:** `vanillabp.outbox.housekeeping.remaining` is what the
+window did not get to, `.removed` is how many rows it took, and `.window.used` is how much of the window it
+needed. All three are set when the window closes and stand until the next one closes. Read together: a window
+which was used up AND left something behind is a window which is too small, and the answer is to widen it. The
+remainder alone would not tell you that - a store with work left may equally well be one which never house-kept,
+because the node was down.
+
+**The window is read in a time zone, and an application on UTC has to name one.** A container runs on UTC unless
+somebody sets its zone, and "four in the morning" then means four UTC, which in most places is the middle of the
+working day. VanillaBP refuses to start such an application rather than house-keep at that hour without saying
+so. There are two ways out and neither needs a new build: set the zone of the container (`TZ=Europe/Vienna`) or
+set the environment variable of the property (`VANILLABP_OUTBOX_HOUSEKEEPING_ZONE=Europe/Vienna`). Write `UTC`
+there if UTC is what you mean, and the application starts.
+
+On gruelbox the window governs the payloads alone. That library deletes its own dispatched entries while it
+flushes, and its table is not VanillaBP's to bound.
 
 ### What the stores do differently
 
@@ -314,13 +372,14 @@ blocked. An entry reopened weeks later therefore carries the state its caller pl
 age is a payload no entry names any more, which is what a write that never committed leaves behind.
 
 Keeping those bytes costs something while the entry stays blocked. Before the housekeeping removes a payload by
-age it asks the entries whether one of them still names it, and that question is asked on every poll for as long
-as one payload is older than the retention. On MongoDB the reference is a field of the entry document and an index
-covers it, so the question stays under two milliseconds whatever the collection holds. On a relational database
-the reference lies inside a column of text which no index reaches, so the question reads the outbox table, once
-per hundred payloads it would remove. Measured on PostgreSQL 16.15 in September 2026 with a hundred blocked
-entries, one pass took 121 ms against ten thousand dispatched entries beside them and 4.1 s against a million;
-with a thousand blocked entries it took 1.4 s and with ten thousand 47 s. Repairing the blocked entries is what
+age it asks the entries whether one of them still names it, and it asks them in the database: one statement per
+batch, and nothing of either set travels through your application. On MongoDB the entries are joined with a
+`$lookup` over the index which covers the reference inside the entry document. On a relational database the
+outbox table carries a column `PAYLOAD_REFERENCE` with an index over it, so the question is a lookup there too.
+Measured on PostgreSQL 16.15 on 2026-09-25 with a hundred blocked entries, one pass took 1 ms whether ten
+thousand dispatched entries lay beside them or a million; with ten thousand blocked entries it took 20 ms. The
+store which keeps the old shape is gruelbox: it owns its table, so the reference lives only inside the serialized
+invocation and every pass scans - 7.8 s with ten thousand blocked entries. Repairing the blocked entries is what
 makes that go away, and it was the right thing to do anyway.
 
 Where the way back leads depends on the store serving that aggregate. On JPA it is a statement which sets the
@@ -445,12 +504,13 @@ runtime:
 ```
 
 A table name you configured is a changelog property, so a renamed table needs no fork of the
-changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table` respectively
-`vanillabp.payload.table` as a changelog parameter. Write the same name on both sides, or the runtime
-looks for a table the changelog did not build. Remember the payload table where you rename the
-outbox: the runtime names it after the outbox table, so a changelog which renames only
-`vanillabp.outbox.table` builds a payload table VanillaBP will not look for. The delivery table is
-not derived from anything, so it follows `vanillabp.outbox.jdbc.delivery-table` alone.
+changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table`, `vanillabp.payload.table`
+respectively `vanillabp.housekeeping.table` as a changelog parameter. Write the same name on both
+sides, or the runtime looks for a table the changelog did not build. Remember the payload table where
+you rename the outbox: the runtime names it after the outbox table, so a changelog which renames only
+`vanillabp.outbox.table` builds a payload table VanillaBP will not look for. The delivery table and
+the housekeeping table are not derived from anything, so they follow
+`vanillabp.outbox.jdbc.delivery-table` respectively `.housekeeping-table` alone.
 
 The generated Flyway files cannot follow a name of yours. They are generated while
 `io.vanillabp:vanillabp-schema` is built, and nobody knows your names then, so they carry the
@@ -467,7 +527,9 @@ is what the gauge `vanillabp.outbox.oldest.pending.age` is answered from, measur
 16.15 in September 2026 at 0.17 ms with a backlog of 1000 entries, 28 ms with 100000 and 78 ms with
 500000, against 0.07 ms at every size once the index is there. The table holding the payloads carries
 one of its own, over the moment a payload was written, and the delivery table gets one for what its
-retention deletes by plus the ones its reads need. An application which applied an earlier version of the
+retention deletes by plus the ones its reads need. The fourth table, which holds the claim of the
+nightly housekeeping, carries none: it has one row per store and every read of it is a read by that
+row's key. An application which applied an earlier version of the
 changelog picks them up from the changeset of the version which added them. An application whose
 tables VanillaBP created is told at startup which index is missing and which statement adds it,
 because creating an index on a large table is a decision with a lock on it rather than something a

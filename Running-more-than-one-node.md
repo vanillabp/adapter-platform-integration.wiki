@@ -15,7 +15,7 @@ through.
 1. [A node which goes away may leave work behind](#a-node-which-goes-away-may-leave-work-behind)<br>
    Why no node wakes another, and the one number which decides how late that work goes out.
 1. [What else the second node changes](#what-else-the-second-node-changes)<br>
-   The retention cleanup and the metrics, neither of which is a switch.
+   The retention cleanup, the one piece of work only one node does, and the metrics - none of which is a switch.
 
 ## The election cache is per node
 
@@ -133,6 +133,18 @@ rather than by anything a node owns, so two nodes cleaning up at the same moment
 and nothing else. What the period has to cover is on
 [how long a delivery is remembered](Workflow-tasks#how-long-a-delivery-is-remembered), and the part nobody can
 compute for you gets longer with a rolling deployment: a node which is down refreshes nothing.
+
+The housekeeping of the outbox is the one thing only ONE node does. It removes the dispatched entries whose
+retention has passed and the payloads no entry names, in a window at night, and it works out how much fits by
+measuring what it does - two nodes doing that at once would each measure the other's work. A node therefore
+writes a claim into the store's own database, in the table `VANILLABP_HOUSEKEEPING` or the collection
+`vanillabp-housekeeping`, and the others leave that store alone until the window closes. The claim is per STORE,
+so an application in a migration may have its JPA outbox house-kept by one node and its MongoDB outbox by
+another. Two consequences for a cluster: a node which dies inside the window holds its store until the window
+ends, which costs the rest of that night, and a cluster which is scaled to zero at four in the morning does not
+house-keep at all that night. Nothing catches either of them up; the three gauges on
+[whether the housekeeping window is wide enough](Observability#whether-the-housekeeping-window-is-wide-enough)
+are where a missed night is read.
 
 The metrics are per node, which is what a scrape expects. A counter of the cluster is the sum your monitoring
 builds, not something VanillaBP aggregates, so an alert on

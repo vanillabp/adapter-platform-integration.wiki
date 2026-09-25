@@ -295,6 +295,23 @@ public class Order {
 
 This keeps the BPMN expressions stable and intention-revealing, and it keeps the workflow from depending on the details of your domain model.
 
+Sections of a larger process need the same care. A section drawn as an embedded subprocess or as a call activity usually keeps its findings in an object of its own on the aggregate, and that object is `null` until the section runs, for good in a workflow which skips the section. **Never let an expression read a path into such an object.** `${creditCheck.acceptable}` cannot be resolved for a workflow which never did a credit check, and VanillaBP stops that workflow naming the path and the part of it which is empty, rather than handing your model a `false` nobody computed. Ask the aggregate instead:
+
+```java
+public class Order {
+  ...
+  private CreditCheck creditCheck;   // null until that section has run
+  ...
+  public boolean isCreditChecked() { return creditCheck != null; }
+  public boolean isCreditAcceptable() {
+    return creditCheck != null && creditCheck.isAcceptable(); }
+}
+```
+
+Whether a section ran is a fact about the workflow, so the model may ask about it, and `isCreditChecked()` is where it gets its answer. Inside the section its own model may read the section's findings, because there the object exists. If a value really has to be there before its section ran, declare a substitute for that path in the configuration of the workflow, so it is stated rather than guessed. The blueprint `bpmn-process-sections` ([Spring Boot](https://github.com/vanillabp-blueprints/bpmn-process-sections-springboot), [Quarkus](https://github.com/vanillabp-blueprints/bpmn-process-sections-quarkus)) runs a process with two sections and shows both the getters and the case that goes wrong.
+
+One thing measured while that blueprint was built, because a reader will hit it: an existence getter cannot be read by a gateway sitting directly behind a **call activity**. What a called process shares stays in the child instance, so the calling process still sees the old value when the call activity returns. Put a task of the calling process in between, or draw the optional section as an embedded subprocess, which writes the variables of the instance around it.
+
 ## The data objects the aggregate replaced
 
 BPMN has a place for the data of a process. A data object lives and dies with the process or subprocess
@@ -466,6 +483,64 @@ The BPMS is then given a data structure along these lines:
   carries the row.
 - **An attribute a gateway reads means what it means at the sync point**, not at the moment your code wrote it. An attribute your application writes when it decides something says the same thing an hour later, and a gateway reading it takes the branch you meant. An attribute computed from data somebody else keeps changing says whatever it says at the next sync point, and the branch follows that. Both are legitimate; which one an attribute is belongs in the aggregate, not in the model.
 - **Never the other way round:** the BPMS never writes back into your aggregate. The aggregate is the single source of truth; the only values VanillaBP reads from the BPMS are those a `@TaskParam` explicitly asks for, which the BPMN model provides deliberately.
+
+### Which types may travel
+
+Saying what is shared is the first half. The second half is the TYPE of each shared value, and VanillaBP looks at it while your application starts.
+
+A value of the aggregate travels so that a model can decide on it, and the thing reading it is the expression language of the BPMS. Two types mean the same in every expression language: the plain `boolean` and a text. Those two travel. Everything else is declared first, and a workflow sharing an undeclared decimal, date, number or enum does not start.
+
+The wrapper `Boolean` is not the plain `boolean`, and that is deliberate rather than pedantry. A `null` in a gateway condition means something different on every BPMS, and a value nobody computed must not carry a decision. The message says so where it hits you.
+
+The way out you usually want is the getter from [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model). `boolean isLargeAmount()` carries the expression in Java, the model reads nothing but its name, and your data model stays yours. Where you really want the value itself in the BPMS, declare it:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    my-module:
+      workflows:
+        MyProcess:
+          declared-aggregate-values:
+            - amount
+            - shipping.*
+```
+
+An entry names a path in the aggregate. A plain name is the attribute itself, `shipping.*` covers every value below `shipping`, and `shipping.express` is one value below it. A lone `*` covers every value of the aggregate; that is the one line a workflow which already allows the full sync needs, and it is the blunt end of the scale. A declaration says that you looked at the value and know what your BPMS makes of it.
+
+A business rule task is the ordinary reason to declare. A decision table decides about numbers and dates, that is what it is for, and its inputs are variables. Declaring them is the intended way there, not a breach of the rule.
+
+#### A path which does not resolve
+
+Sections of a larger process are usually held as one sub-object per section, and until the section has run that object is `null`. Then `shipping.express` resolves to nothing, and a gateway reading it would decide on a value nobody computed.
+
+VanillaBP stops the workflow there, with a message naming the path and the link which is `null`. A stopped workflow is better than a wrong branch. Two ways lead out, and both are in the message:
+
+1. Make the existence of the section a `boolean` getter on the top level, and share the values of the section only while the section runs. An embedded subprocess has its own scope, and a call activity gives the child process its own variables.
+2. Say what is shared while the path does not resolve: `shipping.express=false` in the same list. Declared instead of guessed.
+
+Writing `false` on its own would be the worst answer of all, because nobody can tell it from a `false` somebody computed.
+
+#### The other direction
+
+A `@TaskParam` is read by your handler and by nobody else, so no expression language is involved and only the serialization decides. The rule is softer there on purpose: a `BigDecimal` is fine as long as an adapter says what its BPMS does with it.
+
+Such a parameter is named at startup in two cases. One is an adapter saying that its BPMS hands the type back as something else. The other is a declaration which names no type at all: `@TaskParam Object` gets a `BigDecimal` from Camunda 7 and a `Double` from Camunda 8, so it has to be declared and covered with tests.
+
+```yaml
+vanillabp:
+  workflow-modules:
+    my-module:
+      workflows:
+        MyProcess:
+          tasks:
+            myTask:
+              declared-task-params:
+                - amount
+```
+
+The key may also stand at the workflow, at the workflow module or at `vanillabp` itself, and the most specific level wins.
+
+An adapter is allowed to answer that it cannot say. That costs a warning and never a failed start: Camunda 8 drops the scale of a decimal inside the broker, which no adapter sees without a running cluster, and an application whose BPMS is unreachable while it boots still has to boot. What each BPMS really does with a type is the four questions every adapter wiki answers, linked above.
 
 ### Telling the BPMS that the aggregate changed
 

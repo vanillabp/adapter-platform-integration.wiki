@@ -199,6 +199,12 @@ outbox therefore renames the payloads with it. That is what two applications on 
 keep themselves apart by the outbox name, and if the payloads stayed behind, the housekeeping of one
 would delete rows of the other.
 
+Each of these names has to be a name of its own. The outbox, the payloads behind it and the
+[records of delivered tasks](#what-vanillabp-remembers-about-delivered-tasks) lie in the same database, so
+where two keys name one table or one collection the startup ends and says which two they are. Table names
+are compared in capitals, the way a relational database looks them up; collection names are compared the
+way you wrote them.
+
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
 
 A custom store persists what the call carries and nothing more: the operation NAME (`call.operation()`), the workflow module, the BPMN process, the serialized aggregate ID, the optional adapter ID, the arguments and the idempotency key. It never interprets any of them - at dispatch time it hands the persisted values back to VanillaBP's router, which resolves the operation. Operation names may be namespaced (`my-extension:NOTIFY`) because extensions contribute operations of their own, so store the name as text of at least 255 characters.

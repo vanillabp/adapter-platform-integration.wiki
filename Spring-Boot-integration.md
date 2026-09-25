@@ -137,6 +137,12 @@ outbox therefore renames the payloads with it. That is what two applications on 
 keep themselves apart by the outbox name, and if the payloads stayed behind, the housekeeping of one
 would delete rows of the other.
 
+Each of these names has to be a name of its own. The outbox, the payloads behind it and the
+[records of delivered tasks](#what-vanillabp-remembers-about-delivered-tasks) lie in the same database, so
+where two keys name one table or one collection the startup ends and says which two they are. Table names
+are compared in capitals, the way a relational database looks them up; collection names are compared the
+way you wrote them.
+
 A custom store also inherits a promise: VanillaBP calls your aggregate persistence during phase two, on whatever thread your store dispatches on. The transaction around that call is VanillaBP's to open, and it is the one belonging to the aggregate the entry names, so load and save share it whichever store dispatched. What your persistence must not expect is the thread which served the request. That one is long gone by then.
 
 Applications using another persistence technology (or an existing outbox infrastructure) can define their own bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.

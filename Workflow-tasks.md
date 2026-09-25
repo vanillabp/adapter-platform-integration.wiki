@@ -95,6 +95,12 @@ unless `vanillabp.outbox.create-schema` says otherwise, and `vanillabp.delivery.
 record is kept: once that period passed, seven days by default, the record is gone and a delivery repeated later
 than that reaches your handler again.
 
+Both prefixes belong here, and the cut between them is the same wherever they turn up. The store is written
+under `vanillabp.outbox`: its name, whether VanillaBP creates it and whether the default exists at all, because
+VanillaBP builds it the way it builds the store the outbox itself writes to. The period is written under
+`vanillabp.delivery`, because it decides whether a late redelivery runs your code again, which is more than the
+outbox' own retention decides.
+
 Which tasks such a read names is worth saying out loud, because the answer is not "all of them". The table holds
 the work your application was handed, so a task reaches it only where a `@WorkflowTask` method served it. A user task
 nobody wrote a method for is delivered and completed like any other, but it leaves no record and no read will name

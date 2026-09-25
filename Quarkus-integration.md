@@ -277,7 +277,14 @@ are `LEASED_BY` and `LEASED_UNTIL`, in the MongoDB collection the fields `leased
 are empty as long as nobody holds the entry.
 
 The growing distance applies to a dispatch which FAILED. An entry whose workflow the BPMS has not made searchable
-yet is a different case and keeps its own short due time, which is the adapter's window and not this backoff.
+yet is a different case and gets a due time of its own, which is the adapter's window and not this backoff.
+
+**The window is written as the adapter named it, on every store.** It is not read as an upper bound: a window
+longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The adapter knows when its
+BPMS can answer, and asking earlier than that only spends an attempt out of the budget which blocks the entry. So
+the same adapter answers the same way whichever store you chose, here and on Spring Boot, which is what lets an
+adapter's documentation name a number at all. What a store adds on top is the poll it takes to pick a due entry
+up, at most `poll-interval`.
 
 A blocked entry stays in the store, and the retention never touches it: that one deletes entries which are DONE.
 The reason is that the operation still has to happen, so an entry deleted unfinished is a workflow which quietly

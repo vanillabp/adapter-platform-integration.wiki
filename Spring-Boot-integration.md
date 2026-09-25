@@ -278,21 +278,26 @@ database transaction and a connection held that long. Its attempt count rises wh
 when the attempt ended, and since nobody else can take that entry meanwhile the two numbers come to the same.
 
 Two things are worth knowing about the way the distance grows. It applies to a dispatch which FAILED; an entry
-whose workflow the BPMS has not made searchable yet is a different case and keeps its own short due time, which is
+whose workflow the BPMS has not made searchable yet is a different case and gets a due time of its own, which is
 the adapter's window and not this backoff. And the growth is what the stores VanillaBP owns compute themselves,
 while **gruelbox brings a retry policy of its own which knows one fixed distance**: an application which opted into
 that store retries a failed entry every `attempt-frequency` until the attempts are used up, so with the defaults it
 tries for twenty-five minutes rather than four hours. That is the third thing the table above cannot promise for
 that store.
 
-The short due time of a workflow which is not searchable yet is the exception, and gruelbox is given it in another
-way. Its own policy has already written the next attempt when VanillaBP hears of the failure, so the window the
-adapter named is written over it, by the same listener which blocks a failure the adapter calls permanent. The
-entry is therefore due here when it would be due on the JDBC store, and the poller picks it up at its next turn,
-at most `poll-interval` after that moment. Nothing waits on the dispatching thread for it, so the entries of every
-other workflow go out while that one is not due yet. What ends a workflow which never becomes searchable is the
-attempt counter, not the due time: every turn counts an attempt, and `block-after-attempts` of them block the
-entry.
+The due time of a workflow which is not searchable yet is the exception, and gruelbox is given it in another way.
+Its own policy has already written the next attempt when VanillaBP hears of the failure, so the window the adapter
+named is written over it, by the same listener which blocks a failure the adapter calls permanent. The entry is
+therefore due here when it would be due on the JDBC store, and the poller picks it up at its next turn, at most
+`poll-interval` after that moment. Nothing waits on the dispatching thread for it, so the entries of every other
+workflow go out while that one is not due yet. What ends a workflow which never becomes searchable is the attempt
+counter, not the due time: every turn counts an attempt, and `block-after-attempts` of them block the entry.
+
+**The window is written as the adapter named it, on every store.** It is not read as an upper bound: a window
+longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The adapter knows when its
+BPMS can answer, and asking earlier than that only spends an attempt out of the budget which blocks the entry. So
+the same adapter answers the same way whichever store you chose, which is what lets an adapter's documentation
+name a number at all.
 
 A blocked entry stays in the store, and no retention removes it: the operation still has to happen, so an entry
 deleted unfinished is a workflow which quietly never went on. What a blocked entry does NOT do any more is stand

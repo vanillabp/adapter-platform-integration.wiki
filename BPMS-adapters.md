@@ -94,15 +94,20 @@ something to a system outside your application, it writes that report into the
 has. The report is therefore sent once your transaction committed and repeated until it arrives, and a
 receiver which is down costs a delay rather than the report.
 
-Configuration lives in the places the VanillaBP core reserves for an extension, and there are eight of
-them. A setting is written at four levels, the application, a workflow module, a workflow and a task, and
-every one of those levels has a second position which names one adapter. Those second positions exist
-because an application may run two adapters and has to be able to tell them different things.
-`vanillabp.extensions.<extension>.*` is the most general position,
+Configuration lives in the places the VanillaBP core reserves for an extension, and those places are
+[the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). An extension
+reads both halves of that ladder: the four levels a setting which is not about a BPMS knows, and the four
+which name one adapter, because an application may run two adapters and has to be able to tell them
+different things. That makes eight positions. `vanillabp.extensions.<extension>.*` is the most general
+one and
 `vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.adapters.<adapter>.extensions.<extension>.*`
-the most specific one. The core reads from the general towards the specific and does it key by key, so the
-most specific position which writes a key is the one which counts, and a workflow changes one value
-without repeating the rest.
+the most specific, and they merge key by key like every other setting.
+
+Reading both halves needs one rule the ladder does not: which of the two wins where both say something.
+The level is asked first, and inside a level the adapter beats what that level says in general. So what a
+workflow says for all adapters beats what the workflow module told one of them, and what the workflow
+told that one adapter beats what the workflow itself says. What an adapter is told never reaches the
+other one.
 
 Which keys stand below an extension is the extension's own documentation. An extension which brings no
 configuration of its own from earlier days has nothing to do for any of this: VanillaBP binds

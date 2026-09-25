@@ -128,8 +128,8 @@ vanillabp:
             - camunda7
 ```
 
-The **first** entry starts new workflows; the others are asked for workflows started earlier. The most specific
-non-empty value wins as a whole (a workflow's list replaces the module's, not merges with it).
+The **first** entry starts new workflows; the others are asked for workflows started earlier. Which of the lists
+counts is [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
 
 ### Workflow modules are declared by a descriptor file
 

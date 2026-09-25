@@ -543,7 +543,7 @@ The adapter sections are derived from that list. Anything deviating from the con
 
 ### Several BPMS: explicit IDs and priorities
 
-The order in which adapters are used is defined by `vanillabp.prioritized-adapters`, overridable per workflow module and per single workflow, where the most specific non-empty list wins. New workflows always start in the first adapter, existing workflows are located by asking the adapters in priority order (cached after the first successful election). That is what enables [BPMS migration](BPMS-migration) scenarios without touching business code.
+The order in which adapters are used is defined by `vanillabp.prioritized-adapters`, and which adapter is asked first can be said again for a workflow module and for a single workflow: [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). New workflows always start in the first adapter of the list which counts for them, existing workflows are located by asking the adapters in priority order (cached after the first successful election). That is what enables [BPMS migration](BPMS-migration) scenarios without touching business code.
 
 ```yaml
 vanillabp:
@@ -564,11 +564,9 @@ vanillabp:
 Adapter-specific settings (e.g. the connection to a remote BPMS) live in the SAME
 section: each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see
 [your adapter's wiki](BPMS-adapters) for its keys). There is no separate
-per-adapter namespace.
-Adapter properties which vary by scope may additionally be configured per workflow
-module (`vanillabp.workflow-modules.<module>.adapters.<id>.<key>`) and per workflow
-(`vanillabp.workflow-modules.<module>.workflows.<bpmnProcessId>.adapters.<id>.<key>`).
-The most specific configured value wins.
+per-adapter namespace. A key which varies by scope may be written again for a workflow
+module, for a workflow and for a single task:
+[the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
 
 `deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
 

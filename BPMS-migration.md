@@ -42,10 +42,10 @@ vanillabp:
 The `type` selects one of the [available BPMS adapters](BPMS-adapters); its connection
 settings are documented in the adapter's own wiki.
 The same BPMS type may be configured under several ids (e.g. two clusters of the same product).
-The priority list can be overridden per workflow module and per workflow
+The priority list can be said again per workflow module and per workflow
 (`vanillabp.workflow-modules.<module>.prioritized-adapters` /
-`...workflows.<bpmn-process-id>.prioritized-adapters`). The most specific non-empty
-list wins.
+`...workflows.<bpmn-process-id>.prioritized-adapters`), and which of them counts is
+[the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
 
 Two rules route every operation:
 

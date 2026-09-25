@@ -177,7 +177,8 @@ vanillabp:
       start: 04:00
       end: 05:00
       # the zone the two times above are read in. Unset means the zone of the
-      # JVM, and a JVM standing on UTC without this key does NOT start
+      # JVM, and a JVM standing on UTC without this key is warned once at the
+      # startup - it starts either way
       #zone: Europe/Vienna
     # whether to create what the outbox reads automatically - both tables,
     # or both collections on MongoDB, and the indexes on them; disable if
@@ -261,12 +262,14 @@ which was used up AND left something behind is a window which is too small, and 
 remainder alone would not tell you that - a store with work left may equally well be one which never house-kept,
 because the node was down.
 
-**The window is read in a time zone, and an application on UTC has to name one.** A container runs on UTC unless
+**The window is read in a time zone, and an application on UTC is told so once.** A container runs on UTC unless
 somebody sets its zone, and "four in the morning" then means four UTC, which in most places is the middle of the
-working day. VanillaBP refuses to start such an application rather than house-keep at that hour without saying
-so. There are two ways out and neither needs a new build: set the zone of the container (`TZ=Europe/Vienna`) or
-set the environment variable of the property (`VANILLABP_OUTBOX_HOUSEKEEPING_ZONE=Europe/Vienna`). Write `UTC`
-there if UTC is what you mean, and the application starts.
+working day. Such an application starts, and VanillaBP warns while it does: the line names the hours the window
+really runs at, the zone the JVM stands in, and the two ways to say something else, neither of which needs a new
+build - set the zone of the container (`TZ=Europe/Vienna`) or set the environment variable of the property
+(`VANILLABP_OUTBOX_HOUSEKEEPING_ZONE=Europe/Vienna`). Write `UTC` there if UTC is what you mean, and the line
+goes away. It stays a warning because UTC is the normal case for a container: a refused start would cost you a
+deployment, while a window in the wrong zone costs a sweep at an unexpected hour.
 
 ### What the outbox guarantees
 

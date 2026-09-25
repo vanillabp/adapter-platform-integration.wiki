@@ -10,6 +10,8 @@ VanillaBP measures what it does with your work and tells you which workflow ever
    Why reading a metric never turns into load on the system you are watching, and the one property behind that.
 1. [Starting is not free either, but the price stays the same](#starting-is-not-free-either-but-the-price-stays-the-same)<br>
    What a boot asks your BPMS, and why it asks as much on its thousandth boot as on its first.
+1. [What a start says about itself](#what-a-start-says-about-itself)<br>
+   The one block at the end of a boot which holds everything worth a look, and the silence when there is nothing.
 1. [Health](#health)<br>
    Where the adapters' answers about their BPMS appear, and what an UNKNOWN there means.
 1. [The logging context](#the-logging-context)<br>
@@ -180,6 +182,66 @@ model every fortnight for two years and that is fifty versions, so fifty models 
 process, per boot. It grows with your deployments and not with your workload, which is why it is
 yours to bound: `vanillabp.adapters.<id>.outfaded-versions` tells VanillaBP which versions have
 stopped being interesting, and it stops asking about them.
+
+## What a start says about itself
+
+The round of asking above ends with one block in your log, and that block is where everything a
+start noticed stands. VanillaBP used to write each finding where it found it, between the lines
+of every other library, so the ones worth reading were the ones nobody saw.
+
+An application with nothing to notice gets nothing at all. No ruler, no heading, no empty
+message. A healthy start reads exactly as it did before, which is what makes the block worth
+looking for when it does appear.
+
+```
+------------------------------------------------------------------------------------------------------
+VanillaBP 2.0 looked at this application and found 3 things worth a look. None of them stopped the start.
+
+CONFIGURATION (1)
+  vanillabp.outbox.housekeeping
+      The housekeeping of the VanillaBP outbox runs from 04:00 to 05:00 UTC, because this JVM stands
+      on 'Etc/UTC' and no time zone was configured for it. In most places that is the middle of the
+      working day rather than the quiet hour it is meant to be. [...]
+
+DEPLOYED VERSIONS (2)
+  process 'LoanApproval' of workflow module 'loan-approval', adapter 'cloud'
+      Version 4, which this BPMS still holds with 3 workflows still running on it, declares names no
+      model of this deployment declares any more: [...]
+  process 'LoanApproval' of workflow module 'loan-approval', adapter 'onprem'
+      Version 2 iterates without naming the value of a round, and a @WorkflowTask method serving that
+      version reads it: [...]
+------------------------------------------------------------------------------------------------------
+```
+
+The shape is what you read it by, so it is worth a minute.
+
+The headings are the artifact the fix lies in, and they come in the order you would walk them:
+parts and versions, configuration, code, BPMN models, the versions your BPMS still holds, stored
+state, infrastructure. Almost every message ends with an instruction naming one place, so the
+heading tells you which file to open before you have read a word of the message.
+
+The number next to a heading is what you skim. It is the number of entries after the same finding
+about twelve workflow modules was folded into one entry naming twelve modules, so it counts
+things to look at rather than lines.
+
+The block is written in one call of the logger, so the next library's line cannot land in the
+middle of it, and the line above every message says what that message is about - a property key, a
+workflow module, a BPMN process, an adapter id.
+
+A start which cannot go on ends with the same shape. The reasons are collected and reported
+together, counted and grouped the way the block is, so two things you got wrong cost you one
+restart instead of two. What was noticed on the way is written before that: a warning does not
+become less true because a later check ends the start.
+
+There are two things the block cannot hold. A check which cannot let the start walk on, because
+the next check would ask a question this one just proved unanswerable, stops where it stands, and
+its message is the only one you get. And what Quarkus refuses while it BUILDS your application
+never reaches the block: that application never started, so the reason is in the log of the
+build.
+
+The three framed reports the Camunda adapters write about connectors and modelled listeners stay
+what they are. They report what was set up rather than what is worth a look, which is why this
+block carries no frame and takes nothing away from them.
 
 ## Health
 

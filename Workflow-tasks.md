@@ -638,6 +638,23 @@ the attribute. It never runs, and the message names what it names ("held: 1, 2, 
 from the BPMS and code shipped before its model all become visible at the start rather than never. "Your BPMS holds"
 counts every process the method is registered for, which is what makes the next section work.
 
+While those models are being read, VanillaBP asks two more things about them. Both answers land in the block a
+start [says about itself](Observability#what-a-start-says-about-itself) rather than in a paragraph of their own.
+
+A held version may declare a message name or a signal name that no model of this deployment declares any more, which
+is what renaming a message leaves behind. The workflows on that version wait at their event for something nothing
+sends, and nothing else could tell you: the name lives in a model your BPMS holds and in no file of your
+application. The line names the name, the version and how many workflows are on it, and it says to look rather than
+what to write - a rename whose old workflows you finished by hand looks exactly like a rename nobody finished. A
+version nobody is on says nothing, because nothing waits there.
+
+A held version may also iterate without naming the value of a round, where a method serving that version reads its
+`@MultiInstanceElement` item. While a model is deployed your adapter refuses that pairing, because the parameter
+would be `null` and nothing would say why; a version your BPMS only still holds is never deployed again, so nobody
+asked, and your methods serve it all the same. The way out is on the side of the code: narrow the version range of
+the method and add one for the old version which reads the index and the total only. Where your adapter does not
+read the shape of a held model, nothing is said at all.
+
 ### Renaming a BPMN process
 
 Renaming the process id is the one change to a model which reaches into your BPMS: the old id stays there with all

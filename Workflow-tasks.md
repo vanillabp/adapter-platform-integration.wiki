@@ -81,8 +81,9 @@ vanillabp:
       deduplicate-deliveries: false        # default: true
 ```
 
-The switch is [adapter-scoped](#task-scoped-adapter-configuration), so it may be set for a single workflow or a
-single task as well. Turn it off where your handlers are idempotent anyway and you would rather see them run.
+The switch belongs to an adapter, so it may be set for a workflow module, for a single workflow and for a single
+task as well: [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). Turn it
+off where your handlers are idempotent anyway and you would rather see them run.
 
 The records are stored in the database your workflow aggregates live in, in a table `VANILLABP_TASK_DELIVERY`
 respectively a collection `vanillabp-task-deliveries` VanillaBP creates itself. On MongoDB
@@ -672,7 +673,7 @@ so once per process and carries on. The check is off there, and outfading still 
 
 ## Task-scoped adapter configuration
 
-Adapter properties which vary by task (e.g. a job timeout of a remote BPMS) may be configured at four levels, the most specific configured value wins [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#7-an-adapter-setting-is-resolved-from-the-most-specific-place-which-sets-it):
+An adapter setting may be written for a single task. A job timeout of a remote BPMS is the usual case: the adapter sets one for every task, and the task which must not sit that long before the BPMS hands it out again gets its own.
 
 ```yaml
 vanillabp:
@@ -690,4 +691,4 @@ vanillabp:
                   job-timeout: PT30S       # task level (most specific)
 ```
 
-See [your adapter's wiki](BPMS-adapters) for its available keys.
+The task is the most specific place such a key can stand at. What stands above it is the same for every setting and is written out in one place: [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). See [your adapter's wiki](BPMS-adapters) for its available keys.

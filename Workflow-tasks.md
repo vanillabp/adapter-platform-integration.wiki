@@ -78,6 +78,11 @@ the error, so the name is what an operator reads. The single-argument constructo
 The blueprint [`bpmn-error-escalation`](https://github.com/vanillabp-blueprints/bpmn-error-escalation-springboot)
 has the whole path in one model, and it runs unchanged on both Camunda engines.
 
+And when nothing catches it? That is the one thing BPMN leaves open, and the engines use the freedom
+differently: one ends the workflow quietly, another holds it at an incident. Your application is not told
+either way, because VanillaBP never learns it. What your BPMS does is on its adapter's *Deviations* page, and
+it is worth reading before a model relies on a code being caught somewhere.
+
 ### An escalation your code cannot raise
 
 BPMN has a second way of saying that something went differently than planned. An error says the activity cannot

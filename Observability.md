@@ -260,11 +260,22 @@ together, counted and grouped the way the block is, so two things you got wrong 
 restart instead of two. What was noticed on the way is written before that: a warning does not
 become less true because a later check ends the start.
 
-There are two things the block cannot hold. A check which cannot let the start walk on, because
-the next check would ask a question this one just proved unanswerable, stops where it stands, and
-its message is the only one you get. And what Quarkus refuses while it BUILDS your application
-never reaches the block: that application never started, so the reason is in the log of the
-build.
+A start which ends on something else gets its block too. That covers a check which cannot let the
+start walk on, because the next check would ask a question this one just proved unanswerable, and
+it covers a database which is not there. The block is written before that exception reaches you
+and holds everything found until then, the reasons not to start included. Its first line says
+that the start ended on something else, and nothing of it is thrown, so the exception you are
+about to read has no second one competing with it and stands right under the warning which is
+often its reason.
+
+A finding which turns up after the block was written goes into the log where it was found, the way
+every finding was written before the block existed. Two checks report that late on purpose: what a
+dispatch learns about an adapter id nobody configures any more, and what an adapter notices while
+it runs. A reason not to start which arrives that late is written at error level rather than
+thrown, because the start it was meant to stop is over.
+
+One thing the block cannot hold. What Quarkus refuses while it BUILDS your application never
+reaches it: that application never started, so the reason is in the log of the build.
 
 The three framed reports the Camunda adapters write about connectors and modelled listeners stay
 what they are. They report what was set up rather than what is worth a look, which is why this

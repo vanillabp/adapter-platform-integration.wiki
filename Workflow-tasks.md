@@ -19,6 +19,8 @@ public void processPayment(final Ride ride) {
    What a handler may take, and what a `@TaskParam` is for.
 1. [Completing and canceling asynchronous tasks](#completing-and-canceling-asynchronous-tasks)<br>
    A task which returns before the work is done, and how it is finished later.
+1. [Two task events, and the life cycle BPMN describes](#two-task-events-and-the-life-cycle-bpmn-describes)<br>
+   Why `TaskEvent.Event` has two values although the specification describes eleven states.
 1. [An open task and how old it is](#an-open-task-and-how-old-it-is)<br>
    What VanillaBP measures about a task nobody completes, and what it can do about it.
 1. [User tasks](#user-tasks)<br>
@@ -370,6 +372,30 @@ vanillabp:
 ```
 
 Both are overridable per workflow module, per workflow and per task, the way `max-task-age` is. A method which reads a `@TaskParam` or a multi-instance value gets those values as `null` in a cancellation VanillaBP worked out itself, because the element is gone by then - your application is told at startup which of its methods that is.
+
+## Two task events, and the life cycle BPMN describes
+
+BPMN is more precise here than anything on the market. It gives an activity eleven states, ready and
+active at the start, completing and completed at the end, compensating and compensated for the undoing,
+and a few more for the ways an activity fails or is taken away. Supporting that life cycle is what the
+specification demands of a tool claiming execution conformance.
+
+No BPMS we adapt reports it. Camunda 7 knows three moments a listener can sit on, `start`, `end` and
+`take`. Camunda 8 knows five on a user task listener, `creating`, `assigning`, `updating`, `completing`
+and `canceling`. The two sets are not the same set, and neither of them is the eleven states.
+
+`TaskEvent.Event` therefore has two values and keeps them. A wider enum would need one meaning on every
+BPMS, and there is none to be had: a value no BPMS fires never arrives, and a value two of them fire at
+different moments is worse than no value at all. `CREATED` is the delivery of the task, whichever moment
+the model picked for it. `CANCELED` is the element going away. Which moment a method wants is a question
+the model answers, with one listener per moment and one method per listener.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#26-a-served-listener-is-told-when-its-element-is-canceled-through-the-listener-the-engine-already-fires)
+[(and why on Camunda 8)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#33-a-cancel-listener-on-the-element-is-nothing-the-cluster-takes-so-a-served-listener-hears-created-again)
+
+What VanillaBP does keep a state for is the delivery, which is a different thing from the state of an
+element in the model: the [record](#a-repeated-delivery-does-not-run-your-handler-again) written per
+delivery says what was processed and what is over, and a task nobody can answer for any more is closed
+in it. That state is ours to promise, and it means the same on every BPMS.
 
 ## An open task and how old it is
 

@@ -375,6 +375,14 @@ Business code completes an open asynchronous task with `processService.completeT
 - **Unknown task:** if no BPMS knows the task ID, a `TaskNotFoundException` explains the likely causes (wrong/outdated ID, workflow terminated).
 - **Already completed:** the operation is a no-op logged as a warning, so calling `completeTask` twice (e.g. after a retry) is safe. VanillaBP writes into the record that it completed the task, so the second call is answered from there, with the same warning and without asking a BPMS.
 
+The word cancel needs a note here, because BPMN reserves it for something else. `cancelTask` and
+`cancelUserTask` complete the task by sending a BPMN error, so the workflow leaves the task through an error
+boundary event and carries on from there. BPMN's cancel event belongs to a transaction subprocess and to
+nothing else, and VanillaBP touches neither, which each adapter's *Deviations* page says in its own words. The
+third place the word turns up is
+[`WorkflowEnd.Kind.CANCELED`](Starting-workflows#this-cancel-is-not-bpmns-cancel-event), where it means a
+workflow which ended without reaching an end event.
+
 `@TaskEvent` parameters deliver lifecycle events: every delivery of the task itself is `CREATED`. When the open task's activity is CANCELED by the workflow (interrupting boundary event, process termination), methods subscribing to `CANCELED` (or `ALL`) are invoked once more with that event. Methods without a `@TaskEvent` parameter never see cancellations.
 
 **When the event arrives.** An embedded engine such as Camunda 7 reports the cancellation of each element itself, out of the transaction which cancels it, so your method is called the moment the workflow moves on. A remote BPMS usually cannot say that, and VanillaBP works the cancellation out instead. Two moments do it:

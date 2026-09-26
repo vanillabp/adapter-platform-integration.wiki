@@ -156,3 +156,12 @@ Nothing about it is mandatory, and **a model pays nothing where no method exists
 The table is the honest state, not a promise: an adapter reports the kinds its BPMS can tell apart and nothing more.
 
 How a model looks decides nothing here. A terminate end event and an interrupting event subprocess read like a cancelation, and both Camunda engines report them as `COMPLETED`. Which modelled paths a BPMS calls a cancelation is its own business, so ask its adapter's documentation rather than the model.
+
+### This cancel is not BPMN's cancel event
+
+`WorkflowEnd.Kind.CANCELED` says one thing only: the workflow ended without reaching an end event. BPMN uses the
+same word for something else entirely, a cancel event, and that one belongs to a transaction subprocess and may
+not be modelled anywhere else. The two have nothing to do with each other, and no adapter of VanillaBP serves,
+rewrites or refuses a transaction subprocess, which each adapter's *Deviations* page says. The same shift of
+meaning is in [`cancelTask`](Workflow-tasks#completing-and-canceling-asynchronous-tasks), which sends a BPMN
+error rather than a cancel event.

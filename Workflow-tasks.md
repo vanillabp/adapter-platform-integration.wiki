@@ -55,6 +55,29 @@ Notes:
 - The commit itself can fail too: as soon as a process holds more than one token, a second branch writes the same workflow aggregate, and with a version attribute on the aggregate that collision surfaces in the commit VanillaBP performs. What happens then, and how to avoid the collision in the first place, is described by [Two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate).
 - Handlers on remote BPMS may be invoked *at least once*. VanillaBP remembers what it processed and answers a repeated delivery from that record, see [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again) - the rule to key business decisions on aggregate state still holds for everything a record cannot cover. Whether the case applies at all is a property of the BPMS, see [your adapter's wiki](BPMS-adapters).
 
+### Where that error goes
+
+The error code is not a message to your application. It is a trigger in the model, and the model decides what it
+reaches. BPMN settles that: the error is caught by the error boundary event of the nearest enclosing activity
+whose error code matches, or which names no code at all and therefore catches any. A boundary event further out
+only sees the error where nothing closer to the throw caught it, and nothing in between runs. An error boundary
+event always interrupts, because the activity it sits on could not be completed. An error end event inside a
+subprocess ends everything still running in that subprocess, not only the branch which reached it.
+
+VanillaBP changes none of that and adds nothing to it. It provides the way in from your code and nothing else:
+no code of VanillaBP reads the error boundary events of your model, none of them checks that the code you throw
+can be caught somewhere, and there is no API to catch or re-route an error from the application side. The code
+travels to the engine as you wrote it, translated only the way every other identifier is: under `use-prefix` an
+error code carries the workflow module id, both where the model declares it and where your handler throws it,
+see [what prefixing does](Workflow-modules#what-prefixing-does-and-what-it-does-not).
+
+A `TaskException` can carry an error name next to the code, `new TaskException("Documents missing",
+"documents-missing")`. The code is what the model catches by; the name travels to the engine as the message of
+the error, so the name is what an operator reads. The single-argument constructor uses the code for both.
+
+The blueprint [`bpmn-error-escalation`](https://github.com/vanillabp-blueprints/bpmn-error-escalation-springboot)
+has the whole path in one model, and it runs unchanged on both Camunda engines.
+
 ### Your own transaction annotation breaks this contract
 
 The three outcomes above hold as long as VanillaBP owns the transaction of the handler. A transaction annotation of your application joins that transaction, and its interceptor marks the transaction rollback-only the moment an exception passes it. A `TaskException` is an ordinary `RuntimeException` for the interceptor, so the aggregate changes VanillaBP promises to commit are gone. The mark cannot be cleared afterwards, neither in Spring nor in JTA, so VanillaBP cannot repair the situation. It makes it visible instead:

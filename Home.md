@@ -61,6 +61,9 @@ most out of it, you should be familiar with them.
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate, with the same error and retry contract on all BPMS. [Learn more...](Workflow-tasks)
 
+1. **Timers:**<br>
+   A BPMN timer makes a workflow wait, and the engine does the waiting. Which three forms a timer takes, how a deadline gets out of your workflow aggregate into the model, and how exact the firing is. [Learn more...](Timers)
+
 1. **Viewing workflows:**<br>
    The BPMN diagram of a workflow and its execution history are available through the same API for every BPMS: everything a BPMN viewer needs to show users where a workflow stands. [Learn more...](Viewing-workflows)
 

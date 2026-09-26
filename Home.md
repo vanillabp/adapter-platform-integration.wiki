@@ -61,6 +61,9 @@ most out of it, you should be familiar with them.
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate, with the same error and retry contract on all BPMS. [Learn more...](Workflow-tasks)
 
+1. **Event subprocesses:**<br>
+   A part of a process which no sequence flow leads into. The interrupting form ends what it interrupts and is reported as a completed workflow, the non-interrupting one runs beside the rest and writes your aggregate a second time. [Learn more...](Event-subprocesses)
+
 1. **Compensation:**<br>
    Undoing something the workflow already did. The model says when it happens, the handler is a `@WorkflowTask` like any other, and the order the handlers run in is the engine's answer rather than ours. [Learn more...](Compensation)
 

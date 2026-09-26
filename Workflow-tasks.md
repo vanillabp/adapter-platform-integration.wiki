@@ -11,7 +11,8 @@ public void processPayment(final Ride ride) {
 1. [The execution contract](#the-execution-contract)<br>
    What VanillaBP does around your method, on every BPMS and every platform.
 1. [What happens when my handler throws?](#what-happens-when-my-handler-throws)<br>
-   The three outcomes, and the one annotation of yours which breaks them.
+   The three outcomes, the one annotation of yours which breaks them, and where an error goes which the
+   called process does not catch.
 1. [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again)<br>
    The delivery record, what it remembers, and how long it is kept.
 1. [Parameters](#parameters)<br>
@@ -65,6 +66,25 @@ The three outcomes above hold as long as VanillaBP owns the transaction of the h
 - **The task fails with a guiding message** when the annotation sits on a bean the handler calls, where no startup check can see it. VanillaBP asks the transaction for its state after the handler ran and turns the silent data loss into an error naming the workflow module, the BPMN process, the task and the handler method. This also covers the case without any `TaskException`: a handler that catches the exception of a nested transactional call and returns normally would otherwise report the task as completed while nothing was persisted.
 
 `javax.transaction.Transactional`, carried over from Spring Boot 2, is the most common case of an annotation nobody honors any more: it fell out with the move to the Jakarta namespace. VanillaBP names the method in a warning, and it is worth checking the rest of your application for the same annotation, where it does nothing just as silently.
+
+### An error which leaves a called process
+
+Where the code of your `TaskException` is caught is the model's business, and the search for a handler
+does not stop at the process the task belongs to. A called process which catches the code nowhere hands
+the error up to the call activity which started it, and an error boundary event drawn there catches it.
+That is what BPMN asks for, and it was measured on a Camunda 8 cluster, with a called process raising
+the code and a caller catching it on the boundary.
+
+So the error your handler raises can end a called process and carry the caller on a different path,
+while everything the handler wrote on the aggregate is committed. The aggregate is the same one on both
+sides of the call as long as the called process works on it, which is the rule the
+[wiring validation](#wiring-validation-at-startup) describes.
+
+One construct does not travel that way on Camunda 8. A compensation throw event in the caller does not
+reach the compensation handlers of a called process, so undoing across the call boundary is something
+the model has to arrange. [Compensation](Compensation) has the rest of it, and the exception itself is
+on the [Camunda 8 adapter's](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+*Deviations* page.
 
 ## A repeated delivery does not run your handler again
 

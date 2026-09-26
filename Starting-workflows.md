@@ -61,7 +61,11 @@ Without an `id` the method serves every start event of its process. A method nam
 
 `BpmsStartTrigger` carries the kind of the start event (`NONE`, `MESSAGE`, `TIMER`, `SIGNAL` or `CONDITIONAL`), the name of the signal where it was one, and the BPMN ID of the start event.
 
-There is no time in it. When a start event fired is a value of your own: model it as a process variable, fill it by an expression in the BPMN model and read it as a `@TaskParam`. No BPMS tells a start listener the time it scheduled the start for, so an adapter would have to invent that value, and the model is the place which knows what "the time" is meant to be.
+There is no time in it. No BPMS tells a start listener the time it scheduled the start for, so an adapter would have to invent that value.
+
+When a start event fired is therefore a value of your own. Model it as a process variable, fill it by an expression in the BPMN model, and read it as a `@TaskParam` of a TASK behind the start event. Not of the method which builds the aggregate: on Camunda 8 that method runs on a listener job of the start event itself, and such a job sees only the variables the instance was created with. A timer start creates none, so the value would not be there yet.
+
+A moment written by an expression is not the same text on both engines. Camunda 7 writes `2026-09-26T08:08:29.728Z` and Camunda 8 writes `2026-09-26T08:12:21.785@GMT`, because FEEL prints the zone region instead of the offset and the broker's zone decides which one. Keep the value as a `String` where the same workflow module has to run on both, or parse it where you read it.
 
 ### When the method is required
 

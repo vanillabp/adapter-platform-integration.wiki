@@ -49,9 +49,10 @@ documentation for the other one.
 
 A timer can sit in three places, and each of them means something else.
 
-On a start event it makes the BPMS start a workflow on its own, once or on a cycle. VanillaBP builds the workflow
-aggregate before anything else of that process runs. What that looks like and how your code gets a say is
-[the BPMS starts it](Starting-workflows#the-bpms-starts-it). Not every BPMS can do it: the
+On a start event it makes the BPMS start a workflow on its own, once or on a cycle. Your application builds the
+workflow aggregate before anything else of that process runs, in a `@WorkflowStartedByBpms` method. What that
+looks like is [a workflow nobody started through VanillaBP](Starting-workflows#a-workflow-nobody-started-through-vanillabp).
+Not every BPMS can do it: the
 [comparison](Choosing-a-BPMS#what-differs) has the row, and the Process-Engine-API adapter refuses such a model
 while deploying, because its API never reports a start the application did not ask for.
 

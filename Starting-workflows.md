@@ -1,11 +1,11 @@
-A workflow is started in one of two ways, and they differ in who owns the workflow aggregate.
+A workflow is started in one of two ways. Either your application starts it, or it reaches your application already running. Both end with a workflow aggregate your code built, and that aggregate is what names the workflow.
 
 1. [Your application starts it](#your-application-starts-it)<br>
    The common case: you build the workflow aggregate and hand it over.
-1. [The BPMS starts it](#the-bpms-starts-it)<br>
-   A timer, signal or conditional start event fires and VanillaBP builds the aggregate, with or without your help.
-1. [A workflow started past VanillaBP](#a-workflow-started-past-vanillabp)<br>
-   What the business key of your BPMS has to carry, and what happens when it says something else.
+1. [A workflow nobody started through VanillaBP](#a-workflow-nobody-started-through-vanillabp)<br>
+   A timer fires, a signal arrives, or somebody uses the BPMS directly. Your code builds the workflow aggregate.
+1. [How VanillaBP tells the two apart](#how-vanillabp-tells-the-two-apart)<br>
+   The name the BPMS holds, where each BPMS keeps it, and what happens when it holds a name VanillaBP did not give.
 1. [When a workflow ends](#when-a-workflow-ends)<br>
    How your application learns that a workflow finished, and what each BPMS can report about it.
 
@@ -19,7 +19,7 @@ ride.setPickup(request.getPickup());
 processService.startWorkflow(ride);
 ```
 
-The aggregate carries the ID that identifies the workflow from then on, and `startWorkflowByMessage` does the same for a process whose start event waits for a message. Everything about this is your decision, including what the aggregate's ID is.
+The aggregate carries the ID that identifies the workflow from then on, and `startWorkflowByMessage` does the same for a process whose start event waits for a message. Everything about this is your decision, including what the aggregate's ID is. VanillaBP passes that ID to the BPMS, which holds on to it: [how VanillaBP tells the two apart](#how-vanillabp-tells-the-two-apart) says where.
 
 ### On a remote BPMS the start finishes after your commit
 
@@ -29,100 +29,85 @@ That second half can fail after your code is done with it, and your application 
 
 The process starts with the aggregate as it is when the start reaches the BPMS, not as it was when your code called `startWorkflow`. Normally those are the same milliseconds apart, because no store waits for a note it has just written. Where a note stays behind, an attribute somebody else changed in the meantime is the one the first gateway reads. That is not an accident of the outbox, it is what a sync point is: a process runs in the present, and every later sync point hands over the aggregate as it is then.
 
-## The BPMS starts it
+## A workflow nobody started through VanillaBP
 
-A process may also start without anybody asking: a **timer** start event fires (once or on a cycle), a **signal** start event receives a broadcast, or a **conditional** start event's condition becomes true. Nobody handed VanillaBP an aggregate here, yet the workflow needs one: tasks are routed by the aggregate's ID and BPMN expressions read its attributes.
+A process may also start without your application asking for it. A **timer** start event fires, once or on a cycle. A **signal** start event receives a broadcast. A **conditional** start event's condition becomes true. And anybody with access to your BPMS can start any process directly: an operator, a test fixture, an older integration which still starts the process the way it always did.
 
-VanillaBP builds it for you. Without a line of application code it
-
-- creates an instance of the workflow aggregate (the class needs a constructor without arguments),
-- assigns its ID,
-- copies the process variables the model set into attributes of the same name, and
-- saves it before anything else of the process runs.
-
-### Which ID the aggregate gets
-
-The ID is the most stable identity available, in this order:
-
-1. **What the BPMS identifies the start by.** A remote BPMS reports its process instance key, and using it means a repeated notification finds the aggregate instead of building a second one.
-2. **The moment the workflow was created**, where no key is reported and a time is meaningful. An embedded engine writes aggregate and instance in one transaction, so a repetition cannot happen and a time can be the identity. It is the creation moment rather than the time the timer was scheduled for: no engine tells a listener the scheduled time, and on an embedded engine the two are written in one transaction, so the difference costs nothing. That is also why VanillaBP calls this value the start instant rather than a trigger time: the scheduled time is what an adapter reports where its BPMS hands it over, and the moment of the notification where it does not.
-3. **A generated ID**, for signals and conditions, which have no natural identity: two workflows started by the same broadcast are two workflows.
-
-The value is converted into whatever type your ID attribute has (`String`, `Instant`, `Long`, `UUID` and the usual date types). Where none of them fits - a numeric ID your database generates - VanillaBP assigns nothing and your persistence layer does it while saving, exactly as it does for `@GeneratedValue` IDs.
-
-### Having a say
-
-Annotate a method of your workflow service if the aggregate needs more than that:
+Such a workflow has no workflow aggregate, and it needs one: tasks are routed by the aggregate's ID and BPMN expressions read its attributes. VanillaBP builds none of its own. An object which comes into existence without your code carries none of your values, and here that would be the first thing that ever happens to the workflow. Your workflow service builds it:
 
 ```java
 @WorkflowStartedByBpms
-public Settlement buildAggregate(final BpmsStartTrigger trigger) {
-  return new Settlement(trigger.time(), Region.NORTH);
+public Settlement buildAggregate(final BpmsStartTrigger trigger, @TaskParam("region") final String region) {
+  return new Settlement(UUID.randomUUID().toString(), region);
 }
 ```
 
-or enrich the aggregate VanillaBP built:
+The aggregate the method returns names the workflow. The ID of a workflow is the ID of its workflow aggregate, and you assign it: in the method, or by leaving it empty and letting your persistence layer assign one while saving, the way it does for a `@GeneratedValue` ID. An aggregate whose ID is still empty after saving ends the start with a message saying so, because there would be nothing to call the workflow by.
+
+The method may take a `BpmsStartTrigger` and process variables via `@TaskParam`, in any order, which is the binding a `@WorkflowTask` method has. The workflow aggregate is not among them, since it does not exist before this method runs. The method runs in the transaction VanillaBP opened for the start, and the aggregate is saved afterwards. Throwing means the workflow does not start: the aggregate is rolled back and your BPMS does with the failure what it does with any failing handler.
+
+Name the start event where a process has several of them and the aggregate differs per event:
 
 ```java
 @WorkflowStartedByBpms(id = "DailySettlementTimer")
-public void enrich(final Settlement settlement, @TaskParam("region") final String region) {
-  settlement.setRegion(region);
+public Settlement buildScheduledSettlement(@TaskParam("region") final String region) {
+  return new Settlement(UUID.randomUUID().toString(), region);
 }
 ```
 
-The method may take the workflow aggregate, a `BpmsStartTrigger` (kind, time, signal name, start event id) and process variables via `@TaskParam`, in any order. Name the start event with `id` when a process has several; without it the method serves every BPMS-initiated start event of its process. It runs in the transaction VanillaBP opened for the start, and throwing means the workflow does not start: the aggregate is rolled back and the BPMS retries.
+Without an `id` the method serves every start event of its process. A method naming a start event the model does not have fails the boot with a message naming both, which is usually a renamed start event or a method on the wrong workflow service.
 
-A method for a process whose model has no such start event fails the boot with a message naming both, which is usually a renamed start event or a method on the wrong workflow service.
+### The trigger says what fired, not when
+
+`BpmsStartTrigger` carries the kind of the start event (`NONE`, `MESSAGE`, `TIMER`, `SIGNAL` or `CONDITIONAL`), the name of the signal where it was one, and the BPMN ID of the start event.
+
+There is no time in it. When a start event fired is a value of your own: model it as a process variable, fill it by an expression in the BPMN model and read it as a `@TaskParam`. No BPMS tells a start listener the time it scheduled the start for, so an adapter would have to invent that value, and the model is the place which knows what "the time" is meant to be.
+
+### When the method is required
+
+A process whose BPMS fires a start event by itself, a timer, a signal or a condition, needs the method. An application without one does not boot, and the message names the process, the start event and the method to write. You learn it while the models are deployed, not when the timer fires at three in the morning. The check is made per start event, so a process with a timer start and a signal start cannot serve one of them and fire the other into nothing.
+
+A plain or a message start event is not judged that way. That is the shape your own start has, and demanding a method for it would refuse every ordinary process. Where somebody starts such a process past VanillaBP all the same, that one start is refused, and the message carries the method to write.
+
+A start event of an event subprocess never reaches the method. It fires inside a workflow which is already running, and that workflow has its aggregate already (see [event subprocesses](Event-subprocesses)).
 
 ### What the BPMS has to support
 
 | BPMS | How it works |
 |------|--------------|
-| Camunda 7 | An execution listener on the start event builds the aggregate inside the engine's own transaction and stores its ID as the instance's business key. Aggregate and process instance commit together. |
-| Camunda 8 | VanillaBP adds an execution listener to the start event; the listener job builds the aggregate and writes its ID (plus the values shared per `@SyncWithBPMS`) into the instance. The listener gates the workflow, so nothing runs before the aggregate exists. |
-| Process-Engine-API | Not supported: the API never reports a start the application did not ask for. Deploying such a process fails with a message naming the element - a workflow without an aggregate could never be processed. |
-
-Message start events are not part of this: those are triggered through `startWorkflowByMessage`, which carries your aggregate.
+| Camunda 7 | An execution listener on the start event runs inside the engine's own transaction, so the workflow aggregate and the process instance commit together. The instance's business key holds the aggregate's ID. |
+| Camunda 8 | The adapter injects an execution listener into the start event. Its job gates the workflow, so nothing runs before the aggregate exists, and the job is completed with the aggregate's ID and the values shared per `@SyncWithBPMS` as process variables. |
+| Process-Engine-API | Not supported: the API never reports a start the application did not ask for. Deploying a process with a timer, signal or conditional start event fails with a message naming the element, because a workflow without an aggregate could never be processed. |
 
 ### Serving several versions of a process
 
 `@WorkflowStartedByBpms(version = ...)` picks the method by the version of the deployed process definition the BPMS started the workflow from, exactly like [`@WorkflowTask(version = ...)`](Workflow-tasks#versions-of-a-process) picks the method serving a task: numbers, ranges and version tags, with overlapping specifications reported when the application starts. A workflow the BPMS starts on its own is created from the version the BPMS decided to use, so the same rule applies without an exception. The same is true for `@WorkflowEnded(version = ...)`. Both take the range of their [`@BpmnProcess`](Workflow-tasks#one-class-per-generation-of-the-model) where they name none themselves, so a class bound to one generation of a model does not repeat the range on its start and end methods either.
 
+## How VanillaBP tells the two apart
 
-## A workflow started past VanillaBP
+The kind of the start event decides nothing here. Anybody with access to the engine can start any process, and a timer start event says nothing about who started this one instance. What decides is the state of the workflow: does the BPMS already hold a name for it?
 
-Both ways above end with VanillaBP knowing the workflow aggregate and its ID. A process can also
-come into being without either of them: somebody calls the API of your BPMS, a test fixture creates
-an instance, an older integration still starts the process the way it always did.
+Where that name is kept differs per BPMS. Camunda 7 keeps it as the business key. Camunda 8 and the Process-Engine-API have no business key VanillaBP uses, so the name lives in a process variable named after your aggregate's ID attribute. That is the same variable every other part of VanillaBP reads a workflow by on those BPMS. VanillaBP asks for the business key first and reads the variable where there is none, so one rule serves every BPMS.
 
-VanillaBP names a workflow by its workflow aggregate and by nothing else. Where that name lives
-differs by BPMS, and that decides what can go wrong.
+There are three answers.
 
-Camunda 7 keeps a business key, and VanillaBP writes the aggregate's ID into it. The key is the
-only name the instance carries, so nothing can contradict it. A workflow somebody else started
-carries the key that somebody chose, VanillaBP reads it as an aggregate's ID, and there is no
-aggregate of that name. The workflow runs until its first task reaches your application, and that
-delivery fails saying which ID it could not find.
+- The BPMS holds a name and a workflow aggregate carries it: the workflow is already yours and nothing is built. That is your own start, and it is also what makes a repeated notification harmless, because the second delivery finds the same aggregate.
+- The BPMS holds no name: nobody started this workflow through VanillaBP. Your `@WorkflowStartedByBpms` method builds the aggregate, and the name it chose is written into the BPMS.
+- The BPMS holds a name no workflow aggregate carries: the start is refused, which the next section is about.
 
-Camunda 8 carries the ID in a process variable. A cluster before 8.10 has no business key at all,
-so again there is only one name. Cluster 8.10 is the first with a business id on an instance, which
-means an instance can hold two names from then on.
+A name the BPMS holds which cannot even be an ID of your aggregate, a text against a numeric ID, is a name no aggregate carries and takes the same refusal. There is no separate case for it, because there is no separate outcome.
 
-Where a BPMS hands VanillaBP a business key AND the aggregate's ID, and the two say different
-things, VanillaBP refuses to work on that workflow. The first task it is handed fails with a
-message naming both values, the workflow module, the BPMN process and the instance in your BPMS.
-Your BPMS then does what it does with any failing task: Camunda 7 and Camunda 8 retry the job and
-raise an incident once the attempts are used up.
+### A name VanillaBP did not give
 
-There are two ways out, and the message names both. Start the workflow through the `ProcessService`,
-which is the answer wherever the application can reach it. Or, where another system has to start
-it, have that system write the workflow aggregate's ID into the business key.
+VanillaBP names a workflow and nobody else does. A workflow somebody started with a business key of their own, or with the ID variable already filled, carries a name no workflow aggregate of yours has, and VanillaBP refuses to work on it. The message names that value, where the BPMS keeps it, the workflow module, the BPMN process and the instance in your BPMS. Refusing is all VanillaBP does. What follows is what your BPMS does with any failing handler: Camunda 7 and Camunda 8 retry and raise an incident once the attempts are used up.
 
-A workflow which carries **no** business key is not affected. An empty key says nothing, so it
-cannot contradict anything. The same holds the other way round: a workflow you took over when you
-upgraded from VanillaBP 1 on Camunda 7 carries a business key and no process variables at all,
-because version 1 let the model read the aggregate directly. There is nothing to compare the key
-against, so nothing is refused and your migrated workflows keep running.
+There are two ways out, and the message names both. Start the workflow through the `ProcessService`, which is the answer wherever your application can reach it. Or start it without a name of your own and let the `@WorkflowStartedByBpms` method name it.
+
+Where the BPMS does not report such a start at all, your application notices it at the first task of that workflow. That delivery fails, naming the ID it looked for and the aggregate class it found nothing under.
+
+One thing stays invisible, and no BPMS can change it. A name somebody chose which happens to be the ID of an aggregate you already have attaches that workflow to that aggregate without a word. There is one value, it names an aggregate which exists, and that is exactly what your own start looks like.
+
+A workflow you took over when you upgraded from VanillaBP 1 on Camunda 7 is not affected. It carries its aggregate's ID in the business key and nowhere else, which is the name VanillaBP reads, and the aggregate is there. Nothing is refused, and your migrated workflows keep running.
 
 ## When a workflow ends
 

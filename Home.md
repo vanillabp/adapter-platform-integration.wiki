@@ -56,7 +56,7 @@ most out of it, you should be familiar with them.
    VanillaBP stores the data of a workflow in an [aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) specific to its process. You persist that aggregate in a storage of your choice, and depending on the platform, ready-made implementations are available. [Learn more...](Workflow-aggregates)
 
 1. **Starting workflows:**<br>
-   Your application starts a workflow by handing VanillaBP the workflow aggregate. A workflow the BPMS starts on its own, by a timer, signal or conditional start event, gets its aggregate built by VanillaBP, and your code has a say only if it wants one. [Learn more...](Starting-workflows)
+   Your application starts a workflow by handing VanillaBP the workflow aggregate. A workflow the BPMS starts on its own, by a timer, signal or conditional start event, gets its aggregate from a method of your workflow service, and that aggregate names the workflow. [Learn more...](Starting-workflows)
 
 1. **Workflow tasks:**<br>
    Methods annotated with `@WorkflowTask` process the BPMN's tasks. VanillaBP loads the workflow aggregate, runs the method within a transaction and saves the aggregate, with the same error and retry contract on all BPMS. [Learn more...](Workflow-tasks)

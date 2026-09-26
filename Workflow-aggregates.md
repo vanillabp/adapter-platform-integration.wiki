@@ -11,6 +11,8 @@ Everything below explains why it is built that way and what you can control abou
    What is served out of the box, how to serve a storage of your own, and whose transaction the work runs in.
 1. [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model)<br>
    Intention-revealing getters, and the change of a data model they survive.
+1. [The data objects the aggregate replaced](#the-data-objects-the-aggregate-replaced)<br>
+   What becomes of a BPMN data object here, and where the data store of the specification is.
 1. [Fine-grained control over attributes synchronized to the BPMS](#fine-grained-control-over-attributes-synchronized-to-the-bpms)<br>
    What the BPMS gets to see, what the annotations decide, and when the values are handed over.
 1. [Two writers on one aggregate](#two-writers-on-one-aggregate)<br>
@@ -292,6 +294,27 @@ public class Order {
 ```
 
 This keeps the BPMN expressions stable and intention-revealing, and it keeps the workflow from depending on the details of your domain model.
+
+## The data objects the aggregate replaced
+
+BPMN has a place for the data of a process. A data object lives and dies with the process or subprocess
+it is drawn in, only the elements around it may read it, and what has to outlive the process is a data
+store, which the specification describes as the way to keep information beyond the scope of the
+process.
+
+VanillaBP answers that differently, and the answer is this page. The workflow aggregate is the data of
+the workflow, it lives in your database, and it is there before the workflow starts and after it ended.
+What the BPMS gets to see is the part you share, and the BPMS never writes back into it. So the data
+store of the specification is not something you have to build: it is your aggregate, and the process is
+the thing without data of its own.
+
+A data object you draw is therefore not part of the picture. No adapter reads one, no check reports one,
+and nothing in it reaches your aggregate. Both Camunda engines ignore it as well. What they carry are
+process variables with a scope, and the values in there are the ones VanillaBP writes for them, so a
+gateway which reads a data object reads nothing.
+
+Draw one where it helps a reader of the model understand what the process is about. Do not expect it to
+hold anything.
 
 ## Fine-grained control over attributes synchronized to the BPMS
 

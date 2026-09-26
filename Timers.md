@@ -15,6 +15,8 @@ such a timer reads, since that value comes out of your workflow aggregate.
    like once it is there.
 1. [How exact the firing is](#how-exact-the-firing-is)<br>
    A timer says when it may fire at the earliest, and the rest is the engine's.
+1. [Which time zone a timer counts in](#which-time-zone-a-timer-counts-in)<br>
+   The question BPMN does not answer, and the shape of a value which survives a change of BPMS.
 
 ## The three forms a timer takes
 
@@ -106,3 +108,30 @@ happens. The adapter can be told to wait for the due date instead, see
 On the other two the timer is scheduled by something VanillaBP does not run, a remote cluster for Camunda 8 and
 whatever engine sits behind the Process-Engine-API. What each of them promises about the moment is in its own
 documentation, and its adapter's *Deviations* page names what VanillaBP cannot make up for.
+
+## Which time zone a timer counts in
+
+BPMN does not say. The words time zone, UTC and daylight saving do not appear in the specification at all, and
+a cycle meaning "every Monday at 9am" does not say whose nine o'clock that is. So the answer belongs to the
+engine, and the engines do not agree. VanillaBP sets no zone and no clock on any of them, and it never reads the
+date, the duration or the cycle, so there is nothing it could straighten out. Each adapter's *Deviations* page
+says what its BPMS does with a value which names no zone.
+
+What travels unchanged is a value which carries its own zone or offset. An `Instant` is shared as
+`2026-12-24T08:00:00Z`, an `OffsetDateTime` as `2026-12-24T09:00:00+01:00` and a `ZonedDateTime` as
+`2026-12-24T09:00:00+01:00[Europe/Berlin]`, and a `timeDate` reading one of those means the same moment wherever
+the engine runs. A bare duration does not travel that way. Whether `P14D` is fourteen times twenty four hours or
+fourteen calendar days is the engine's arithmetic, and the two differ by an hour whenever a daylight-saving
+change falls in between.
+
+So where the business rule is "in fourteen days at nine in the morning, local time", work that point in time out
+in your application rather than in the model. Share it as an `Instant` or a `ZonedDateTime` and let the model
+read it as a `timeDate`. Your code has the calendar of the customer, the engine has only the text.
+
+A zone travels as a value of its own where you need one next to the point in time: a `java.time.ZoneId` and a
+`java.util.TimeZone` both reach the BPMS as the id of the zone, `Europe/Berlin`. A `java.util.Calendar` does
+not, and an aggregate sharing one does not boot
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#59-a-calendar-the-bpms-would-be-given-stops-the-boot).
+
+Working days, public holidays and business hours are not part of a BPMN timer at all, so they belong in your
+application for the same reason.

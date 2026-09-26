@@ -11,13 +11,16 @@ public void processPayment(final Ride ride) {
 1. [The execution contract](#the-execution-contract)<br>
    What VanillaBP does around your method, on every BPMS and every platform.
 1. [What happens when my handler throws?](#what-happens-when-my-handler-throws)<br>
-   The three outcomes, and the one annotation of yours which breaks them.
+   The three outcomes, the one annotation of yours which breaks them, and where an error goes which the
+   called process does not catch.
 1. [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again)<br>
    The delivery record, what it remembers, and how long it is kept.
 1. [Parameters](#parameters)<br>
    What a handler may take, and what a `@TaskParam` is for.
 1. [Completing and canceling asynchronous tasks](#completing-and-canceling-asynchronous-tasks)<br>
    A task which returns before the work is done, and how it is finished later.
+1. [Two task events, and the life cycle BPMN describes](#two-task-events-and-the-life-cycle-bpmn-describes)<br>
+   Why `TaskEvent.Event` has two values although the specification describes eleven states.
 1. [An open task and how old it is](#an-open-task-and-how-old-it-is)<br>
    What VanillaBP measures about a task nobody completes, and what it can do about it.
 1. [User tasks](#user-tasks)<br>
@@ -111,6 +114,25 @@ The three outcomes above hold as long as VanillaBP owns the transaction of the h
 - **The task fails with a guiding message** when the annotation sits on a bean the handler calls, where no startup check can see it. VanillaBP asks the transaction for its state after the handler ran and turns the silent data loss into an error naming the workflow module, the BPMN process, the task and the handler method. This also covers the case without any `TaskException`: a handler that catches the exception of a nested transactional call and returns normally would otherwise report the task as completed while nothing was persisted.
 
 `javax.transaction.Transactional`, carried over from Spring Boot 2, is the most common case of an annotation nobody honors any more: it fell out with the move to the Jakarta namespace. VanillaBP names the method in a warning, and it is worth checking the rest of your application for the same annotation, where it does nothing just as silently.
+
+### An error which leaves a called process
+
+Where the code of your `TaskException` is caught is the model's business, and the search for a handler
+does not stop at the process the task belongs to. A called process which catches the code nowhere hands
+the error up to the call activity which started it, and an error boundary event drawn there catches it.
+That is what BPMN asks for, and it was measured on a Camunda 8 cluster, with a called process raising
+the code and a caller catching it on the boundary.
+
+So the error your handler raises can end a called process and carry the caller on a different path,
+while everything the handler wrote on the aggregate is committed. The aggregate is the same one on both
+sides of the call as long as the called process works on it, which is the rule the
+[wiring validation](#wiring-validation-at-startup) describes.
+
+One construct does not travel that way on Camunda 8. A compensation throw event in the caller does not
+reach the compensation handlers of a called process, so undoing across the call boundary is something
+the model has to arrange. [Compensation](Compensation) has the rest of it, and the exception itself is
+on the [Camunda 8 adapter's](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+*Deviations* page.
 
 ## A repeated delivery does not run your handler again
 
@@ -404,6 +426,30 @@ vanillabp:
 ```
 
 Both are overridable per workflow module, per workflow and per task, the way `max-task-age` is. A method which reads a `@TaskParam` or a multi-instance value gets those values as `null` in a cancellation VanillaBP worked out itself, because the element is gone by then - your application is told at startup which of its methods that is.
+
+## Two task events, and the life cycle BPMN describes
+
+BPMN is more precise here than anything on the market. It gives an activity eleven states, ready and
+active at the start, completing and completed at the end, compensating and compensated for the undoing,
+and a few more for the ways an activity fails or is taken away. Supporting that life cycle is what the
+specification demands of a tool claiming execution conformance.
+
+No BPMS we adapt reports it. Camunda 7 knows three moments a listener can sit on, `start`, `end` and
+`take`. Camunda 8 knows five on a user task listener, `creating`, `assigning`, `updating`, `completing`
+and `canceling`. The two sets are not the same set, and neither of them is the eleven states.
+
+`TaskEvent.Event` therefore has two values and keeps them. A wider enum would need one meaning on every
+BPMS, and there is none to be had: a value no BPMS fires never arrives, and a value two of them fire at
+different moments is worse than no value at all. `CREATED` is the delivery of the task, whichever moment
+the model picked for it. `CANCELED` is the element going away. Which moment a method wants is a question
+the model answers, with one listener per moment and one method per listener.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#26-a-served-listener-is-told-when-its-element-is-canceled-through-the-listener-the-engine-already-fires)
+[(and why on Camunda 8)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#33-a-cancel-listener-on-the-element-is-nothing-the-cluster-takes-so-a-served-listener-hears-created-again)
+
+What VanillaBP does keep a state for is the delivery, which is a different thing from the state of an
+element in the model: the [record](#a-repeated-delivery-does-not-run-your-handler-again) written per
+delivery says what was processed and what is over, and a task nobody can answer for any more is closed
+in it. That state is ours to promise, and it means the same on every BPMS.
 
 ## An open task and how old it is
 

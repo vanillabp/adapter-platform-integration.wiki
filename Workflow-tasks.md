@@ -78,6 +78,24 @@ the error, so the name is what an operator reads. The single-argument constructo
 The blueprint [`bpmn-error-escalation`](https://github.com/vanillabp-blueprints/bpmn-error-escalation-springboot)
 has the whole path in one model, and it runs unchanged on both Camunda engines.
 
+### An escalation your code cannot raise
+
+BPMN has a second way of saying that something went differently than planned. An error says the activity cannot
+be completed, an escalation says somebody should know while work carries on. VanillaBP offers no way into the
+second one. A `TaskException` carries an error code and nothing else, and no method of `ProcessService` raises
+an escalation.
+
+A model can still escalate, because an escalation is thrown by an event rather than by a program. The blueprint
+above has one: inside a subprocess an escalation throw event reports the large amount, a non-interrupting
+boundary event catches it, and a branch of its own informs the supervisor while the subprocess carries on. No
+line of Java knows that this happens. Where the decision to escalate depends on data, write that data onto the
+workflow aggregate and let a gateway in front of the throw event read it.
+
+What VanillaBP does with escalations is what it does with message and signal names: under `use-prefix` an
+escalation code is deployed with the workflow module id in front of it, so two modules do not take each other's
+escalations, see [what prefixing does](Workflow-modules#what-prefixing-does-and-what-it-does-not). Nothing else
+of VanillaBP looks at an escalation.
+
 ### Your own transaction annotation breaks this contract
 
 The three outcomes above hold as long as VanillaBP owns the transaction of the handler. A transaction annotation of your application joins that transaction, and its interceptor marks the transaction rollback-only the moment an exception passes it. A `TaskException` is an ordinary `RuntimeException` for the interceptor, so the aggregate changes VanillaBP promises to commit are gone. The mark cannot be cleared afterwards, neither in Spring nor in JTA, so VanillaBP cannot repair the situation. It makes it visible instead:

@@ -4,6 +4,8 @@ VanillaBP measures what it does with your work and tells you which workflow ever
    The one number to alert on at three in the morning, and the two which say why it dropped.
 1. [A sleeping outbox looks even quieter](#a-sleeping-outbox-looks-even-quieter)<br>
    How to tell a system which has nothing to do from one which stopped, once the poller sleeps for minutes.
+1. [Somebody else's work arriving here](#somebody-elses-work-arriving-here)<br>
+   The counter which says how often this application is handed a workflow it does not own.
 1. [The metrics](#the-metrics)<br>
    Every meter VanillaBP publishes, with its tags and the question it answers.
 1. [Whether the housekeeping window is wide enough](#whether-the-housekeeping-window-is-wide-enough)<br>
@@ -80,6 +82,14 @@ dispatches on,
 `vanillabp-outbox-dispatch-0` and upwards, and those are idle while nothing is going out (see
 [several entries leave at the same time](Spring-Boot-integration#several-entries-leave-at-the-same-time)).
 
+## Somebody else's work arriving here
+
+Where two applications use one BPMS and deploy a BPMN process of the same name, the BPMS may hand a task of one of them to the other. The application which gets it looks the workflow aggregate up in its own database, finds nothing, and refuses the delivery. `vanillabp.task.deliveries.unknown.workflow` counts those refusals, tagged by adapter, workflow module, BPMN process and task definition.
+
+Each refusal also reaches your BPMS as a failing task, which on Camunda 8 is an incident, and the message it carries explains the situation and names both readings of it: a workflow another application owns, or a workflow aggregate deleted here while its workflow was still running. Nothing in the code can tell the two apart, so nothing in the message claims to. What the counter adds is the shape over time. A single refusal may be a leftover instance from a test; a steady rate on one BPMN process is two applications taking each other's work, and the way out is to keep them apart, see [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided).
+
+No delivery record is written for a refusal. That record would sit in the application which wrongly got the task, while whoever investigates reads the records of the application which owns the workflow, so it would be missing exactly where somebody looks for it.
+
 ## The metrics
 
 They are published through [Micrometer](https://micrometer.io), which both platforms ship: Spring Boot's Actuator exposes whatever Micrometer knows, and Quarkus does the same through its Micrometer extension. VanillaBP does not bring Micrometer itself. Without it on the classpath nothing is registered and nothing fails.
@@ -92,6 +102,7 @@ Every name starts with `vanillabp.`, and where a measurement happened is a tag, 
 | `vanillabp.task.delivery.duration` | timer | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How long a handler takes, measured around the transaction VanillaBP opens for it. A slow handler is visible as a slow handler, not as a quiet system |
 | `vanillabp.task.redeliveries.deduplicated` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery was answered from the delivery record instead of running your method again (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). A rising rate points at a lock which is too short |
 | `vanillabp.task.redeliveries.concurrent` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often a repeated delivery arrived while the delivery it repeats was still running, so no record existed yet and your method ran twice (see [inbound idempotency](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). Each one also writes a WARNING naming the task, the workflow, the adapter and the delivery key |
+| `vanillabp.task.deliveries.unknown.workflow` | counter | `adapter`, `workflow.module`, `bpmn.process`, `task.definition` | How often this application was handed a task of a workflow it holds no aggregate for, and refused it, see [somebody else's work arriving here](#somebody-elses-work-arriving-here). Each one is a failing task at your BPMS as well, so the rate says how often rather than whether |
 | `vanillabp.task.elections.from.record` | counter | `adapter`, `workflow.module`, `bpmn.process`, `operation` | How often the BPMS which holds a task was read from that task's delivery record instead of being asked for, see [the record also says which BPMS holds the task](Workflow-tasks#the-record-also-says-which-bpms-holds-the-task). Only the answers are counted; read it against how many of your calls name a task at all, and see [what the missing half would mean](#why-nothing-counts-the-elections-which-walked) |
 | `vanillabp.outbox.pending` | gauge | `store` | How many phase-two calls are waiting to be dispatched. Published only by the stores which can count them, which is every store VanillaBP ships. Counting is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |
 | `vanillabp.outbox.oldest.pending.age` | gauge | `store` | How long the oldest phase-two call has been waiting for its dispatch, in seconds. Zero means nothing waits, and no value at all means the store cannot say. Every store VanillaBP ships publishes it except gruelbox, the one an application opts into, which keeps no moment of writing. Asking is a query, so the number is held for `vanillabp.metrics.gauge-cache`, see [looking is free](#looking-is-free) |

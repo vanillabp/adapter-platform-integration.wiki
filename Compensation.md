@@ -65,6 +65,15 @@ throw event which compensates everything at once. Which of this your BPMS does i
 [Camunda 8 one](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
 says what was measured against a cluster.
 
+You do not have to find that out in production. A throw event which starts more than one handler leaves the
+workflow with a token per handler, and where the workflow aggregate of that process has no version attribute
+the [startup report](Workflow-aggregates#what-vanillabp-does) names the process, the throw event and the
+handlers it starts, next to the ways out it offers for a parallel gateway. A throw event which undoes a single
+activity is not named, because the workflow holds one token then. Camunda 7 is named all the same although it
+starts the handlers one after the other: a handler which waits, a user task among them, keeps its token while
+the next handler is started, and two such handlers are completed by your application in two transactions which
+may overlap.
+
 ## What VanillaBP does not bring
 
 There is no call on `ProcessService` which triggers a compensation. It starts where the model starts it,

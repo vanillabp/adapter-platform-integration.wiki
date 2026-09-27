@@ -285,6 +285,15 @@ dispatch learns about an adapter id nobody configures any more, and what an adap
 it runs. A reason not to start which arrives that late is written at error level rather than
 thrown, because the start it was meant to stop is over.
 
+The same application does not write the same block on the two platforms. Quarkus deploys your
+workflow modules and starts their workflow processing in one step, so whatever either of them
+noticed is inside the block. Spring Boot closes the start with the deployment, because the start
+of the workflow processing waits for your application to be ready and a context which is only
+refreshed never gets there. So on Spring Boot everything the start of the workflow processing
+notices is a late finding and stands in the log where it was found, while on Quarkus it is in the
+block. Comparing the two logs of one application, that is the difference you see, and it is meant:
+closing a Spring Boot start any later would leave a refreshed context without a block at all.
+
 One thing the block cannot hold. What Quarkus refuses while it BUILDS your application never
 reaches it: that application never started, so the reason is in the log of the build.
 

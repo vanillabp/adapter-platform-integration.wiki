@@ -12,7 +12,8 @@ after, plus the behaviors that differ even where your code does not change.
 1. [Code changes](#4-code-changes)<br>
    The three removed overloads, `@BpmnProcess.primary()`, and the annotation to take off your workflow services.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
-   What behaves differently even where your code stays as it is.
+   What behaves differently even where your code stays as it is, and the one case in operation which
+   version 1 left unexplained.
 1. [Business Cockpit](#6-business-cockpit)<br>
    The renamed adapter artifacts, the moved keys, and the workflow module which quietly stops reporting.
 1. [Migrate in five steps](#7-migrate-in-five-steps)<br>
@@ -564,6 +565,30 @@ Nothing to change in your code, but worth knowing before you go live.
 - **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on any cluster up to
   8.9, and a guiding error says so. Until the listeners of 8.10 arrive, the way to take such a task away is in your
   model ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
+
+### A user task your cockpit showed as active while a check answered 404
+
+Camunda 8 only, and only if you have seen it: the Business Cockpit shows a user task as active, and a check about
+that same task answers `404`. It was one of two things under version 1, and version 2 has neither.
+
+The first one is the storage the question was asked of. Version 1 asked whether a user task still exists with a
+`UserTaskGet`, which reads the cluster's searchable storage. An exporter writes that storage, and it runs behind the
+engine. Your application, and with it the cockpit's record, learns of a task earlier than that: from the `creating`
+task listener, a job the engine hands out before the task is even created. So there is a window in which the cockpit
+has the task and the storage does not. Measured on 2026-09-28 against `camunda/camunda:8.8.39`,
+`camunda/camunda:8.9.21` and `camunda/camunda:8.10.0-rc1`, counting from the moment that listener job arrived: the
+storage answered `404` for 1667 ms, 649 ms respectively 219 ms. Under load the window is as wide as your exporter's
+backlog. Version 2 asks the engine instead, with an `UpdateUserTask` which changes nothing, and in the same runs it
+answered `204` after 12 ms, 21 ms respectively 13 ms.
+
+The second one is the shape of the task, and there the `404` never goes away. A user task served by a job worker,
+which is what version 1 modelled up to its release 1.6.3, has no user-task record in the cluster at all. What it has
+is a job, and the id your application holds for it is that job's key. Every question asked as if it were a user task
+therefore misses: in the same runs `UserTaskGet`, the empty `UpdateUserTask` and the user-task search answered
+nothing but "not found" for a full minute, while the job command on the same key was accepted and the engine said it
+still holds the instance. Version 2 does not serve that shape and names it while it deploys. It is the first thing
+to do in [Migrate in five steps](#7-migrate-in-five-steps): change those models, and finish what is open on them
+before you upgrade.
 
 ## 6. Business Cockpit
 

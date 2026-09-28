@@ -399,15 +399,6 @@ vanillabp:
   retired-adapters:
     - camunda8-old      # its workflows ended; whatever is left in the stores is known
 ```
-
-**Gruelbox answers a little later.** Every store VanillaBP owns keeps the adapter id in a column of
-its own and names it while the application starts. The gruelbox store a Spring Boot application can
-[opt into](Spring-Boot-integration#what-the-stores-do-differently) keeps its entries as one serialized
-invocation instead, so a boot cannot ask for the adapter ids without reading the whole table, and that
-cost grows with everything the application ever scheduled. It says the same thing at the first dispatch
-of such an entry instead, where the entry is read anyway: the WARN above, word for word, once per
-adapter id. So there the answer arrives one poll interval of the outbox after the start rather than
-during it.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#47-a-store-which-cannot-name-its-waiting-adapter-ids-at-a-start-names-them-at-the-first-dispatch)
 
 One limit is left in every setup. An entry which used up `vanillabp.outbox.block-after-attempts` is

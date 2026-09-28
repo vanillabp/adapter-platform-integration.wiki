@@ -282,9 +282,7 @@ deployment, while a window in the wrong zone costs a sweep at an unexpected hour
 
 Both stores of this platform are VanillaBP's own and keep the guarantees above the same way, by the unique
 `DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. A Spring Boot application on
-JPA runs the very same JDBC store, written once and shared by the two platforms. What differs there is the store
-such an application can opt into, gruelbox, which the
-[Spring Boot page](Spring-Boot-integration#what-the-stores-do-differently) lists for whoever runs both platforms.
+JPA runs the very same JDBC store, written once and shared by the two platforms.
 - **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 
 ### How late an entry can be dispatched

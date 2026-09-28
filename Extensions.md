@@ -19,7 +19,8 @@ extension you will ever add.
 1. [If you are building an extension: which BPMS holds this workflow](#if-you-are-building-an-extension-which-bpms-holds-this-workflow)<br>
    The question to ask before you talk to a BPMS, and what the answer carries.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
-   The order VanillaBP promises, and the order it deliberately does not.
+   The order VanillaBP promises, the order it deliberately does not, and where the BPMS half is
+   written down.
 1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
    The outbox of VanillaBP is yours too, it carries a payload if you need one, and the
    youngest call may replace the one still waiting.
@@ -171,6 +172,16 @@ claim: a relative hook needs no agreement between two extensions, and a number d
 If two extensions have a handler for the same event and both let the aggregate be saved, the order
 is not the only thing you do not get. That pair is in
 [Two writers on one aggregate](Workflow-aggregates#two-extensions-against-each-other).
+
+**Whatever you do to the BPMS goes through the adapter's own API.** Everything above is VanillaBP's
+and is the same on every BPMS. The rest is not, and the adapter of each BPMS has a page for it, so
+read that page before you talk to an engine yourself. On Camunda 8 that is
+[Extending the adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Extending-the-adapter),
+and the part which costs the most when it is missed is opening a job worker: a worker of yours goes
+through three calls of the adapter, one for the counters an operator reads, one for the lease the
+application configured, and one which counts your worker among the connections that client holds.
+Skip the last and the adapter's startup check misses exactly the connections which take your
+application over the limit.
 
 ## If you are building an extension: work for after the commit
 

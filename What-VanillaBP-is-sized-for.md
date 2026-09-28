@@ -27,3 +27,12 @@ What VanillaBP does own is the connection an adapter opens to its BPMS: how cred
 tokens and certificates are configured there is written out on the adapter's page, most
 thoroughly for
 [Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#proving-who-you-are).
+
+That connection is also where "how big does this have to be" gets a number, and the number
+belongs to the adapter rather than to this page: a remote engine is sized against the requests
+an application keeps open to it, an engine running inside the application against the threads
+and the database connections it takes there. Camunda 8 is the remote one, and its four numbers
+are on
+[Sizing](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Sizing):
+what one job worker costs, how many of them your models open, the connection pool they share
+and how long a shutdown of them takes.

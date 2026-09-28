@@ -341,7 +341,7 @@ Version 1 already had a store on Spring Boot with JPA, and it was the gruelbox t
 `TXNO_OUTBOX`. Version 2 writes its own, so your entries move to `VANILLABP_PHASE_TWO_OUTBOX`. Whatever is left
 undispatched in `TXNO_OUTBOX` is counted at every start and named, because nothing reads that table any more:
 dispatch it with your version-1 application and drop the table. An application which would rather keep gruelbox
-adds the artifact `io.vanillabp:gruelbox-phase-two-outbox-spring-boot` and changes no configuration - see
+adds the artifact `io.vanillabp:gruelbox-phase-two-outbox` and changes no configuration - see
 [the store which used to be here](Spring-Boot-integration#the-store-which-used-to-be-here).
 
 ## 4. Code changes

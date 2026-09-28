@@ -246,13 +246,14 @@ Until release 2.0 a Spring Boot application with JPA kept its phase-two entries 
 [gruelbox transaction outbox](https://github.com/gruelbox/transaction-outbox), in the table `TXNO_OUTBOX`.
 VanillaBP writes its own store now, and the gruelbox one lives in
 [its own repository](https://github.com/vanillabp/gruelbox-phase-two-outbox). An application which wants to keep
-it adds the artifact `io.vanillabp:gruelbox-phase-two-outbox-spring-boot` and changes no configuration; what that
+it adds the artifact `io.vanillabp:gruelbox-phase-two-outbox` and changes no configuration; what that
 store does differently, and what it cannot answer, is documented there.
 
 An application which upgrades without that artifact is told at startup how many entries are left in
 `TXNO_OUTBOX`, because nothing reads that table any more. Dispatch them with your previous version and drop the
-table afterwards. Setting `vanillabp.outbox.gruelbox.enabled` without the artifact ends the startup, because such
-an application would write its entries into another table than the one it is still waiting on.
+table afterwards. The artifact is what asks for that store, and the key `vanillabp.outbox.gruelbox.enabled` belongs
+to it: with the artifact, `false` hands the entries back to VanillaBP's own store, and without the artifact the line
+reads as nothing at all.
 
 ### Several entries leave at the same time
 

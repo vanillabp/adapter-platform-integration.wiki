@@ -685,8 +685,10 @@ The full list per BPMS, the settings which are gone included, is the *Migrating 
 ## 7. Migrate in five steps
 
 0. **Camunda 8 with user tasks: check the models first, and finish what is open.** A user task modelled the way
-   VanillaBP did up to 1.6.3, with a `formKey` in its `zeebe:formDefinition`, is not served by version 2, and a task
-   open on such an element can no longer be completed once you have upgraded
+   VanillaBP did up to 1.6.3, with a `formKey` in its `zeebe:formDefinition`, is not served by version 2. A BPMN
+   process one of your `@WorkflowService` classes claims and which carries such an element does not deploy at all,
+   so your application will not start until you have changed the model, and a task open on such an element can no
+   longer be completed once you have upgraded
    ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
    moved.

@@ -36,3 +36,11 @@ are on
 [Sizing](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Sizing):
 what one job worker costs, how many of them your models open, the connection pool they share
 and how long a shutdown of them takes.
+
+VanillaBP brings threads of its own for one thing only, and they belong on this page rather
+than on an adapter's: the outbox dispatches what your transactions handed it on four threads
+(`vanillabp.outbox.dispatch-threads`), each of which holds a connection to the database your
+workflow aggregates live in while it works. Count them into that pool next to the handlers
+which run at the same time. An application coming from version 1 had no such threads, and
+what changes for it is written out under
+[what the upgrade costs under load](Migrating-from-version-1#what-the-upgrade-costs-under-load).

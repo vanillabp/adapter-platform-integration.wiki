@@ -597,6 +597,42 @@ still holds the instance. Version 2 does not serve that shape and names it while
 to do in [Migrate in five steps](#7-migrate-in-five-steps): change those models, and finish what is open on them
 before you upgrade.
 
+### What the upgrade costs under load
+
+Your business code pays nothing here; the outbox does. Version 1 wrote no outbox entry and kept no record of a task
+delivery, so everything below is work version 2 does around code you do not touch. It is counted in rows, in
+transactions and in threads. No millisecond appears, because a time measured on one machine is read as a promise
+on another.
+
+A workflow start costs one outbox entry, written in your transaction, which still commits once. The call to the
+BPMS then runs after that commit, in a transaction of its own and on a thread which is not yours. On Camunda 8 that
+second transaction is new. On Camunda 7 it is not: version 1 wrote a job of its own engine inside your transaction
+and the job executor carried it out afterwards, so the count is the same and what changed is the table the row goes
+into and the thread which picks it up.
+
+Answering a message is where an application on Camunda 7 pays, and so is completing or cancelling a task.
+Version 1 called the embedded engine while your transaction was open, so your commit covered that work. Version 2 writes an
+entry for it, which is one row and one transaction more than before. On Camunda 8 those operations left the
+committing thread under version 1 and are entries now, like the start.
+
+Every task delivery costs one record, written in the transaction of your handler. It costs no transaction of its
+own, and it is what answers a repeated delivery instead of running your `@WorkflowTask` method a second time.
+
+Your own handler is not in those numbers, and it did move. Under version 1 it ran inside the engine's job
+transaction on Camunda 7 and inside the transaction your `@Transactional` opened on Camunda 8. Now it runs inside a
+transaction VanillaBP opens around it, and how long it holds that transaction is still yours.
+
+The threads are what to size. Version 1 on Camunda 7 ran its engine calls on the engine's job executor, which
+Camunda's Spring Boot starter starts with three threads and grows to ten, and version 1 on Camunda 8 used the
+thread which committed, so it was as wide as your request threads. Version 2 dispatches on four threads
+(`vanillabp.outbox.dispatch-threads`), and which of them takes an entry follows from the workflow aggregate, so
+operations of one workflow keep their order while different workflows travel at the same time. On Camunda 7 those four
+threads are a second pool rather than a replacement: the engine's job executor is still there and still delivers
+your tasks, while the dispatch carries the calls VanillaBP makes into the engine. An application which had raised
+`camunda.bpm.job-execution.max-pool-size` because the job executor was its narrow point therefore has two numbers
+to raise now, and both pools draw on the connections of the database your workflow aggregates live in.
+[What VanillaBP is sized for](What-VanillaBP-is-sized-for) carries the rest of the picture.
+
 ## 6. Business Cockpit
 
 An application which reported to the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)

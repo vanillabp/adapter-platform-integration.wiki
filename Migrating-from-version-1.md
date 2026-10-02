@@ -335,15 +335,10 @@ ends the boot naming the one which is missing, instead of failing at the first w
 
 Forgetting it is not something you find out in production. Where the first adapter in the priority list needs a
 two-phase commit and no outbox store can be resolved, the application does not boot and the message names what to
-add; the transaction it would ride in is checked at the same moment. Camunda 7 is included, which is new: version 1
-asked an application on Camunda 7 for no outbox at all.
-
-Version 1 already had a store on Spring Boot with JPA, and it was the gruelbox transaction outbox, in the table
-`TXNO_OUTBOX`. Version 2 writes its own, so your entries move to `VANILLABP_PHASE_TWO_OUTBOX`. Whatever is left
-undispatched in `TXNO_OUTBOX` is counted at every start and named, because nothing reads that table any more:
-dispatch it with your version-1 application and drop the table. An application which would rather keep gruelbox
-adds the artifact `io.vanillabp:gruelbox-phase-two-outbox` and changes no configuration - see
-[the store which used to be here](Spring-Boot-integration#the-store-which-used-to-be-here).
+add; the transaction it would ride in is checked at the same moment. Camunda 7 is included, which is new, and so is
+the outbox itself: version 1 had none. On Camunda 8 a listener completed the job after your transaction had
+committed, so nothing about that call was written down. Version 1 left no table of two-phase calls behind, so there
+is nothing to drain or carry over.
 
 ## 4. Code changes
 

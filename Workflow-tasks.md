@@ -285,6 +285,32 @@ tooling of that engine, and VanillaBP reads the open tasks of one workflow by it
 arrives. That read happens per job rather than per screen, which is why this column carries an index and the
 aggregate's id does not.
 
+### The table also says where a workflow runs
+
+A row of this table is a processed delivery, or it is the start of a workflow. The column
+`RECORD_KIND` says which of the two, and a start row carries the workflow aggregate and the id that
+workflow has in your BPMS. Nothing about a task, so no answer about open work counts it.
+
+What it saves you is a question VanillaBP has to answer for every operation about a workflow:
+which of your configured BPMS holds it. Without the row every one of them is asked in turn, and on
+a BPMS which answers such a question from a read model its exporter feeds, none of them answers at
+all in the first seconds after a start. With the row the answer is a lookup in your own database.
+
+You do not write the row and you do not read it unless you want to. It is written when a workflow
+starts, in the transaction which persists the aggregate where your BPMS reports the start itself,
+and right after the start reached your BPMS where VanillaBP started it. The one thing worth knowing
+about that second case: a workflow of a remote BPMS comes into existence after your transaction
+committed, so a report of a changed aggregate in that transaction finds no id yet. There is no
+instance to name there either.
+
+An extension which wants the id asks for it, see [extensions](Extensions#where-a-workflow-is).
+
+Applications which manage their database schema themselves need the column, `VARCHAR(32)`, filled
+with `TASK_DELIVERY` for the rows which are already there and `NOT NULL` from then on. `OUTCOME`
+becomes nullable in the same step, because a start reports no outcome. The index over the open rows
+is rebuilt with `RECORD_KIND` in front of `OUTCOME`. The changelog of
+`io.vanillabp:vanillabp-schema` does all of it, and VanillaBP names what is missing at startup.
+
 ### How long a delivery is remembered
 
 Until the workflow ends, or until the retention passed, whichever comes first. The second half is the default and
@@ -299,6 +325,29 @@ vanillabp:
       delivery:
         release-on-workflow-end: false   # this module keeps its records
 ```
+
+A start row is not in any of this. It is kept for `vanillabp.delivery.workflow-start-retention`,
+thirty days by default and counted from the start, and the end of its workflow does not take it.
+That is on purpose: changes to a workflow aggregate keep arriving after its workflow ended, from
+your own `@WorkflowEnded` method and from whoever maintains the business data of a finished case,
+and each of them may want to name the workflow. When the period passes, the id is not known any
+more, so such a report finds no id and is dropped without a word. `0` keeps the rows for good.
+
+If a period is the wrong shape for you, say so with the aggregate instead:
+
+```yaml
+vanillabp:
+  delivery:
+    workflow-start-retention: 90d                      # default: 30d
+    keep-workflow-start-while-aggregate-exists: true    # default: false
+```
+
+Switched on, VanillaBP loads the workflow aggregate by its id before it deletes such a row and
+keeps the row while that aggregate is there. It is exact where a period is a guess, and it costs one
+read of your database per expired row, which is why you ask for it rather than find it switched on.
+A thousand rows are looked at per hour and the rest waits for the next hour. Where your persistence
+cannot load an aggregate by its id - a custom `AggregatePersistenceAware` which does not implement
+`loadById` - the row is kept rather than deleted on a guess, and VanillaBP says so once.
 
 Nothing of an ended workflow can be redelivered, so its records are deleted right there, in the transaction of the
 end notification. The retention period cannot know that: seven days are too long for a busy application and too

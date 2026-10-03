@@ -145,6 +145,25 @@ window is ten seconds, and an extension which asks this from inside a transactio
 application holds that transaction, its database connection and its locks for as long as the
 wait lasts.
 
+### Where a workflow is
+
+`workflowIdOf` answers the id of the workflow and nothing else, and it elects nothing: no BPMS is
+asked, nothing is waited for, and nothing is thrown. Ask it where you want the id for a report of
+your own rather than because you are about to talk to an engine - which is the case the paragraph
+above is for, and the only one which has to pay the waiting.
+
+It reads what VanillaBP persisted: the row written when the workflow started, and the rows of that
+workflow's task deliveries. So it answers from the moment the workflow came into existence, which is
+the window in which a BPMS answering from a read model reports nothing at all. The id is the one of
+the workflow your AGGREGATE is, which on a BPMS with call activities is the outermost instance.
+
+An empty answer covers several situations and tells none of them apart: this application never
+started that workflow, the start happened before you upgraded, your adapter names no id, the period
+`vanillabp.delivery.workflow-start-retention` passed, there is no store for that aggregate, or the
+BPMN process is not part of this application. Empty therefore means "VanillaBP does not know" and
+never "there is no such workflow". Everything the paragraph above says about what you may do with
+the id holds here as well.
+
 ## If you are building an extension: what runs when
 
 An extension deploys alongside the adapter of the BPMS, and both of them work on the same BPMN model.

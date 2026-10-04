@@ -100,6 +100,11 @@ vanillabp:
     # after how many failed attempts an entry is blocked (manual cleanup
     # required); fifty of them span an outage of about four hours
     block-after-attempts: 50
+    # how long an entry may wait for a BPMS which does not report its
+    # workflow yet, counted from the moment it was written; such a wait uses
+    # no attempts. Not set by default, which means the time the attempts above
+    # take, about four hours
+    # wait-for-visibility-at-most: PT4H
     # how many entries a store dispatches at the same time; the workflow
     # aggregate decides which thread takes an entry - see "Several entries leave
     # at the same time". The JPA store and the MongoDB store both read it
@@ -331,9 +336,18 @@ whose workflow the BPMS has not made searchable yet is a different case and gets
 the adapter's window and not this backoff. And the growth is what every store VanillaBP owns
 computes itself.
 
+**Waiting for a read model is not an attempt.** An entry whose workflow the BPMS does not report yet, such as a
+Camunda 8 cluster whose exporter is behind, uses none of `block-after-attempts`. It comes back after the adapter's
+window as often as needed, and it is blocked only once `wait-for-visibility-at-most` passed since it was written.
+That key is not set by default, and then it is the time the attempts take with the growing backoff, about four
+hours. So a read model which stopped is given as long as a BPMS which is away. Counting each answer as an attempt
+blocked entries after fifty windows, which were eight minutes of a stopped exporter, and those entries did not
+come back once the exporter caught up. An entry which was blocked this way says so in its ERROR, with the time it
+waited.
+
 **The window is written as the adapter named it, on every store.** It is not read as an upper bound: a window
 longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The adapter knows when its
-BPMS can answer, and asking earlier than that only spends an attempt out of the budget which blocks the entry. So
+BPMS can answer, and asking earlier than that only asks in vain. So
 the same adapter answers the same way whichever store you chose, which is what lets an adapter's documentation
 name a number at all.
 

@@ -182,7 +182,7 @@ commit asks again, for as long as that BPMS says it may need (Camunda 8:
 gets out of the way: your transaction commits, its database connection goes back to the
 pool and the rows it wrote are unlocked. The waiting - for an unreachable BPMS, and for a
 read model which has not caught up - happens where the entry is dispatched, and there it
-costs the entry an attempt rather than your application a connection.
+costs the entry time on the store rather than your application a connection.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#27-phase-one-asks-once-and-the-waiting-happens-where-no-transaction-is-open)
 
 Reading is the exception, and for the same reason: `getWorkflowHistory` and
@@ -196,9 +196,11 @@ the BPMS has not made searchable yet costs nobody's time: the operation is plann
 caller commits, and nothing waits for the cluster. The entry is then due again after the
 window the adapter names for its read model - on Camunda 8 the ten seconds of
 `workflow-visibility-timeout` - so lower that value where your cluster catches up faster and
-you want the operation sooner. If the exporter of the cluster stops instead, the entry is
-repeated until it is blocked, and where the work hangs on a job the cluster raises its own
-incident.
+you want the operation sooner. Waiting like this uses none of the attempts of
+`vanillabp.outbox.block-after-attempts`. If the exporter of the cluster stops instead, the
+entry is repeated until `vanillabp.outbox.wait-for-visibility-at-most` passed since it was
+written, about four hours by default, and only then blocked. Where the work hangs on a job the
+cluster raises its own incident.
 
 The record in the cache is not the only thing which says that your application started a
 workflow. Once the BPMS created it, VanillaBP also writes a row about that start into the

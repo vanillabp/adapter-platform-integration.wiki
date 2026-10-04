@@ -145,6 +145,14 @@ window is ten seconds, and an extension which asks this from inside a transactio
 application holds that transaction, its database connection and its locks for as long as the
 wait lasts.
 
+Most of the time nothing is waited for. Both methods first read the row VanillaBP writes when a
+workflow starts. That row names the adapter which started the workflow, and a workflow does not
+change its BPMS, so where that adapter is still configured for the workflow, it and the workflow id
+of the row are the answer. No BPMS is asked. For the same reason the two methods do not throw after
+the workflow ended, for as long as the row lives (`vanillabp.delivery.workflow-start-retention`).
+The waiting above is left for a workflow without such a row: one started before you upgraded, one
+whose row passed its period, or one whose adapter reports no workflow id.
+
 ### Where a workflow is
 
 `workflowIdOf` answers the id of the workflow and nothing else, and it elects nothing: no BPMS is

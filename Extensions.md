@@ -164,6 +164,14 @@ BPMN process is not part of this application. Empty therefore means "VanillaBP d
 never "there is no such workflow". Everything the paragraph above says about what you may do with
 the id holds here as well.
 
+`workflowStartOf` reads the same rows and answers the id together with the version of the process
+the workflow runs on. Ask it where you show details per version. It is empty exactly where
+`workflowIdOf` is empty. An empty version inside an answer means one of two things, and
+`versionsAreReported` tells you which. Where it is `true`, the adapter of that workflow reports
+versions and the version may still come: a later report of the same start brings it, and so does a
+task of that workflow which waits for your application. Where it is `false`, the BPMS has no
+versions, and waiting means waiting forever.
+
 ## If you are building an extension: what runs when
 
 An extension deploys alongside the adapter of the BPMS, and both of them work on the same BPMN model.

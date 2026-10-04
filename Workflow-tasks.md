@@ -303,13 +303,20 @@ about that second case: a workflow of a remote BPMS comes into existence after y
 committed, so a report of a changed aggregate in that transaction finds no id yet. There is no
 instance to name there either.
 
-An extension which wants the id asks for it, see [extensions](Extensions#where-a-workflow-is).
+Every row also says which version of its process the workflow runs on, in the column
+`PROCESS_VERSION`. That is the version as your BPMS counts it: a number on Camunda 7 and Camunda 8,
+a version tag where the BPMS has only that. A delivery row and a start row both carry it, wherever
+your adapter names it. It stays empty where your BPMS has no versions.
+
+An extension which wants the id asks for it, and it gets the version with it, see
+[extensions](Extensions#where-a-workflow-is).
 
 Applications which manage their database schema themselves need the column, `VARCHAR(32)`, filled
 with `TASK_DELIVERY` for the rows which are already there and `NOT NULL` from then on. `OUTCOME`
 becomes nullable in the same step, because a start reports no outcome. The index over the open rows
-is rebuilt with `RECORD_KIND` in front of `OUTCOME`. The changelog of
-`io.vanillabp:vanillabp-schema` does all of it, and VanillaBP names what is missing at startup.
+is rebuilt with `RECORD_KIND` in front of `OUTCOME`. `PROCESS_VERSION` is a nullable
+`VARCHAR(255)` without an index. The changelog of `io.vanillabp:vanillabp-schema` does all of it,
+and VanillaBP names what is missing at startup.
 
 ### How long a delivery is remembered
 

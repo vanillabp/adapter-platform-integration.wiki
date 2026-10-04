@@ -564,6 +564,12 @@ Nothing to change in your code, but worth knowing before you go live.
   finds nothing. And where version 1 serialized a FIELD, version 2 does not: the variable keeps the last value
   version 1 wrote, forever, because version 2 only refreshes what it reads from a getter. That is a stale value
   rather than a missing one, so give such an attribute a getter and share it.
+- **A message starts only the process of its own `ProcessService`.** Version 1 handed the message of
+  `startWorkflowByMessage` to the BPMS, so any process with a start event for that name started. Version 2 refuses a
+  message the model of the service's own process does not start, with an `IllegalArgumentException` naming the
+  messages which do. Where your code started another process this way, call the `ProcessService` of that process
+  instead (see [Message correlation](Message-correlation#starting-a-workflow-by-message)). An adapter which cannot
+  name the messages of its model is not checked, and the start says so.
 - **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on any cluster up to
   8.9, and a guiding error says so. Until the listeners of 8.10 arrive, the way to take such a task away is in your
   model ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).

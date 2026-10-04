@@ -7,7 +7,7 @@ BPMN message events connect a workflow to the outside world. VanillaBP's API for
 1. [Idempotency](#idempotency)<br>
    What is deduplicated with a correlation id and what is not without one, inside a handler and outside it.
 1. [Starting a workflow by message](#starting-a-workflow-by-message)<br>
-   The one call for a process which begins with a message start event.
+   The one call for a process which begins with a message start event, and why it starts no other process.
 1. [BPMS specifics](#bpms-specifics)<br>
    What your model has to carry per BPMS, and what fails at your call site rather than later.
 1. [Neither is a changed aggregate](#neither-is-a-changed-aggregate)<br>
@@ -67,6 +67,28 @@ what the adapter logs when it does is on [your adapter's](BPMS-adapters) wiki.
 ## Starting a workflow by message
 
 `startWorkflowByMessage(aggregate, messageName)` starts a workflow through its BPMN **message start event**. Start semantics apply: the highest-priority adapter starts, and at most one workflow is started per aggregate (idempotent like `startWorkflow`).
+
+**The message has to start the process of this `ProcessService`.** Each `ProcessService` belongs to one BPMN process, and `startWorkflowByMessage` starts that process and no other. Pass the message name as your model writes it, without any prefix VanillaBP adds to avoid name clashes. VanillaBP compares it with the message start events of the model the starting adapter deployed when your application started. That is the newest version, and a message always starts the newest version. A name which is not among them is refused at your call, before anything is saved, with an `IllegalArgumentException`:
+
+```
+Message 'InvoicePaid' does not start BPMN process 'OrderProcess' of workflow module 'order-module'!
+ProcessService#startWorkflowByMessage starts the process of its own ProcessService and no other.
+The messages which start this process in the model adapter 'c7' deployed are: 'OrderPlaced'. Pass
+one of them, or use the ProcessService of the process the message is meant to start. VanillaBP 1
+started any process which knew the message.
+```
+
+To start another process, inject the `ProcessService` of that process' workflow aggregate and call it there. During a [BPMS migration](BPMS-migration) the adapter which starts new workflows decides, so a message renamed in the new model is checked against the new name.
+
+The check needs an adapter which reads its model and says which messages start a process. Where the adapter cannot, the call goes to the BPMS unchecked, as in version 1, and the start of your application says so once per process:
+
+```
+Adapter 'pea' does not say which messages start BPMN process 'OrderProcess' of workflow module 'order-module', so
+ProcessService#startWorkflowByMessage is not checked for it. A message which starts another process starts that
+one, as in VanillaBP 1.
+```
+
+Which adapters can be checked is on [your adapter's](BPMS-adapters) wiki.
 
 ## BPMS specifics
 

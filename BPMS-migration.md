@@ -200,6 +200,14 @@ you want the operation sooner. If the exporter of the cluster stops instead, the
 repeated until it is blocked, and where the work hangs on a job the cluster raises its own
 incident.
 
+The record in the cache is not the only thing which says that your application started a
+workflow. Once the BPMS created it, VanillaBP also writes a row about that start into the
+[log of processed deliveries](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again),
+in your database. Correlating a message and `aggregateChanged` read that row where the cache
+has no record, so they stay patient after a restart, on another node and after the cache
+forgot. Before, such an operation failed with `WorkflowNotFoundException` while the read model
+was behind, and one already planned was dropped as stale when it was dispatched.
+
 The default cache is in-memory, bounded and expiring. Nothing has to be configured;
 if your application keeps more workflows hot than the cache holds, raise its bounds:
 

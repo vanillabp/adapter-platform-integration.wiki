@@ -39,10 +39,21 @@ caught up: the operation is planned and the dispatch after your commit asks agai
 nothing about the workflow has nothing to be patient with. It asks, the BPMS answers honestly that it does not
 know the workflow yet, and your call raises `WorkflowNotFoundException` rather than waiting.
 
+For correlating a message and for `aggregateChanged`, a second note makes this rare. Once the BPMS created the
+workflow, VanillaBP writes a row about that start into the
+[log of processed deliveries](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again), in your
+database. Every node reads that row, a restarted node too, and it says the same thing the cache would: this
+BPMS started the workflow. So a node with an empty cache is as patient as the node which did the starting. What
+the row cannot cover is the moment before it exists. It is written after your commit, when the outbox
+dispatches the start, so a correlation which reaches another node in the second before that still finds
+nothing. It also covers no workflow whose adapter does not report the BPMS' own id of it, and no workflow
+started before the row existed.
+
 That collision needs all three of these at once: a remote BPMS which reads from a lagging model, an operation
-inside its visibility window (Camunda 8: ten seconds by default), and a node other than the one which started
-the workflow. An application whose steps are minutes and days apart never touches it. One which correlates a
-message seconds after starting a workflow, from a load balancer's next node, touches it regularly.
+inside its visibility window (Camunda 8: ten seconds by default), and a node which knows nothing about the
+workflow. An application whose steps are minutes and days apart never touches it. One which correlates a
+message right after starting a workflow, from a load balancer's next node, may touch it in the second before
+the start was dispatched.
 
 **The way out is a cache the nodes share**, and it is also the answer where the walk itself becomes the
 bottleneck: one node writes the association when the workflow starts, every other node reads it, and the BPMS is
@@ -91,7 +102,8 @@ that engine's business, see [choosing a BPMS](Choosing-a-BPMS)).
 
 Seen from a node which neither started that workflow nor received a delivery for it, there is no window to
 speak of. What buys the patience is the record in the cache rather than the clock, so a node without the record
-does not wait a shorter time, it does not wait at all. Which makes the two levers one lever: share the cache,
+does not wait a shorter time, it does not wait at all. For an operation on the workflow itself the row written
+when the workflow started stands in for the record, because it is in your database and every node reads it. Which makes the two levers one lever: share the cache,
 and a node's patience stops depending on which node did the starting. Everything an adapter can and
 cannot be asked while its BPMS catches up is on
 [adapters which can only guess](BPMS-migration#adapters-which-can-only-guess).

@@ -165,7 +165,9 @@ never "there is no such workflow". Everything the paragraph above says about wha
 the id holds here as well.
 
 `workflowStartOf` reads the same rows and answers the id together with the version of the process
-the workflow runs on. Ask it where you show details per version. It is empty exactly where
+the workflow runs on, and with the adapter which started the workflow. A workflow does not change
+its BPMS, so that adapter holds it until its end, and you learn it here without an election. Ask it
+where you show details per version. It is empty exactly where
 `workflowIdOf` is empty. An empty version inside an answer means one of two things, and
 `versionsAreReported` tells you which. Where it is `true`, the adapter of that workflow reports
 versions and the version may still come: a later report of the same start brings it, and so does a

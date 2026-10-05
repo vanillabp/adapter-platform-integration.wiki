@@ -252,7 +252,7 @@ The exact keys are the adapter's business, see the adapter wikis:
 | `…adapters.camunda7.use-bpmn-async-definitions` | — | not configurable any more: the adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time, so every task runs in its own transaction ([Camunda 7 configuration](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration)) |
 | `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<id>.tenant-id` | the tenant belongs to the BPMS INSTANCE now, not to the workflow module. It only NAMES the tenant; without it the workflow module id is used, exactly as in version 1 |
 | `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it, see below |
-| `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move but data to migrate.** The ids your application stored while this was on have to be converted, and the adapter says so where one turns up ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-data-to-migrate), [why](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration)) |
+| `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move but data to migrate.** The ids your application stored while this was on have to be converted, and the adapter says so where one turns up ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-data-to-migrate), [why](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration)) |
 | `vanillabp.allow-connectors` | `vanillabp.adapters.<id>.allow-connectors` | the key moved under the ADAPTER, because connectors are a Camunda 8 concept and no other BPMS has anything to do with the marker in the model. The three levels are the ones you had, adapter, workflow module and workflow, and the default is still `false`. What changed: a more specific level may now switch it OFF as well as on, where version 1's booleans could only ever switch it on; a user task built from an element template stays wired, so it needs a `@WorkflowTask` method where version 1 passed it over; and every boot of a workflow module which allows connectors writes a warning naming the elements it handed over and what they cost, which no key silences ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)) |
 | `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<id>.retry-backoff` | the same thing it was, the backoff of a failed job, and resolvable per workflow module, workflow and task as before. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The `retryBackoff` task header of your model is read as before ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
 | `vanillabp.resilience.*` | removed | never consumed. Retry settings return per adapter with their first consumer, which is the row above |
@@ -312,7 +312,7 @@ the BPMS itself needs (e.g. a cluster address) remains. Everything you configure
 
 **Two Camunda 8 tables, if you come from 1.6.3 or earlier.** `CAMUNDA8_DEPLOYMENTS` and `CAMUNDA8_RESOURCES` are
 read by nothing after the upgrade and are the one thing worth dropping by hand
-([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#two-tables-of-version-1-can-be-dropped-by-hand)).
+([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#two-tables-of-version-1-can-be-dropped-by-hand)).
 
 ### A new section for remote BPMS: the outbox
 
@@ -466,7 +466,7 @@ Nothing to change in your code, but worth knowing before you go live.
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is
   something to simplify at leisure, not a migration step. **On Camunda 8, wait until the workflows you upgraded have
   ended** before you delete the old service task, because a workflow started under version 1 never triggers the new
-  notification ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#workflows-you-brought-with-you-end-in-silence-so-keep-the-old-service-task-for-now)).
+  notification ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#workflows-you-brought-with-you-end-in-silence-so-keep-the-old-service-task-for-now)).
   Camunda 7 has no such wait.
 - **BPMN signals can be sent.** Version 1 had no API for it, so a signal event was only usable between two
   elements of the same model. `ProcessService.sendSignal(name)` broadcasts one now
@@ -572,7 +572,7 @@ Nothing to change in your code, but worth knowing before you go live.
   name the messages of its model is not checked, and the start says so.
 - **Camunda 8 cannot cancel a Camunda-managed user task by BPMN error** (`cancelUserTask`) on any cluster up to
   8.9, and a guiding error says so. Until the listeners of 8.10 arrive, the way to take such a task away is in your
-  model ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
+  model ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
 
 ### A user task your cockpit showed as active while a check answered 404
 
@@ -726,7 +726,7 @@ The full list per BPMS, the settings which are gone included, is the *Migrating 
    process one of your `@WorkflowService` classes claims and which carries such an element does not deploy at all,
    so your application will not start until you have changed the model, and a task open on such an element can no
    longer be completed once you have upgraded
-   ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
+   ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37), and fix the Spring imports its modularization
    moved.
 2. **Swap the dependencies**: adapter artifact renamed, and on Quarkus add both extensions. Then build: the compiler

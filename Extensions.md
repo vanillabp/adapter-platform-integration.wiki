@@ -182,6 +182,23 @@ versions and the version may still come: a later report of the same start brings
 task of that workflow which waits for your application. Where it is `false`, the BPMS has no
 versions, and waiting means waiting forever.
 
+### The open user tasks of a workflow
+
+`openUserTasksOf` answers the user tasks of the workflow which VanillaBP handed to your application
+and which nobody completed or cancelled yet. Like `workflowIdOf` it elects nothing. It reads the
+rows of the task deliveries, so it answers right after a task was delivered and may be asked inside
+a transaction of your application.
+
+Each task names two ids. `workflowId` is the workflow your aggregate is, taken from the row written
+when the workflow started. `subWorkflowId` is the instance the task runs in. For a task of the main
+process both are the same. For a task of a called process the second one is the instance the call
+activity created, and `bpmnProcessId` and `processVersion` belong to that called process. Without a
+start row, `workflowId` is empty and `subWorkflowId` is still there.
+
+An empty list means "VanillaBP knows of no open user task", not "there is none". It is empty for a
+task delivered before you upgraded, for a store which cannot be read and for a BPMN process this
+application does not serve. Look for a task the list does not have in another way.
+
 ## If you are building an extension: what runs when
 
 An extension deploys alongside the adapter of the BPMS, and both of them work on the same BPMN model.

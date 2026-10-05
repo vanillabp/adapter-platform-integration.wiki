@@ -101,7 +101,7 @@ Some rules on these pages carry a **(why)** link. It points at the numbered entr
 that rule, in the repository owning it: the
 [SPI](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md), the
 [platform](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md) or the adapter
-([Camunda 7](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md),
+([Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md),
 [Camunda 8](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md),
 [Process-Engine-API](https://github.com/vanillabp/process-engine-api-adapter/blob/main/DECISIONS.md)). An entry says
 what was decided, why, and what was rejected on the way, so it answers the question a rule leaves open. Numbers are

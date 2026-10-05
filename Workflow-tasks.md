@@ -501,7 +501,7 @@ BPMS, and there is none to be had: a value no BPMS fires never arrives, and a va
 different moments is worse than no value at all. `CREATED` is the delivery of the task, whichever moment
 the model picked for it. `CANCELED` is the element going away. Which moment a method wants is a question
 the model answers, with one listener per moment and one method per listener.
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#26-a-served-listener-is-told-when-its-element-is-canceled-through-the-listener-the-engine-already-fires)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#26-a-served-listener-is-told-when-its-element-is-canceled-through-the-listener-the-engine-already-fires)
 [(and why on Camunda 8)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#33-a-cancel-listener-on-the-element-is-nothing-the-cluster-takes-so-a-served-listener-hears-created-again)
 
 What VanillaBP does keep a state for is the delivery, which is a different thing from the state of an

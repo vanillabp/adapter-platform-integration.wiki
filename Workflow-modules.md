@@ -337,6 +337,8 @@ The BPMN files of a workflow module are read from a *resources location*, which 
 
 The second row names two locations for one reason: a workflow module tested inside ITS OWN Maven module is the main artifact of that test, while its files sit where the packaged application needs them, below the module ID. Both are searched, the module's own location first, and the first one holding BPMN files wins, so a process is never deployed twice. It is the same rule the module's [configuration files](#configuration) follow.
 
+The main artifact is the JAR or directory your application class comes from, and the file `META-INF/workflow-module` has to be part of it. In Spring Boot it is recognised the same way under `mvn spring-boot:run`, with `java -jar` of the repackaged JAR, and with that JAR unpacked. In the repackaged JAR the classes sit below `BOOT-INF/classes/` while `META-INF/workflow-module` stays at the top, and both still count as one artifact. Quarkus decides it while the application is built, so a `fast-jar` and an `uber-jar` behave like `mvn quarkus:dev`.
+
 The location is adapter-specific on purpose: BPMN models usually carry BPMS-specific attributes, and keeping one directory per adapter is what makes a later [BPMS migration](BPMS-migration) (both BPMS running side by side) possible without touching the files. The adapter ID directory carries the ID, not the type: during a migration `processes/camunda7` and `processes/camunda8` (or `processes/old-bpms` and `processes/new-bpms`) sit next to each other.
 
 Deviating from the convention is a matter of one property, resolved in this order:
@@ -348,7 +350,7 @@ Deviating from the convention is a matter of one property, resolved in this orde
 
 The key belongs to the [four levels](Spring-Boot-integration#configure-the-adapters) an adapter setting can be written at, but only these two are read. VanillaBP finds the files before it knows which process or which task is in them, so a location written at a workflow or at a task could never be reached.
 
-If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the locations which were searched and the property to override them. A workflow module NONE of its adapters found files for is reported as an error, because nothing of that module can run and the failure would otherwise arrive much later, from the BPMS, as an unknown process.
+If a location contains no BPMN file, booting is not aborted (the module may deliver its BPMN later): a warning names the locations which were searched and the property to override them. A workflow module NONE of its adapters found files for is reported as an error, because nothing of that module can run and the failure would otherwise arrive much later, from the BPMS, as an unknown process. Where the convention chose the locations, that message also says whether the module was seen as the application's own artifact, so you know whether `classpath*:processes/<adapter-id>` was searched.
 
 ### Decision tables travel with the processes calling them
 

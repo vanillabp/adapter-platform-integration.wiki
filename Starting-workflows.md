@@ -16,7 +16,7 @@ This is the common case: your code builds the workflow aggregate, fills it with 
 ```java
 final var ride = new Ride();
 ride.setPickup(request.getPickup());
-processService.startWorkflow(ride);
+bpms.startWorkflow(ride);
 ```
 
 The aggregate carries the ID that identifies the workflow from then on, and `startWorkflowByMessage` does the same for a process whose start event waits for a message. Everything about this is your decision, including what the aggregate's ID is. VanillaBP passes that ID to the BPMS, which holds on to it: [how VanillaBP tells the two apart](#how-vanillabp-tells-the-two-apart) says where.

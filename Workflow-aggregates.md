@@ -551,7 +551,7 @@ The sync points above are the moments VanillaBP talks to the BPMS anyway. Betwee
 public void driverArrived(final String rideId) {
     final var ride = rides.findById(rideId).orElseThrow();
     ride.setDriverArrived(true);
-    processService.aggregateChanged(ride);
+    bpms.aggregateChanged(ride);
 }
 ```
 
@@ -560,7 +560,7 @@ Nothing about WHAT is pushed changes here - it is the same shared part of the ag
 The second overload picks the scope:
 
 ```java
-processService.aggregateChanged(ride, taskId);      // the scope THAT task runs in
+bpms.aggregateChanged(ride, taskId);      // the scope THAT task runs in
 ```
 
 The scope a task runs in is the process, an embedded subprocess, or the one iteration of a multi-instance embedded subprocess it belongs to. That is what multi-instance work needs, where every iteration has a scope of its own and a workflow-wide write would be a lost update between them. It is also what an event subprocess with a conditional start event listens on. The task id is the one reported to your `@TaskId` parameter.
@@ -688,7 +688,7 @@ public class ApprovalService {
         .findById(aggregateId)
         .orElseThrow();
     aggregate.setApprover(approver);
-    processService.completeTask(aggregate, "approval");
+    bpms.completeTask(aggregate, "approval");
 
   }
 

@@ -22,7 +22,7 @@ BPMN message events connect a workflow to the outside world. VanillaBP's API for
 public void paymentReceived(final String rideId, final PaymentDetails payment) {
     final var ride = rides.findById(rideId).orElseThrow();
     ride.setPayment(payment.amount());               // aggregate = source of truth
-    processService.correlateMessage(ride, "PaymentReceived");
+    bpms.correlateMessage(ride, "PaymentReceived");
 }
 ```
 
@@ -142,7 +142,7 @@ Correlating a message advances a workflow waiting for it. If all you want is tha
 A message is addressed to ONE workflow: VanillaBP locates the BPMS holding it and correlates there. A signal is a broadcast - every subscription in the workflow module's scope reacts, and processes with a signal start event are started by it. Consequently `sendSignal` takes no workflow aggregate [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#6-a-signal-is-a-broadcast-within-one-workflow-module):
 
 ```java
-processService.sendSignal("DriversStrikeStarted");
+bpms.sendSignal("DriversStrikeStarted");
 ```
 
 - **Its scope is the workflow module of the `ProcessService` you called.** A signal is a broadcast across PROCESSES, not across modules: a workflow module is a scope of its own, isolated by a tenant or by prefixed identifiers, and VanillaBP addresses exactly that scope - with the client and the tenant configured for the adapter, and with the module's prefix applied to the signal name where the module prefixes its identifiers. If you want a signal in several modules, send it through the `ProcessService` of each of them: which modules are meant is a business question, not one VanillaBP can answer for you.

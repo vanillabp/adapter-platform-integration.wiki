@@ -46,6 +46,8 @@ The aggregate the method returns names the workflow. The ID of a workflow is the
 
 The method may take a `BpmsStartTrigger` and process variables via `@TaskParam`, in any order, which is the binding a `@WorkflowTask` method has. The workflow aggregate is not among them, since it does not exist before this method runs. The method runs in the transaction VanillaBP opened for the start, and the aggregate is saved afterwards. Throwing means the workflow does not start: the aggregate is rolled back and your BPMS does with the failure what it does with any failing handler.
 
+Calling `aggregateChanged` inside the method for the aggregate it builds does nothing, so code which reports every change it makes may run here unchanged. Nobody can find the workflow while the method runs, and the values the aggregate shares reach the BPMS anyway when the start is done. An aggregate counts as being built while it has no ID yet or an ID your persistence does not know. Where the method returns an aggregate which exists already, a call for it works as it does everywhere else.
+
 Name the start event where a process has several of them and the aggregate differs per event:
 
 ```java

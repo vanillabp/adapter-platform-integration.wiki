@@ -372,43 +372,9 @@ Measured on PostgreSQL 16.15 on 2026-09-25 with a hundred blocked entries, one p
 thousand dispatched entries lay beside them or a million; with ten thousand blocked entries it took 20 ms. Repairing the blocked entries is what
 makes that go away, and it was the right thing to do anyway.
 
-Where the way back leads depends on the store serving that aggregate. On JPA it is a statement which sets the
-entry open and due again:
-
-```sql
-UPDATE VANILLABP_PHASE_TWO_OUTBOX
-   SET STATUS = 'OPEN', ATTEMPTS = 0, LEASED_BY = NULL, LEASED_UNTIL = NULL,
-       NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
- WHERE ID = '...';
-```
-
-On MongoDB the same three fields are set in the document of the collection `vanillabp-phase-two-outbox`:
-
-```javascript
-db.getCollection('vanillabp-phase-two-outbox').updateOne(
-    { _id: '...' },
-    { $set: { status: 'OPEN', attempts: 0, nextAttemptAt: new Date() },
-      $unset: { leasedBy: '', leasedUntil: '' } })
-```
-
-`attempts` has to go back to zero as well, since the dispatcher only picks up entries whose attempts are still
-below `block-after-attempts`, and the claim has to be cleared, since no poll takes an entry somebody is holding -
-a blocked entry usually holds none, but one whose node died in the middle of dispatching it does. Nothing tells
-the poller about your statement, so the entry goes out at the next
-wake-up, which is at most `poll-interval` away (see
-[how late an entry can be dispatched](#how-late-an-entry-can-be-dispatched)); restarting the node is the way to
-have it picked up at once.
-
-Reopening is where at-least-once gets real. An entry may be blocked because the BPMS answered too late rather than
-not at all, and then the reopened dispatch carries the operation there a second time. The idempotency key says
-nothing about that: it is about scheduling an operation once, not about whether it ever arrived. What carries the
-case is what carries it everywhere else. A workflow start probes the recorded BPMS and consumes its entry where
-the workflow is already there, and completing a task which is completed already is a warned no-op. A message
-correlation is the operation where a repetition can really do the work a second time, so an entry carrying one is
-the entry to read before you reopen it.
-
-Editing the store is the supported way today. A user interface which does this without a database client and
-without code of your own is planned.
+How to find a blocked entry, open it again or delete it, on JPA and on MongoDB, is on a page of its own:
+[Blocked outbox entries](Blocked-outbox-entries). The ERROR which reports a blocked entry links there too. That
+page also says what to check before you open an entry, because the operation may have a younger entry by then.
 
 ## What VanillaBP remembers about delivered tasks
 

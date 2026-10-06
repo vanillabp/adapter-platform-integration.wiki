@@ -11,12 +11,16 @@ asking shows up first is a cluster of application nodes, and the answer there is
 [shared election cache](Running-more-than-one-node#the-election-cache-is-per-node) rather than a different framework:
 one node writes the association when the workflow starts and every other node reads it.
 
-The models it deploys are BPMN. There is no DMN model type, so a decision table is not part of
-a workflow module and no annotation of the SPI addresses one. An application whose processes
-use decision tables deploys and calls them itself, next to VanillaBP rather than through it.
-How DMN would fit into a workflow module is not designed yet, so nothing here promises it.
+The models it deploys are BPMN, and the DMN decision tables their processes call. A `.dmn`
+file next to the BPMN files of a workflow module is deployed with them, in the same
+deployment. A module without an executable process deploys none of its decision tables,
+because a decision travels with the processes calling it.
+No annotation of the SPI addresses a decision: its result reaches your code as a process
+variable like any other.
+[Decision tables travel with the processes calling them](Workflow-modules#decision-tables-travel-with-the-processes-calling-them)
+says how.
 
-Authorization is not part of it either. VanillaBP authorizes nothing and publishes no
+Authorization is not part of it. VanillaBP authorizes nothing and publishes no
 endpoint of its own: `ProcessService` is a Java interface your code calls, its viewer
 methods only read, and who may complete a user task or look at the history of a workflow
 is decided where your application decides every other business operation. The one thing

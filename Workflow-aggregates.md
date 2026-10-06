@@ -498,7 +498,9 @@ The BPMS is then given a data structure along these lines:
 
 Saying what is shared is the first half. The second half is the TYPE of each shared value, and VanillaBP looks at it while your application starts.
 
-A value of the aggregate travels so that a model can decide on it, and the thing reading it is the expression language of the BPMS. Two types mean the same in every expression language: the plain `boolean` and a text. Those two travel. Everything else is declared first, and a workflow sharing an undeclared decimal, date, number or enum does not start.
+A value of the aggregate travels so that a model can decide on it, and the thing reading it is the expression language of the BPMS. Two types mean the same in every expression language: the plain `boolean` and a text. Those two travel. Everything else is declared first, and a workflow sharing an undeclared decimal, date, number, enum, collection or map does not start.
+
+What stops the start is the missing declaration, not the type. Every type can be declared, and once it is, the value travels. That includes a collection and a map: such a value travels as one value, and every expression language reads what is inside it in its own way, which is why a model looking inside it depends on its BPMS.
 
 The wrapper `Boolean` is not the plain `boolean`, and that is deliberate rather than pedantry. A `null` in a gateway condition means something different on every BPMS, and a value nobody computed must not carry a decision. The message says so where it hits you.
 
@@ -532,9 +534,9 @@ Writing `false` on its own would be the worst answer of all, because nobody can 
 
 #### The other direction
 
-A `@TaskParam` is read by your handler and by nobody else, so no expression language is involved and only the serialization decides. The rule is softer there on purpose: a `BigDecimal` is fine as long as an adapter says what its BPMS does with it.
+A `@TaskParam` is read by your handler and by nobody else, so no expression language is involved and only the serialization decides. The rules of this direction differ from the ones above on purpose: a `BigDecimal` is fine as long as an adapter says what its BPMS does with it.
 
-Such a parameter is named at startup in two cases. One is an adapter saying that its BPMS hands the type back as something else. The other is a declaration which names no type at all: `@TaskParam Object` gets a `BigDecimal` from Camunda 7 and a `Double` from Camunda 8, so it has to be declared and covered with tests.
+Such a parameter is named at startup in two cases. One is an adapter saying that its BPMS hands the type back as something else. The other is a declaration which names no type at all: `@TaskParam Object` gets a `BigDecimal` from Camunda 7 and a `Double` from Camunda 8, so it has to be declared and covered with tests. A collection and a `Map` are the same case one level down, because the serialization decides what their items become. So in this direction a collection is named although a `BigDecimal` is not, while on the way to the BPMS both need a declaration. In both directions the declaration is the way through.
 
 ```yaml
 vanillabp:

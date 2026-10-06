@@ -51,9 +51,10 @@ started before the row existed.
 
 That collision needs all three of these at once: a remote BPMS which reads from a lagging model, an operation
 inside its visibility window (Camunda 8: ten seconds by default), and a node which knows nothing about the
-workflow. An application whose steps are minutes and days apart never touches it. One which correlates a
-message right after starting a workflow, from a load balancer's next node, may touch it in the second before
-the start was dispatched.
+workflow. How quickly a workflow finishes does not decide it. What decides it is whether an operation reaches a
+node which did not start the workflow while that window is still open, and the more operations an application
+moves, the more often that happens. An application which correlates a message right after starting a workflow,
+from a load balancer's next node, may touch it in the second before the start was dispatched.
 
 **The way out is a cache the nodes share**, and it is also the answer where the walk itself becomes the
 bottleneck: one node writes the association when the workflow starts, every other node reads it, and the BPMS is

@@ -438,7 +438,7 @@ vanillabp:
 ```
 
 With that switch off, VanillaBP checks at startup that the tables of your relational database exist
-and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-two-tables-vanillabp-owns-come-from-one-schema-artifact) when
+and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-four-tables-vanillabp-owns-come-from-one-schema-artifact) when
 one is missing, naming the table, the property and the artifact to apply - instead of failing at the
 first workflow start, hours after the deployment.
 

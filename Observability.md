@@ -199,7 +199,7 @@ which versions of your processes the BPMS still holds and whether you still serv
 the ids in your configuration are the ids your persisted state was written for, and whether an
 upgrade from version 1 left tasks open that VanillaBP has no record of. Every one of those
 answers comes out of somewhere which grows: an engine's runtime table, a cluster's secondary
-storage, the three tables VanillaBP owns. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#19-a-start-asks-for-numbers-and-asks-as-many-questions-on-the-last-day-as-on-the-first)
+storage, the tables VanillaBP owns. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#19-a-start-asks-for-numbers-and-asks-as-many-questions-on-the-last-day-as-on-the-first)
 
 So the same promise as above holds one level up. A start asks for numbers, and it asks as many
 of them on its thousandth boot as on its first. `COUNT(*)` and `DISTINCT` are the database's

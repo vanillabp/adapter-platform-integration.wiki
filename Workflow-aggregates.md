@@ -4,7 +4,7 @@ expressions read its getters, and persist it the way your application persists e
 Everything below explains why it is built that way and what you can control about it.
 
 1. [What is an "Aggregate"?](#what-is-an-aggregate)<br>
-   The entity itself, with and without JPA, and what the aggregate root is.
+   The entity itself, with and without JPA, what the aggregate root is, and a second workflow on it.
 1. [Why is this concept used in VanillaBP?](#why-is-this-concept-used-in-vanillabp)<br>
    What a BPMS needs data for, and why one entity answers it for every BPMS.
 1. [Aggregate persistence](#aggregate-persistence)<br>
@@ -71,6 +71,16 @@ public class Order {
 ```
 
 The example defines its entities with JPA, but VanillaBP does not require it. Any Java class and any persistence technology will do; [aggregate persistence](#aggregate-persistence) says how.
+
+### A second workflow on the same aggregate
+
+An aggregate may outlive its workflow. Once that workflow has ended, you can call `startWorkflow` for
+the same aggregate again, and a second workflow runs on it. VanillaBP supports this, but we do not
+recommend it.
+
+If the same business id is processed twice, for example an order which is placed a second time, two
+aggregates are usually the better model. Each workflow then has its own data, its own history and its
+own tasks, and nothing the first workflow left behind can be read as part of the second one.
 
 ## Why is this concept used in VanillaBP?
 

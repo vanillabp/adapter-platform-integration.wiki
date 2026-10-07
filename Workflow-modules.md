@@ -447,7 +447,7 @@ Four settings end at the workflow and forbid what lies below it: `outfaded-versi
 
 The two settings of the delivery section which forbid what lies below them do so for reasons of their own. `vanillabp.delivery.retention` is read for the whole application: one cleanup per store deletes records by age across the whole table, and it asks for one period before it knows whose records it is about, so a period per workflow module would promise something no store could keep. `vanillabp.delivery.release-on-workflow-end` stops at the workflow module, because what it decides is a listener your BPMS attaches to a whole deployed process, and a process is deployed for its module rather than for one workflow or one task. Written lower, either of them ends the startup with a message naming every misplaced line and the key it belongs under.
 
-`implemented-externally`, which says that something else serves a task, knows all eight places: each of the four levels, with and without an adapter in the path. It belongs at the task, though. Written higher up it covers every task below it, so it is worth it only where nothing below has a method: [a task something else serves](Workflow-tasks#a-task-something-else-serves).
+`implemented-externally`, which says that something else serves a task, knows all eight places: each of the four levels, with and without an adapter in the path. Written above the task it covers only the tasks without a method, and a task with a method keeps it: [a task something else serves](Workflow-tasks#a-task-something-else-serves).
 
 Which levels a setting knows is therefore written where that setting itself is described, on this wiki or in [your adapter's wiki](BPMS-adapters). Read it there for each setting instead of counting on all four.
 

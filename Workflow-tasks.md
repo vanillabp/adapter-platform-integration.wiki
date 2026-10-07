@@ -645,9 +645,10 @@ vanillabp.workflow-modules.loan-approval.workflows.LoanApproval.tasks."io.camund
 
 Three more rules:
 
-- **A method and the line end the start.** The method would answer the task and so would whatever the line stands for. Remove one of them.
-- **A line no model needs is a warning.** Once the workflow module is deployed, VanillaBP holds every such line against the tasks of the models it deployed and names the ones which match nothing, so a list of names does not go out of date without anybody noticing. Versions your BPMS still holds are not asked, and neither are their user tasks: nobody can change those models any more.
-- **The line may name one adapter.** Two adapters of a [BPMS migration](BPMS-migration) may disagree about a task, because one BPMS has a connector for it and the other has not. Write the line below `adapters.<id>` of the task then. The key knows every level a setting may be written at, see [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at), but a line above the task covers every task below it, and a method below it then ends the start.
+- **A method and a line at the task end the start.** The method would answer the task and so would whatever the line stands for. Remove one of them.
+- **A line above the task covers only the tasks without a method.** Written for the workflow, the workflow module or the application, the line marks every task below it which has no method, and a task with a method keeps it without a word. One line for a workflow whose user tasks a task list works off is enough, and its service tasks keep their methods. A line at the task saying `false` takes a single task back out.
+- **A line no model needs is a warning.** Once the workflow module is deployed, VanillaBP holds every such line against the tasks of the models it deployed and names the ones which match nothing, so a list of names does not go out of date without anybody noticing. A line for a workflow or a workflow module which covers no task without a method is named as well. Versions your BPMS still holds are not asked, and neither are their user tasks: nobody can change those models any more.
+- **The line may name one adapter.** Two adapters of a [BPMS migration](BPMS-migration) may disagree about a task, because one BPMS has a connector for it and the other has not. Write the line below `adapters.<id>` of the task then. The key knows every level a setting may be written at, see [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at), and a line above the task covers the tasks without a method only.
 
 ### A process in the file which nothing serves
 

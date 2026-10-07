@@ -632,7 +632,7 @@ vanillabp:
               implemented-externally: true
 ```
 
-A task is named by its element id or by its task definition, and both work. Where both are written, the element id wins. The element id of a user task also covers every listener on it. A listener has to be named by its own task definition where only the listener is served elsewhere, since the element id would mark the user task as well.
+A task is named by its element id or by its task definition, and both work. Where both are written, the element id wins. The element id of a user task also covers every listener on it which no method serves, and a listener with a method keeps it. A listener has to be named by its own task definition where only the listener is served elsewhere, since the element id would mark the user task as well.
 
 The message which ends a start over a task nothing serves hands you the line to copy. A task definition with a dot or a colon in it, a Camunda 8 job type like `io.camunda:http-json:1` for example, cannot stand in a property key as it is. Spring Boot keeps such a key in brackets, Quarkus in quotes, and a colon needs a backslash in a `.properties` file on both. So the message writes such a line once per platform:
 

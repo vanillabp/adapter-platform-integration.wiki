@@ -364,6 +364,12 @@ operation again and the new attempt is an entry of its own. Whoever repairs the 
 a second row for the same operation - and the counter `vanillabp.outbox.discarded` no longer rises for this case,
 because there is nothing left to discard.
 
+**A blocked entry says why.** The column `LAST_FAILURE` (in the MongoDB collection the field `lastFailure`) holds
+the reason of the last attempt which did not get through: the class and the message of what the dispatch threw,
+and of its causes, in one line and cut to 1000 bytes. The stack trace stays in the log. Every attempt writes it,
+and an attempt which gets through empties it, so an entry which is still being repeated says why as well.
+[Blocked outbox entries](Blocked-outbox-entries) has the query which reads it.
+
 The payload of a blocked entry stays with it. The retention counts at the entry: it deletes a dispatched entry
 together with the bytes that entry named, and it never takes the bytes of an entry which is still waiting or
 blocked. An entry reopened weeks later therefore carries the state its caller planned it with. What is deleted by

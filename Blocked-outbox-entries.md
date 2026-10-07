@@ -5,7 +5,7 @@ does to the deduplication of the operation. Every ERROR which reports a blocked 
 1. [Why an entry is blocked](#why-an-entry-is-blocked)<br>
    The three causes, and the two ERROR lines one of them can leave behind.
 1. [Finding a blocked entry](#finding-a-blocked-entry)<br>
-   One query for the table, one for the MongoDB collection.
+   One query for the table, one for the MongoDB collection, both with the reason.
 1. [Opening it again](#opening-it-again)<br>
    The statement which makes the entry due again, and the one case where it needs a second column.
 1. [Deleting it](#deleting-it)<br>
@@ -35,6 +35,16 @@ operation, the workflow and the id of the entry, and it ends with a link to this
 up may write an ERROR of its own next to it. That one says what to check in the extension's terms. The outbox
 line says which row it is and has the stack trace. Read both.
 
+The entry keeps the reason as well, so you can still read it once the log is rotated. The column is
+`LAST_FAILURE`, on MongoDB the field `lastFailure`. It holds the class and the message of what the dispatch threw,
+and of its causes, in one line. The stack trace is not in it. The text is cut to 1000 bytes, and a cut text ends
+with `...`. For an entry which waited too long for its BPMS, the text starts with how long it waited and ends with
+the last answer of the adapter.
+
+Every attempt writes this field, not only the one which blocks the entry. An attempt which failed, or which the
+BPMS answered with "not yet", writes its reason. An attempt which got through empties the field. So an entry which
+is still being repeated tells you why as well.
+
 `vanillabp.outbox.blocked` counts blocked entries ([the metrics](Observability#the-metrics)). It is the number to
 alert on, because `vanillabp.outbox.pending` falls when an entry is blocked.
 
@@ -44,7 +54,7 @@ On a relational database (JPA on Spring Boot, JDBC on Quarkus):
 
 ```sql
 SELECT ID, OPERATION, WORKFLOW_MODULE_ID, BPMN_PROCESS_ID, AGGREGATE_ID, ADAPTER_ID,
-       IDEMPOTENCY_KEY, ATTEMPTS, CREATED_AT
+       IDEMPOTENCY_KEY, ATTEMPTS, CREATED_AT, LAST_FAILURE
   FROM VANILLABP_PHASE_TWO_OUTBOX
  WHERE STATUS = 'BLOCKED'
  ORDER BY CREATED_AT;
@@ -58,7 +68,8 @@ db.getCollection('vanillabp-phase-two-outbox')
   .sort({ createdAt: 1 })
 ```
 
-`ID` (`_id` on MongoDB) is the id the ERROR names. The names above are the defaults. Where you set
+`ID` (`_id` on MongoDB) is the id the ERROR names. `LAST_FAILURE` (`lastFailure`) is why the entry is blocked.
+The names above are the defaults. Where you set
 `vanillabp.outbox.jdbc.table` or `vanillabp.outbox.mongo.collection`, use your name.
 
 ## Opening it again
@@ -86,6 +97,9 @@ db.getCollection('vanillabp-phase-two-outbox').updateOne(
 usually holds none, but one whose node died while it dispatched the entry does. Nothing tells the poller about
 your statement, so the entry goes out at its next wake-up. That is at most `vanillabp.outbox.poll-interval`
 away. Restarting a node has it picked up at once.
+
+The statements leave `LAST_FAILURE` (`lastFailure`) as it is. The next attempt writes it: a new reason if it fails
+again, nothing if it gets through.
 
 An entry blocked because it waited too long for its BPMS needs one more column. The wait is counted from
 `CREATED_AT` (`createdAt`), and the statement above does not change it. If the BPMS still answers "not yet", the
@@ -149,6 +163,7 @@ default. A blocked entry older than that may have had a younger twin which is al
 
 An application which runs the store of `io.vanillabp:gruelbox-phase-two-outbox` keeps its entries in gruelbox'
 table `TXNO_OUTBOX`, with gruelbox' columns. The steps are the same in spirit and different in detail. That store
-frees the key of a blocked entry when the same operation is planned again, not at the moment of the block. Its
-README has the statements:
+frees the key of a blocked entry when the same operation is planned again, not at the moment of the block. It
+keeps no reason in the row either, so there the log is the only place which says why. Its README has the
+statements:
 [a blocked entry and the way back](https://github.com/vanillabp/gruelbox-phase-two-outbox#a-blocked-entry-and-the-way-back).

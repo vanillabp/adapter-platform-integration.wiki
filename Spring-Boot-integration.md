@@ -358,6 +358,13 @@ a dispatched entry releases it, so the application can plan that operation again
 its own. Whoever repairs the blocked row therefore has to expect a second row for the same operation - the counter
 `vanillabp.outbox.discarded` no longer rises for this case, because there is nothing left to discard.
 
+**A blocked entry says why.** On the stores VanillaBP owns, the column `LAST_FAILURE` (on MongoDB the field
+`lastFailure`) holds the reason of the last attempt which did not get through: the class and the message of what
+the dispatch threw, and of its causes, in one line and cut to 1000 bytes. The stack trace stays in the log. Every
+attempt writes it, and an attempt which gets through empties it, so an entry which is still being repeated says why
+as well. The gruelbox store keeps no reason. [Blocked outbox entries](Blocked-outbox-entries) has the query which
+reads it.
+
 The payload of a blocked entry stays with it. The retention counts at the entry: it deletes a dispatched entry
 together with the bytes that entry named, and it never takes the bytes of an entry which is still waiting or
 blocked. An entry reopened weeks later therefore carries the state its caller planned it with. What is deleted by

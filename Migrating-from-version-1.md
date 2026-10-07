@@ -462,6 +462,11 @@ Nothing to change in your code, but worth knowing before you go live.
   `vanillabp.workflow-modules.<module>.workflows.<process>.allow-full-sync-with-bpms: true`. The permission is not
   inherited, so it is written at every workflow it applies to
   (see [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)).
+- **A task somebody else serves can say so.** Version 1 ended the start for every task without a `@WorkflowTask`
+  method, a user task included, and version 2 does the same. New is the way out for a task you leave to a task
+  list or to another worker on purpose:
+  `vanillabp.workflow-modules.<module>.workflows.<process>.tasks.<element-id>.implemented-externally: true`
+  (see [Workflow tasks](Workflow-tasks#a-task-something-else-serves)).
 - **An application can learn that a workflow ended.** Version 1 offered nothing for it, so applications modelled a
   service task in front of every end event. `@WorkflowEnded` replaces that
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is

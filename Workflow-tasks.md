@@ -597,7 +597,7 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 ```
 
 - **Task definition by convention:** which BPMN attribute of a user task carries the task definition is BPMS-specific (typically the form reference), see [your adapter's wiki](BPMS-adapters).
-- **Optional:** a user task without a handler is fine. It is processed through forms or task lists (e.g. the VanillaBP Business Cockpit), and the wiring validation does not complain.
+- **A method or a line:** a user task needs a `@WorkflowTask` method like every other task, or the line which says that something else serves it, a form in a task list say (e.g. the VanillaBP Business Cockpit): [a task something else serves](#a-task-something-else-serves). Without either the start ends, as it did in version 1.
 - **Never completes on return:** business code completes the task with `processService.completeUserTask(aggregate, taskId)` or cancels it by BPMN error with `cancelUserTask(aggregate, taskId, errorCode)`. The rules are those of completing asynchronous tasks (transaction required, BPMS located by probing, `TaskNotFoundException`, idempotent no-op if already completed).
 - **Do not throw `TaskException` in notification handlers.** There is nothing to complete by BPMN error at creation or cancellation time, so use `cancelUserTask` instead.
 
@@ -611,9 +611,43 @@ One workflow aggregate has one `ProcessService`, so exactly one BPMN process is 
 
 Put the declaration on an abstract base class when several classes are meant to share it. Two subclasses of one base which names no `bpmnProcess` would each name their process after themselves, which is two processes for one aggregate, so name the `bpmnProcess` on the base where they are meant to serve one process. And a class inheriting the declaration has to be a bean of its own, since VanillaBP asks the container for an instance of exactly that class.
 
-On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). What gets validated are the processes a `@WorkflowService` class claims, and a process none of them claims is reported instead, see [below](#a-process-in-the-file-which-nothing-serves). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
+On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process) or is [marked as served by something else](#a-task-something-else-serves), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). What gets validated are the processes a `@WorkflowService` class claims, and a process none of them claims is reported instead, see [below](#a-process-in-the-file-which-nothing-serves). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
 
 The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS, so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
+
+### A task something else serves
+
+Every task of a process your application claims needs a `@WorkflowTask` method. A user task does, a listener does, and so does any other task your BPMS hands over. Sometimes that is not what you want: a person works a user task off in a task list and nothing in your code has anything to do with it, or a worker you run beside the application answers a job. Then you say so, and the start lets the task pass:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      workflows:
+        LoanApproval:
+          tasks:
+            Activity_ReviewByHand:          # the element id
+              implemented-externally: true
+            audit-log:                      # or the task definition
+              implemented-externally: true
+```
+
+A task is named by its element id or by its task definition, and both work. Where both are written, the element id wins. The element id of a user task also covers every listener on it. A listener has to be named by its own task definition where only the listener is served elsewhere, since the element id would mark the user task as well.
+
+The message which ends a start over a task nothing serves hands you the line to copy. A task definition with a dot or a colon in it, a Camunda 8 job type like `io.camunda:http-json:1` for example, cannot stand in a property key as it is. Spring Boot keeps such a key in brackets, Quarkus in quotes, and a colon needs a backslash in a `.properties` file on both. So the message writes such a line once per platform:
+
+```properties
+# Spring Boot
+vanillabp.workflow-modules.loan-approval.workflows.LoanApproval.tasks[io.camunda\:http-json\:1].implemented-externally=true
+# Quarkus
+vanillabp.workflow-modules.loan-approval.workflows.LoanApproval.tasks."io.camunda\:http-json\:1".implemented-externally=true
+```
+
+Three more rules:
+
+- **A method and the line end the start.** The method would answer the task and so would whatever the line stands for. Remove one of them.
+- **A line no model needs is a warning.** Once the workflow module is deployed, VanillaBP holds every such line against the tasks of the models it deployed and names the ones which match nothing, so a list of names does not go out of date without anybody noticing. Versions your BPMS still holds are not asked, and neither are their user tasks: nobody can change those models any more.
+- **The line may name one adapter.** Two adapters of a [BPMS migration](BPMS-migration) may disagree about a task, because one BPMS has a connector for it and the other has not. Write the line below `adapters.<id>` of the task then. The key knows every level a setting may be written at, see [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at), but a line above the task covers every task below it, and a method below it then ends the start.
 
 ### A process in the file which nothing serves
 

@@ -164,7 +164,7 @@ The index is what this depends on: a subclass in a sub-module without one is a s
 
 Knowing its bean set while building is what lets Quarkus be stricter than a warning here. Every class carrying `@WorkflowService` has to be satisfied by a bean of that type or of a subtype, and where none is, the build fails naming the class - a missing `@ApplicationScoped`, or a class the index reports without anything ever producing it. Nothing of that kind reaches a start, so a workflow service which does nothing is a case this platform does not have.
 
-Spring Boot cannot answer the same question while building, so it answers it while starting: the report about [a process in the file which nothing serves](Workflow-tasks#a-process-in-the-file-which-nothing-serves) names the class there. Both messages point at the same section, and the difference is only when you meet them.
+Spring Boot cannot answer the same question while building, so it answers it while starting: the refusal of [a process nobody claims](Workflow-tasks#a-process-somebody-else-serves) names the class there. Both messages point at the same section, and the difference is only when you meet them.
 
 ## Publishing a workflow module
 

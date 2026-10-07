@@ -467,6 +467,11 @@ Nothing to change in your code, but worth knowing before you go live.
   list or to another worker on purpose:
   `vanillabp.workflow-modules.<module>.workflows.<process>.tasks.<element-id>.implemented-externally: true`
   (see [Workflow tasks](Workflow-tasks#a-task-something-else-serves)).
+- **A process somebody else serves can say so.** Version 1 ended the start for every BPMN process no
+  `@WorkflowService` declared, a process which only sits in your file included, and version 2 does the same. New
+  is the way out: `vanillabp.workflow-modules.<module>.workflows.<process>.implemented-externally: true`. Such a
+  process is deployed with its file and VanillaBP leaves it alone
+  (see [Workflow tasks](Workflow-tasks#a-process-somebody-else-serves)).
 - **An application can learn that a workflow ended.** Version 1 offered nothing for it, so applications modelled a
   service task in front of every end event. `@WorkflowEnded` replaces that
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)); the old service task keeps working, so this is

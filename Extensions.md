@@ -67,6 +67,14 @@ specific one always wins. Two methods of yours naming the same element end the s
 application: which of them was meant cannot be guessed. The next section is the one case where two
 of them may stand there.
 
+An element of a called process belongs to that called process, not to the process at the top which
+your aggregate was started with. You declare the called process in `secondaryBpmnProcesses` of your
+workflow service, and your methods for its elements are found under its id. An extension passes that
+id with every question and every call, which is the id the BPMS reports for the element. Asked with
+the id of the process at the top, VanillaBP finds none of those methods. The process at the top
+counts in one place only: it names the workflow your aggregate is, see
+[Where a workflow is](#where-a-workflow-is).
+
 ## Methods for one version of your model
 
 An extension may let you name the versions of the BPMN process a method is for, the way

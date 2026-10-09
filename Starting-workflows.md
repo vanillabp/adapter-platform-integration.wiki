@@ -7,7 +7,7 @@ A workflow is started in one of two ways. Either your application starts it, or 
 1. [How VanillaBP tells the two apart](#how-vanillabp-tells-the-two-apart)<br>
    The name the BPMS holds, where each BPMS keeps it, and what happens when it holds a name VanillaBP did not give.
 1. [When a workflow ends](#when-a-workflow-ends)<br>
-   How your application learns that a workflow finished, and what each BPMS can report about it.
+   How your application learns that a workflow finished, why a called process does not count, and what each BPMS can report about it.
 
 ## Your application starts it
 
@@ -135,6 +135,14 @@ Nothing about it is mandatory, and **a model pays nothing where no method exists
 - **At-least-once.** A redelivered notification calls the method again, so make it idempotent - recording a status is.
 - **The transaction depends on the BPMS.** An embedded engine ends the workflow and calls your method in ONE transaction, so a failure rolls both back. A remote BPMS delivers the notification afterwards; a failure there means the BPMS retries the delivery, not the workflow.
 - **An aggregate you already deleted is not an error.** VanillaBP logs it and skips the notification.
+
+### A called process is part of the workflow
+
+A process you declare in `secondaryBpmnProcesses` and which a call activity starts runs on the workflow aggregate of the process which called it. It is a step of that workflow, not a workflow of its own. So its end does not call your `@WorkflowEnded` method, and neither does its cancelation by a boundary event on the call activity. Your method runs once, when the workflow at the top ends. The same holds for the start: the start of a called process builds no aggregate and never calls a `@WorkflowStartedByBpms` method. A called process with a timer, signal or conditional start event stops the start of your application, because nothing would build the aggregate of an instance such an event creates.
+
+The tasks of a called process still behave as before: they belong to the called process (see [Workflow tasks](Workflow-tasks)), and an open task the end of a called instance took away is still reported as canceled.
+
+One kind of secondary process keeps its own start and end: the id a renamed process left behind, with no model in your application any more. The workflows your BPMS still runs under that id were started under it, so for them that id is the process at the top.
 
 ### What each BPMS reports
 

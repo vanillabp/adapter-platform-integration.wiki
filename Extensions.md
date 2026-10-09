@@ -18,6 +18,8 @@ extension you will ever add.
    The one thing worth knowing before you let a handler write.
 1. [If you are building an extension: which BPMS holds this workflow](#if-you-are-building-an-extension-which-bpms-holds-this-workflow)<br>
    The question to ask before you talk to a BPMS, and what the answer carries.
+1. [If you are building an extension: which process variables your methods read](#if-you-are-building-an-extension-which-process-variables-your-methods-read)<br>
+   The names to ask a BPMS for which hands out only the variables you name.
 1. [If you are building an extension: what runs when](#if-you-are-building-an-extension-what-runs-when)<br>
    The order VanillaBP promises, the order it deliberately does not, and where the BPMS half is
    written down.
@@ -33,6 +35,9 @@ them while your application starts, and when the extension's event happens it lo
 aggregate, binds the parameters, calls your method and saves the aggregate, all in one transaction.
 Those are the steps a `@WorkflowTask` method goes through, which is why the two kinds of methods can
 stand next to each other in one class.
+
+Such a method may read a process variable with `@TaskParam`, where the extension allows it. The
+extension can ask VanillaBP which variables your methods read, so it fetches those and no others.
 
 A method is found only if it is public and only if it carries the annotation itself. An override
 which repeated no annotation is not found, and neither is a protected one. Both are named while your
@@ -198,6 +203,34 @@ start row, `workflowId` is empty and `subWorkflowId` is still there.
 An empty list means "VanillaBP knows of no open user task", not "there is none". It is empty for a
 task delivered before you upgraded, for a store which cannot be read and for a BPMN process this
 application does not serve. Look for a task the list does not have in another way.
+
+## If you are building an extension: which process variables your methods read
+
+Some BPMS hand out only the variables a subscriber named. A Camunda 8 job worker is one, and so is a
+subscription through the Process-Engine-API. If your contract allows `@TaskParam`
+(`CoreHandlerParameter.TASK_PARAM`), you have to name those variables before the first event arrives.
+Ask `ExtensionHandlers` for them:
+
+```java
+final var names = extensionHandlers.taskParameterNames(
+    UserTaskDetailsProvider.class,
+    workflowModuleId,
+    bpmnProcessId,
+    List.of(elementId, taskDefinition));
+```
+
+Pass the keys in the order you pass them to `HandlerCall`. VanillaBP walks them the way it walks them
+for an invocation, but for every version of the BPMN process at once. A method naming the first key
+for every version ends the walk. Otherwise the later keys count too, and in the end the method serving
+every element. The answer is the union of what those methods read, because the event has to carry
+what any of them reads. Where several methods split the versions of one key between them, the method
+serving every element counts although it may never run. So you may fetch one variable too many, but
+you never miss one.
+
+The answer is per workflow module and BPMN process, like the one VanillaBP's own adapters get for
+`@WorkflowTask` methods. It names exactly the `@TaskParam` parameters VanillaBP binds, sorted and
+each once. A parameter one of your own binders claims is not among them. Multi-instance values are not
+among them either.
 
 ## If you are building an extension: what runs when
 

@@ -70,10 +70,11 @@ of them may stand there.
 An element of a called process belongs to that called process, not to the process at the top which
 your aggregate was started with. You declare the called process in `secondaryBpmnProcesses` of your
 workflow service, and your methods for its elements are found under its id. An extension passes that
-id with every question and every call, which is the id the BPMS reports for the element. Asked with
-the id of the process at the top, VanillaBP finds none of those methods. The process at the top
-counts in one place only: it names the workflow your aggregate is, see
-[Where a workflow is](#where-a-workflow-is).
+id with every question and every call, which is the id the BPMS reports for the element. The id of
+the process at the top may find the same method, because your class serves every process it
+declares. But the version the event names belongs to the called process, and under the wrong id it
+is compared with the versions of the wrong process. The process at the top counts in one place only:
+it names the workflow your aggregate is, see [Where a workflow is](#where-a-workflow-is).
 
 ## Methods for one version of your model
 

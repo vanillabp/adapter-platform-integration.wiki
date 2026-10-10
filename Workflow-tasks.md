@@ -763,6 +763,33 @@ mistake VanillaBP reports when the application starts, naming both methods, and 
 a delivered task, the delivery fails with a message naming that version. The same attribute exists on
 [`@WorkflowStartedByBpms` and `@WorkflowEnded`](Starting-workflows) and means the same there.
 
+### The version your start deploys
+
+When your application starts, it deploys its model, and the BPMS gives that model a version. Every task of that
+model needs a method whose range covers this version. Where no method of a task covers it, the start ends:
+
+```
+Version '1' of BPMN process 'loan_approval' (workflow module 'loan-approval') is the version adapter 'camunda7'
+deployed during this start. Some of its tasks are served by NO @WorkflowTask method of this application in this
+version:
+  - task 'ServiceTask_AssessRisk' (task definition 'assessRisk'): method
+    'blueprint.workflowmodule.loanapproval.WorkflowTaskHandler#assessRiskAutomatically' (version '>1'), which does
+    not cover version '1'.
+Every workflow started on this version would stop at such a task with an incident. Do one of these:
+  - widen the version range of the method so it covers version '1', e.g. version = ">=1".
+  - add a @WorkflowTask method for version '1'.
+  - deploy the model the method serves.
+```
+
+Without this check the start would go on, and every workflow would stop at that task. The check that every task has
+a method runs before the deployment, when the version is not known yet. So the ranges are asked right after the
+deployment, against the version each adapter's BPMS reported.
+
+It is always the version this start deployed which counts, also during a rolling deployment where another node has
+deployed a newer model already. A task which somebody else serves (see
+[a task something else serves](#a-task-something-else-serves)) needs no method here either. A method which serves no
+version at all is a different finding and only a warning, see [the versions your BPMS still holds](#the-versions-your-bpms-still-holds).
+
 ### One class per generation of the model
 
 Where a change is big enough that a whole class of handlers belongs to the old model, say it once on the process

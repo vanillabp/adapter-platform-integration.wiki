@@ -557,7 +557,9 @@ Nothing to change in your code, but worth knowing before you go live.
   reports, and a boundary may also name a version tag of the model
   (see [Workflow tasks](Workflow-tasks#versions-of-a-process)). Two consequences for an application which already
   carries the attribute: methods whose ranges were meant to be disjoint really are disjoint now, so a version served
-  by none of them fails the delivery instead of running the first method; a BPMS which reports NO version reaches
+  by none of them fails the delivery instead of running the first method, except for a task of the model the boot
+  deploys: where none of its methods covers the version the BPMS gives that model, the boot ends
+  (see [Workflow tasks](Workflow-tasks#the-version-your-start-deploys)); a BPMS which reports NO version reaches
   methods without the attribute only, so a task whose every method names versions fails the delivery there; and two
   methods wired to one task with OVERLAPPING ranges fail the boot, where version 1 accepted them. Applications without the attribute see no
   change.

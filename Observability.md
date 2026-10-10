@@ -85,7 +85,13 @@ dispatches on,
 
 Where two applications use one BPMS and deploy a BPMN process of the same name, the BPMS may hand a task of one of them to the other. The application which gets it looks the workflow aggregate up in its own database, finds nothing, and refuses the delivery. `vanillabp.task.deliveries.unknown.workflow` counts those refusals, tagged by adapter, workflow module, BPMN process and task definition.
 
-Each refusal also reaches your BPMS as a failing task, which on Camunda 8 is an incident, and the message it carries explains the situation and names both readings of it: a workflow another application owns, or a workflow aggregate deleted here while its workflow was still running. Nothing in the code can tell the two apart, so nothing in the message claims to. What the counter adds is the shape over time. A single refusal may be a leftover instance from a test; a steady rate on one BPMN process is two applications taking each other's work, and the way out is to keep them apart, see [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided).
+Each refusal also reaches your BPMS as a failing task, which on Camunda 8 is an incident, and the message it carries explains the situation. There are two readings of it: a workflow another application owns, or a workflow aggregate deleted here while its workflow was still running. The delivery log keeps a row for the start of every workflow this application starts, and the message follows that row:
+
+- The row names this workflow. Then this application started it, and the message says the workflow aggregate was deleted.
+- There is no row. Then another application most likely owns the workflow, and the message says so first. A workflow which started before VanillaBP 2, or longer ago than `vanillabp.delivery.workflow-start-retention`, has no row either, so the message names the other reading as well.
+- Nothing can be read: there is no delivery log, the delivery names no workflow, or the row names another workflow. Then the message names both readings and claims neither.
+
+What the counter adds is the shape over time. A single refusal may be a leftover instance from a test; a steady rate on one BPMN process is two applications taking each other's work, and the way out is to keep them apart, see [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoided).
 
 No delivery record is written for a refusal. That record would sit in the application which wrongly got the task, while whoever investigates reads the records of the application which owns the workflow, so it would be missing exactly where somebody looks for it.
 

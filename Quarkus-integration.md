@@ -353,8 +353,8 @@ waited.
 longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The adapter knows when its
 BPMS can answer, and asking earlier than that only asks in vain. So
 the same adapter answers the same way whichever store you chose, here and on Spring Boot, which is what lets an
-adapter's documentation name a number at all. What a store adds on top is the poll it takes to pick a due entry
-up, at most `poll-interval`.
+adapter's documentation name a number at all. A store adds no wait of its own on top: its poller sleeps until the
+earliest entry is due, and it learns the new due time when the attempt ends. `poll-interval` only caps that sleep.
 
 A blocked entry stays in the store, and the retention never touches it: that one deletes entries which are DONE.
 The reason is that the operation still has to happen, so an entry deleted unfinished is a workflow which quietly

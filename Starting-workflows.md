@@ -142,6 +142,8 @@ A process you declare in `secondaryBpmnProcesses` and which a call activity star
 
 The tasks of a called process still behave as before: they belong to the called process (see [Workflow tasks](Workflow-tasks)), and an open task the end of a called instance took away is still reported as canceled.
 
+A process is either a workflow of its own or a step of one workflow, never both. So classes of two workflow aggregates must not declare the same process, and the start stops if they do. [Workflow tasks](Workflow-tasks#a-process-belongs-to-one-workflow-aggregate) says how to decide, and what a call activity of a workflow of its own means.
+
 One kind of secondary process keeps its own start and end: the id a renamed process left behind, with no model in your application any more. The workflows your BPMS still runs under that id were started under it, so for them that id is the process at the top.
 
 ### What each BPMS reports

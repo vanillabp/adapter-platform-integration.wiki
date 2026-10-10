@@ -26,7 +26,8 @@ public void processPayment(final Ride ride) {
 1. [User tasks](#user-tasks)<br>
    What is different about a task a person completes.
 1. [Wiring validation at startup](#wiring-validation-at-startup)<br>
-   What the boot checks between your BPMN and your methods, and what it says when it does not match.
+   What the boot checks between your BPMN and your methods, why a process belongs to one workflow aggregate,
+   and what the boot says when something does not match.
 1. [A handler method VanillaBP does not see](#a-handler-method-vanillabp-does-not-see)<br>
    Two ways of writing one which is right there in your source and never runs.
 1. [BPMS specifics](#bpms-specifics)<br>
@@ -605,7 +606,7 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 
 A process called by a call activity on the same workflow aggregate continues the same business case, so it reaches the same aggregate - VanillaBP makes sure of that on every BPMS, whatever the engine does on its own (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)). A called process with an aggregate of ITS own is a different story: it gets its own identity, which is the "reuse" case of the SPI documentation.
 
-One workflow aggregate has one `ProcessService`, so exactly one BPMN process is the one `startWorkflow` starts: the `bpmnProcess` of its workflow service. Further processes working on the same aggregate (the classic case is a process called by a call activity) belong into `secondaryBpmnProcesses` of that class, and their handlers may live in classes of their own as long as those declare the same `bpmnProcess`. Two classes of one aggregate declaring DIFFERENT processes are reported while the application starts (Quarkus: while it is built) rather than decided by the order classes were found in.
+One workflow aggregate has one `ProcessService`, so exactly one BPMN process is the one `startWorkflow` starts: the `bpmnProcess` of its workflow service. Further processes working on the same aggregate (the classic case is a process called by a call activity) belong into `secondaryBpmnProcesses` of that class, and their handlers may live in classes of their own as long as those declare the same `bpmnProcess`. Two classes of one aggregate declaring DIFFERENT processes are reported while the application starts (Quarkus: while it is built) rather than decided by the order classes were found in. The same holds for one process declared by classes of two aggregates, see [a process belongs to one workflow aggregate](#a-process-belongs-to-one-workflow-aggregate).
 
 A task of a called process belongs to the called process, not to the process at the top which the aggregate was started with. VanillaBP finds its `@WorkflowTask` method under the id of the called process. A `version` on the method is matched against the versions of the called process too, and a `version` on the `@BpmnProcess` in `secondaryBpmnProcesses` is the range the method inherits there.
 
@@ -616,6 +617,20 @@ Put the declaration on an abstract base class when several classes are meant to 
 On every start VanillaBP validates both directions: every executable BPMN task has a matching `@WorkflowTask` method (per BPMN process) or is [marked as served by something else](#a-task-something-else-serves), and every method matches a task of at least one BPMN process of its workflow module (a class may serve several processes via `secondaryBpmnProcesses`). Defects abort the start with a message naming the task, the process, the workflow module and the fix (e.g. the exact annotation to add). What gets validated are the processes a `@WorkflowService` class claims. A process none of them claims ends the start unless you mark it as somebody else's, see [below](#a-process-somebody-else-serves). For non-first-priority adapters the `deployment-failure: warn` policy applies (see the platform integration pages).
 
 The start also fails when a task has to stay open but is modelled in a way that completes it as soon as your method returns. Which modelling that is depends on the BPMS, so the message names the attribute to change and your [adapter's wiki](BPMS-adapters) describes the convention. Learning this while the application starts is the point: a task which cannot stay open would otherwise show up as an incident on a live workflow.
+
+### A process belongs to one workflow aggregate
+
+Within one workflow module, a BPMN process belongs to exactly one workflow aggregate. Classes of different aggregates must not declare the same process, neither as `bpmnProcess` nor in `secondaryBpmnProcesses`. If they do, the start stops (Quarkus: the build stops). The message names both classes, both aggregates and how each of them declares the process.
+
+The reason is the order of the classes. If both were allowed, the class found first would decide which aggregate the tasks of the process load, and whether the process is a workflow of its own or a step of another one. A step has no start and no end of its own (see [Starting workflows](Starting-workflows#a-called-process-is-part-of-the-workflow)), so this order would decide whether your `@WorkflowEnded` method runs. Version 1 logged a warning here and kept the class it found first.
+
+So decide what the process is:
+
+- **A workflow of its own.** Only classes of its own aggregate declare it. Remove it from `secondaryBpmnProcesses` of the other class. A call activity in the other workflow may still call it. But then the call is a matter of your BPMS: the data the called workflow gets are set up by the mappings of the call activity in your BPMS, not by VanillaBP. Two separate workflows are usually better started and synchronised by messages (see [Message correlation](Message-correlation)). Then the contract between them lives in your business code and not in the BPMN.
+- **A step of another workflow.** Only the class of that workflow lists it in `secondaryBpmnProcesses`. No class of another aggregate declares it.
+- **A step of two workflows.** That is not possible, since a step works on the aggregate of its workflow. Give the second workflow a copy of the process with a BPMN process id of its own, or make the process a workflow of its own.
+
+Classes of one aggregate may still share a process. Their handlers are merged. The same id in another workflow module is another process. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#125-a-bpmn-process-belongs-to-exactly-one-workflow-aggregate)
 
 ### A task something else serves
 

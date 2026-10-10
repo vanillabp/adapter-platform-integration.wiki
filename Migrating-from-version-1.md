@@ -388,6 +388,16 @@ into its `secondaryBpmnProcesses`. Handlers may still live in separate classes a
 same `bpmnProcess`. Version 2 says so while starting (Quarkus: while building) instead of picking one of the
 processes by the order classes were found in.
 
+A BPMN process also belongs to exactly one workflow aggregate. Where two classes of different aggregates named the
+same `bpmnProcess`, version 1 logged a warning and kept the class it found first. Version 2 stops the start
+(Quarkus: the build), and so it does where one of the classes lists the process in `secondaryBpmnProcesses`. The
+message names both classes and both aggregates. Decide what the process is. If it is a workflow of its own, only
+classes of its aggregate declare it. A call activity may still call it, and then the mappings of the call activity
+in your BPMS set up the data the called workflow gets. Two workflows are usually better started and synchronised
+by messages. If it is a step of another workflow, only the class of that workflow lists it in
+`secondaryBpmnProcesses`. See
+[Workflow tasks](Workflow-tasks#a-process-belongs-to-one-workflow-aggregate).
+
 ### Remove `@Transactional` from workflow services
 
 Version 1 asked you to write `@Transactional(noRollbackFor = TaskException.class)` on workflow services. VanillaBP 2

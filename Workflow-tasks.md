@@ -788,7 +788,7 @@ deployment, against the version each adapter's BPMS reported.
 It is always the version this start deployed which counts, also during a rolling deployment where another node has
 deployed a newer model already. A task which somebody else serves (see
 [a task something else serves](#a-task-something-else-serves)) needs no method here either. A method which serves no
-version at all is a different finding and only a warning, see [the versions your BPMS still holds](#the-versions-your-bpms-still-holds).
+version at all is a different finding and only a warning, see [the versions your BPMS still holds](#the-versions-your-bpms-still-holds). [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#126-the-version-a-start-deployed-needs-a-method-for-every-one-of-its-tasks)
 
 ### One class per generation of the model
 

@@ -10,7 +10,8 @@ Everything below explains why it is built that way and what you can control abou
 1. [Aggregate persistence](#aggregate-persistence)<br>
    What is served out of the box, how to serve a storage of your own, and whose transaction the work runs in.
 1. [Decoupling BPMN from the data model](#decoupling-bpmn-from-the-data-model)<br>
-   Intention-revealing getters, and the change of a data model they survive.
+   Intention-revealing getters, the change of a data model they survive, and what the start says
+   about an expression which does more than name one.
 1. [The data objects the aggregate replaced](#the-data-objects-the-aggregate-replaced)<br>
    What becomes of a BPMN data object here, and where the data store of the specification is.
 1. [Fine-grained control over attributes synchronized to the BPMS](#fine-grained-control-over-attributes-synchronized-to-the-bpms)<br>
@@ -303,6 +304,8 @@ public class Order {
 }
 ```
 
+`${orderItems[1].shippedAsNormalItem}` walks a path, and [the start names it](#what-the-start-says-about-your-expressions) like any other path. The message also says that a path into one item of a multi-instance subprocess is the one exception this page names. Where your BPMS needs such a path, keep it. The item behind it is still a DTO with intention-revealing getters, so your domain model can change below it.
+
 This keeps the BPMN expressions stable and intention-revealing, and it keeps the workflow from depending on the details of your domain model.
 
 Sections of a larger process need the same care. A section drawn as an embedded subprocess or as a call activity usually keeps its findings in an object of its own on the aggregate, and that object is `null` until the section runs, for good in a workflow which skips the section. **Never let an expression read a path into such an object.** `${creditCheck.acceptable}` cannot be resolved for a workflow which never did a credit check, and VanillaBP stops that workflow naming the path and the part of it which is empty, rather than handing your model a `false` nobody computed. Ask the aggregate instead:
@@ -321,6 +324,69 @@ public class Order {
 Whether a section ran is a fact about the workflow, so the model may ask about it, and `isCreditChecked()` is where it gets its answer. Inside the section its own model may read the section's findings, because there the object exists. If a value really has to be there before its section ran, declare a substitute for that path in the configuration of the workflow, so it is stated rather than guessed. The blueprint `bpmn-process-sections` ([Spring Boot](https://github.com/vanillabp-blueprints/bpmn-process-sections-springboot), [Quarkus](https://github.com/vanillabp-blueprints/bpmn-process-sections-quarkus)) runs a process with two sections and shows both the getters and the case that goes wrong.
 
 One thing measured while that blueprint was built, because a reader will hit it: an existence getter cannot be read by a gateway sitting directly behind a **call activity**. What a called process shares stays in the child instance, so the calling process still sees the old value when the call activity returns. Put a task of the calling process in between, or draw the optional section as an embedded subprocess, which writes the variables of the instance around it.
+
+### What the start says about your expressions
+
+Since VanillaBP 2.0 the start reads the expressions of your BPMN models. It names every expression
+which does more than name one variable, and the message points back to this page. Each expression is
+sorted by what it does:
+
+| The expression     | Example                                                             | What the start says      |
+|--------------------|---------------------------------------------------------------------|--------------------------|
+| names one variable | `${shippedAsNormalItem}`                                            | nothing                  |
+| walks a path       | `${order.shipping.express}`, `${orderItems[1].shippedAsNormalItem}` | a warning                |
+| calls something    | `${count(items) > 3}`, `${order.getShipping().isExpress()}`         | a warning                |
+| computes           | `${not bigItem}`, `${amount > 1000}`                                | a notice, logged at INFO |
+
+A path or a call is a warning, because it binds the model to the shape of your Java objects. Rename an
+attribute and a model nobody touched stops working. A computation is only a notice. It leaves your
+data model alone, but it binds the expression language of the BPMS, and the word for "not" differs
+from one BPMS to the next. The way out is the same in both cases: a getter on the aggregate, and one
+name in the model.
+
+The `${not bigItem}` of the shipping story above is such a computation. That is why the example
+has two getters. With only `isShippedAsNormalItem()` the other path of
+the gateway would read `${not shippedAsNormalItem}`, and that is a computation again.
+`isShippedAsBigItem()` answers the second question in Java, where a test reaches it.
+
+The start writes one message per BPMN process and level. It lists each expression with its element
+and the place in that element. It also counts how many expressions of the process already name just
+a variable, so you see how far the model is. A process which does everything right gets no message
+at all. The messages stand under `BPMN MODELS` in
+[what a start says about itself](Observability#what-a-start-says-about-itself).
+
+Neither message stops a start or a deployment. An existing model deploys as it did, and no model has
+to be rewritten. A check which reads expressions can also misread one, and a wrong refusal of a
+working model would be worse than a wrong warning.
+
+Some things are not named at all:
+
+- An expression which the BPMS resolves for itself, such as a wired task, a delegate class or a form
+  key. Those are not reads of your data, and no getter can replace them.
+- A BPMN process which no `@WorkflowService` class claims. It only shares a file with a process this
+  application serves, and nobody here can change it.
+- The models of an adapter which does not read its expressions yet. The Camunda 7 and the Camunda 8
+  adapter read them, the Process-Engine-API adapter does not yet.
+
+This is not the check of [a path which does not resolve](#a-path-which-does-not-resolve). That check
+stops the start, because a declared path leads nowhere. This one only tells you what a path will cost
+you later. Both may speak about the same expression.
+
+Where the expressions of a process are meant as they are, say so once and the messages are gone. The
+message hands you the line for its workflow:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      workflows:
+        LoanApproval:
+          accept-expressions-in-the-model: true
+```
+
+The same key is read at the workflow module and at the application as well, and the most specific
+level wins. [The levels of this setting](Workflow-modules#the-levels-a-setting-is-written-at) shows
+all three.
 
 ## The data objects the aggregate replaced
 

@@ -445,6 +445,26 @@ Four settings end at the workflow and forbid what lies below it: `outfaded-versi
 
 `allow-full-sync-with-bpms` forbids the other way round. The permission to share a whole [workflow aggregate](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms) with the BPMS belongs at the workflow, and the same line at a workflow module, in an adapter section or at the application ends the startup. Taken from above it would cover the workflow somebody adds to that module next week, and that is the workflow nobody looked at.
 
+`accept-expressions-in-the-model` is the opposite case. It says that somebody looked at the expressions of a model and meant them, so the start stops [naming them](Workflow-aggregates#what-the-start-says-about-your-expressions). It lets nothing leave the application and changes no behavior. A team may therefore decide it for the whole application as easily as for one process. It is read at three levels without an adapter in the path, and the most specific one wins:
+
+1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.accept-expressions-in-the-model`
+1. `vanillabp.workflow-modules.<module>.accept-expressions-in-the-model`
+1. `vanillabp.accept-expressions-in-the-model`
+
+Accepted for a whole workflow module, but still named for the one process you want to clean up:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      accept-expressions-in-the-model: true
+      workflows:
+        LoanApproval:
+          accept-expressions-in-the-model: false
+```
+
+Nothing is accepted where no level says anything.
+
 The two settings of the delivery section which forbid what lies below them do so for reasons of their own. `vanillabp.delivery.retention` is read for the whole application: one cleanup per store deletes records by age across the whole table, and it asks for one period before it knows whose records it is about, so a period per workflow module would promise something no store could keep. `vanillabp.delivery.release-on-workflow-end` stops at the workflow module, because what it decides is a listener your BPMS attaches to a whole deployed process, and a process is deployed for its module rather than for one workflow or one task. Written lower, either of them ends the startup with a message naming every misplaced line and the key it belongs under.
 
 `implemented-externally`, which says that something else serves a task, knows all eight places: each of the four levels, with and without an adapter in the path. Written above the task it covers only the tasks without a method, and a task with a method keeps it: [a task something else serves](Workflow-tasks#a-task-something-else-serves).

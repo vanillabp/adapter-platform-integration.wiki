@@ -530,6 +530,15 @@ Nothing to change in your code, but worth knowing before you go live.
 - **Configuration defects fail at startup, not at runtime**, and the messages name the property keys to add. An
   application whose adapter section is missing still boots and tells you what to write; a genuinely inconsistent
   section fails the boot.
+- **The start names the expressions in your models.** Version 1 read none of them. Version 2 warns per BPMN
+  process about an expression which walks a path (`${order.shipping.express}`) or calls something
+  (`${count(order.items) > 3}`), because a rename in Java breaks it. An expression which only computes
+  (`${not bigItem}`) gets a notice. An expression which names one variable, as
+  [Workflow aggregates](Workflow-aggregates#decoupling-bpmn-from-the-data-model) has always recommended, is not
+  named. Nothing stops the start and no model has to change. Where a process is meant as it is, write
+  `vanillabp.workflow-modules.<module>.workflows.<process>.accept-expressions-in-the-model: true`. The same key at
+  the workflow module or at `vanillabp` covers everything below it
+  (see [What the start says about your expressions](Workflow-aggregates#what-the-start-says-about-your-expressions)).
 - **Process definition ids of the viewer API are namespaced** `<adapter id>#<BPMS specific id>` and opaque: pass
   them back unchanged, never parse or compose them. See [Viewing workflows](Viewing-workflows).
 - **`version` does what version 1 only documented.** The attribute of `@WorkflowTask` (and now of

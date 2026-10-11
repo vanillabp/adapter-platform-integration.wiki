@@ -1,7 +1,7 @@
-Compensation undoes work a workflow already finished. A booking which was made is cancelled again, a
-payment which went through is refunded. BPMN draws that as a handler activity next to the activity it
-undoes, and the model decides when the handler runs. VanillaBP adds nothing to it: the handler is an
-ordinary [workflow task](Workflow-tasks), and there is no API of ours to call for it.
+Compensation undoes work which a workflow already finished. A booking which was made is cancelled
+again. A payment which went through is refunded. BPMN draws this as a handler activity next to the
+activity it undoes, and the model decides when the handler runs. VanillaBP adds nothing to it. The
+handler is an ordinary [workflow task](Workflow-tasks), and VanillaBP has no API for you to call.
 
 1. [A compensation handler is an ordinary workflow task](#a-compensation-handler-is-an-ordinary-workflow-task)<br>
    What the deployment does with it, and what your application owes it.
@@ -14,12 +14,12 @@ ordinary [workflow task](Workflow-tasks), and there is no API of ours to call fo
 
 ## A compensation handler is an ordinary workflow task
 
-A compensation handler in the model is an activity like any other, marked as one which compensates and
-attached to a compensation boundary event. Every adapter reads it as the service task it is: the
-deployment collects it with the other tasks of the process, the
+In the model, a compensation handler is an activity like any other. It is marked as an activity
+which compensates, and it is attached to a compensation boundary event. Every adapter reads it as
+the service task it is. The deployment collects it with the other tasks of the process. The
 [wiring validation](Workflow-tasks#wiring-validation-at-startup) asks for a `@WorkflowTask` method for
-it, and that method runs under the [execution contract](Workflow-tasks#the-execution-contract) every
-other handler runs under.
+it. And that method runs under the same [execution contract](Workflow-tasks#the-execution-contract)
+as every other handler.
 
 ```java
 @WorkflowTask
@@ -28,58 +28,62 @@ public void cancelBooking(final Ride ride) {
 }
 ```
 
-Nothing in that method says it compensates. The model says it, and the method is wired by the same
-convention as the rest. The other side of it is that a model which draws a compensation handler and an
-application which has no method for it do not start together, the same way as for any task nobody
-serves.
+Nothing in this method says that it compensates. The model says it, and the method is wired by the
+same convention as the rest. This also means: if a model draws a compensation handler and the
+application has no method for it, they do not start together. It is the same for any task which no
+method serves.
 
-A handler which throws behaves as every handler does: `TaskException` completes the activity with a BPMN
-error, and anything else rolls the transaction back and leaves the retry to the BPMS. Where the BPMS is
-a remote one, a repeated delivery is answered from the
-[delivery record](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again) rather than run
-twice.
+A handler which throws behaves like every handler. `TaskException` completes the activity with a
+BPMN error. Anything else rolls the transaction back, and the BPMS (business process management
+system) retries. If the BPMS is a remote one, a repeated delivery is answered from the
+[delivery record](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again). The handler
+does not run twice.
 
 ## What the handler is given
 
-The workflow aggregate, loaded by its id at the moment the handler is delivered. That is the state the
-workflow has reached by then, not the state it had when the compensated activity finished.
+The handler gets the workflow aggregate, loaded by its id at the moment the handler is delivered.
+This is the state the workflow has reached by then. It is not the state it had when the compensated
+activity finished.
 
-BPMN sees this differently. The specification takes a snapshot of the activity's data when the activity
-completes and hands that snapshot to the handler. VanillaBP has no snapshot, because it has no process
-data to take one of: the aggregate is your application's, and your application decides what stays in it.
-Where the undoing needs a value the original activity worked with, keep that value in the aggregate. A
-booking number written down when the booking was made is what cancels it later.
+BPMN sees this differently. The specification takes a snapshot of the activity's data when the
+activity completes, and hands that snapshot to the handler. VanillaBP has no snapshot, because it
+has no process data to take one of. The aggregate belongs to your application, and your application
+decides what stays in it. If the undoing needs a value the original activity worked with, keep that
+value in the aggregate. For example, write down the booking number when the booking is made. Later
+that number cancels it.
 
 ## The order is the engine's answer
 
-The specification is precise here. Default compensation runs the handlers in the reverse order of the
-activities which produced them, and it spells out what reverse means for a sequence flow and for the
-instances of a multi-instance activity.
+The specification is precise here. Default compensation runs the handlers in the reverse order of
+the activities which produced them. It also says exactly what reverse means for a sequence flow and
+for the instances of a multi-instance activity.
 
-VanillaBP promises none of that. The order is what the engine underneath does, the engines differ, and a
-promise we cannot keep on every BPMS is not one we make. Two consequences are worth knowing before you
-model a long chain of compensations. The handlers may run at the same time rather than one after the
-other, which makes them [two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate).
-And an undoing which only works in one order has to be drawn in that order, rather than left to a single
-throw event which compensates everything at once. Which of this your BPMS does is on its adapter's *Deviations* page, and the
+VanillaBP promises none of this. The order is whatever the engine underneath does, and the engines
+differ. We do not make a promise we cannot keep on every BPMS. Know two consequences before you
+model a long chain of compensations. First, the handlers may run at the same time and not one after
+the other. This makes them [two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate).
+Second, if an undoing only works in one order, draw it in that order. Do not leave it to a single
+throw event which compensates everything at once. Your BPMS's adapter has a *Deviations* page which
+says what your BPMS does. The
 [Camunda 8 one](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
 says what was measured against a cluster.
 
-You do not have to find that out in production. A throw event which starts more than one handler leaves the
-workflow with a token per handler, and where the workflow aggregate of that process has no version attribute
-the [startup report](Workflow-aggregates#what-vanillabp-does) names the process, the throw event and the
-handlers it starts, next to the ways out it offers for a parallel gateway. A throw event which undoes a single
-activity is not named, because the workflow holds one token then. Camunda 7 is named all the same although it
-starts the handlers one after the other: a handler which waits, a user task among them, keeps its token while
-the next handler is started, and two such handlers are completed by your application in two transactions which
+You do not have to find this out in production. A throw event which starts more than one handler
+leaves the workflow with one token per handler. If the workflow aggregate of that process has no
+version attribute, the [startup report](Workflow-aggregates#what-vanillabp-does) names the process,
+the throw event and the handlers it starts. Next to them it lists the same ways out as for a
+parallel gateway. A throw event which undoes a single activity is not named, because then the
+workflow holds one token. Camunda 7 is named anyway, although it starts the handlers one after the
+other. The reason: a handler which waits, for example a user task, keeps its token while the next
+handler starts. Your application then completes two such handlers in two transactions, and these
 may overlap.
 
 ## What VanillaBP does not bring
 
-There is no call on `ProcessService` which triggers a compensation. It starts where the model starts it,
-at a compensation throw event, and your application takes part in it by serving the handler.
+`ProcessService` has no call which triggers a compensation. A compensation starts where the model
+starts it, at a compensation throw event. Your application takes part by serving the handler.
 
-There is also no check at startup which holds a model with compensation against the BPMS you chose. The
-constructs a BPMS cannot run are refused by the BPMS, and what it runs differently from another one is
-on its *Deviations* page. That page is worth reading before you rely on compensation, because this is
-the path a workflow takes on a bad day, and a bad day is a poor moment to find out.
+There is also no startup check which compares a model with compensation against the BPMS you chose.
+The BPMS itself refuses the constructs it cannot run. What it runs differently from other engines is
+on its *Deviations* page. Read that page before you rely on compensation. Compensation is the path a
+workflow takes on a bad day, and a bad day is a poor moment to find out.

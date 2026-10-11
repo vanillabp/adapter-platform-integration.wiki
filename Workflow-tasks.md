@@ -770,16 +770,31 @@ model needs a method whose range covers this version. Where no method of a task 
 
 ```
 Version '1' of BPMN process 'loan_approval' (workflow module 'loan-approval') is the version adapter 'camunda7'
-deployed during this start. Some of its tasks are served by NO @WorkflowTask method of this application in this
-version:
+deployed during this start. Some of its elements are served by NO method of this application in this version:
   - task 'ServiceTask_AssessRisk' (task definition 'assessRisk'): method
     'blueprint.workflowmodule.loanapproval.WorkflowTaskHandler#assessRiskAutomatically' (version '>1'), which does
     not cover version '1'.
-Every workflow started on this version would stop at such a task with an incident. Do one of these:
+Every workflow started on this version would stop at such a task with an incident.
+Do one of these:
   - widen the version range of the method so it covers version '1', e.g. version = ">=1".
-  - add a @WorkflowTask method for version '1'.
+  - add a method with the same annotation for version '1'.
   - deploy the model the method serves.
 ```
+
+An extension can ask for the same check for its own annotation, for example for a details provider of the Business
+Cockpit. Then the message also lists an element of that extension, with the annotation, the method, the extension and
+the range, and one more sentence says what the gap means for the extension:
+
+```
+  - element 'Activity_Review' (also matched by 'reviewForm'): @UserTaskDetailsProvider method
+    'blueprint.LoanApprovalDetails#review' of extension 'business-cockpit' (version '>1'), which does not cover
+    version '1'.
+For @UserTaskDetailsProvider of extension 'business-cockpit': It finds no method to call for such an element and goes
+on without one.
+```
+
+The fix is the same as for a task. An element which no method of the extension serves at all is not part of the
+check.
 
 Without this check the start would go on, and every workflow would stop at that task. The check that every task has
 a method runs before the deployment, when the version is not known yet. So the ranges are asked right after the

@@ -39,8 +39,8 @@ your commit the dispatch asks again, for as long as
 nothing about the workflow has no reason to be patient. It asks, and the BPMS answers honestly that it does not
 know the workflow yet. Your call then raises `WorkflowNotFoundException` and does not wait.
 
-For correlating a message and for `aggregateChanged`, a second note makes this rare. Once the BPMS created the
-workflow, VanillaBP writes a row about that start into the
+For correlating a message, for `aggregateChanged` and for a read of the [viewer API](Viewing-workflows), a second
+note makes this rare. Once the BPMS created the workflow, VanillaBP writes a row about that start into the
 [log of processed deliveries](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again), in your
 database. Every node reads that row, a restarted node too. It says the same thing the cache would: this BPMS
 started the workflow. So a node with an empty cache is as patient as the node which started the workflow. The row

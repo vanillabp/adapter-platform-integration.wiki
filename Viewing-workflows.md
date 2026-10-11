@@ -70,8 +70,9 @@ Some BPMS answer from a read model which is only eventually consistent. Camunda 
 searches its query API, and an exporter fills that API. Such a BPMS reports a workflow created moments
 ago as unknown, although it is running. A viewer opened right after the start is exactly this case, so
 a read waits. VanillaBP often knows which BPMS holds the workflow, because it started it there or got
-a delivery of it. Then it asks that BPMS again until the workflow shows up or the BPMS' own window has
-passed. For Camunda 8 this is
+a delivery of it. It reads this from the row it wrote when the workflow started, which is in your
+database. So a second node and a node after a restart know it too. Then it asks that BPMS again until
+the workflow shows up or the BPMS' own window has passed. For Camunda 8 this is
 [`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
 10 seconds by default. In normal operation the wait is one to three seconds, and your call returns the
 history it asked for.

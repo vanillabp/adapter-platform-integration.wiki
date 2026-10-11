@@ -1,53 +1,53 @@
 This section explains the minimum you need to know to get VanillaBP running in a Quarkus project: structure and dependencies, no theory.
 
 1. [Choose an appropriate project structure](#choose-an-appropriate-project-structure)<br>
-   VanillaBP works for both monolithic applications and microservices. It scales from small, single-module projects to large, multi-module Maven or Gradle builds. The chosen setup determines which dependencies are required.
+   VanillaBP works for monolithic applications and for microservices. It scales from small projects with one module to large Maven or Gradle builds with many modules. Your setup decides which dependencies you need.
 1. [Add the required dependencies to the correct Maven/Gradle modules](#add-the-required-dependencies-to-the-correct-mavengradle-modules)<br>
-   VanillaBP provides a small set of dependencies, each with a clearly defined purpose. Add each of them where it belongs.
+   VanillaBP has a small set of dependencies, each with a clear purpose. Add each of them where it belongs.
 1. [Persisting workflow aggregates](#persisting-workflow-aggregates)<br>
-   VanillaBP saves and loads your aggregate on your behalf. Panache (JPA and MongoDB, repository and active record) and Spring Data repositories are served out of the box; any other persistence is a bean of yours.
+   VanillaBP saves and loads your aggregate for you. Panache (JPA and MongoDB, repository and active record) and Spring Data repositories work without any setup. Any other persistence needs a bean of yours.
 1. [Configure the transaction outbox](#configure-the-transaction-outbox)<br>
-   Required only for adapters of remote BPMS: VanillaBP uses a transaction outbox to start workflows reliably. It works out of the box and can be tuned via `vanillabp.outbox.*` properties.
+   Only needed for adapters of a remote BPMS (business process management system). VanillaBP uses a transaction outbox to start workflows reliably. It works without any setup, and you can tune it with the `vanillabp.outbox.*` properties.
 1. [What VanillaBP remembers about delivered tasks](#what-vanillabp-remembers-about-delivered-tasks)<br>
-   The delivery log which answers a repeated delivery instead of running your handler again, and the little it asks of you.
+   The delivery log, which answers a repeated delivery instead of running your handler again, and the little it needs from you.
 1. [Creating the tables with Liquibase or Flyway](#creating-the-tables-with-liquibase-or-flyway)<br>
    The four tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
 1. [Configure the adapters](#configure-the-adapters)<br>
-   Each BPMS used gets a section below `vanillabp.adapters`. Optional settings cover the behavior on deployment failures and resilience against temporarily unavailable BPMS.
+   Each BPMS you use gets a section below `vanillabp.adapters`. Optional settings decide what happens when a deployment fails, and how to cope with a BPMS which is not available for a while.
 1. [Building a native image](#building-a-native-image)<br>
-   What a native build changes, and the page which carries the detail.
+   What a native build changes, and the page with the details.
 
 ## Choose an appropriate project structure
 
-VanillaBP supports business process applications built as a monolith or as microservices. Both approaches work for single-module setups as well as for large, multi-module Maven or Gradle projects.
+VanillaBP supports business process applications built as a monolith or as microservices. Both work with a single module as well as with large Maven or Gradle projects with many modules.
 
-If you use multiple modules, you typically separate *workflow modules* from the main Quarkus application. You find concrete examples on the [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) page.
+If you use several modules, you usually keep the *workflow modules* apart from the main Quarkus application. The [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) page has concrete examples.
 
-To increase decoupling, each workflow module can provide its own configuration files (YAML and/or `.properties`) named after the [workflow module ID](Workflow-modules#workflow-module-id). These files are automatically loaded and merged into the Quarkus configuration as **defaults**: whatever the application configures wins over them, `application.yaml` and its profile variants included. Profile-specific variants (e.g. `loan-approval-prod.yaml`) are supported as well. In multi-module projects, the configuration files can be placed in a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`), following the same convention used for all other workflow module resources.
+To decouple them further, each workflow module can bring its own configuration files (YAML and/or `.properties`), named after the [workflow module ID](Workflow-modules#workflow-module-id). VanillaBP loads these files automatically and merges them into the Quarkus configuration as **defaults**. Whatever the application configures wins over them, `application.yaml` and its profile files included. Profile-specific files (e.g. `loan-approval-prod.yaml`) work as well. In projects with several modules, you can put the configuration files into a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`). That is the same convention as for all other resources of a workflow module.
 
-The key principle: place everything a workflow module needs into its own configuration files. The `application.yaml` should only contain values that are truly cross-cutting — such as database settings, server configuration, or VanillaBP adapter definitions. Module-specific properties like endpoint URLs, timeouts, or feature flags belong in the module's own files. This way, the workflow module increasingly becomes a self-contained application within the application. See [Configuration](Workflow-modules-in-Quarkus#configuration) for details and precedence rules.
+The main rule: put everything a workflow module needs into its own configuration files. The `application.yaml` should only hold values which really concern the whole application, such as database settings, server configuration or the definitions of the VanillaBP adapters. Properties of one module, like endpoint URLs, timeouts or feature flags, belong in the module's own files. So the workflow module more and more becomes a self-contained application inside the application. See [Configuration](Workflow-modules-in-Quarkus#configuration) for the details and for which file wins.
 
 ## Add the required dependencies to the correct Maven/Gradle modules
 
-Depending on your project structure, you need to add the following dependencies.
+Depending on your project structure, add these dependencies.
 
 1. `io.vanillabp:vanillabp-quarkus-integration`:<br>
-   This is the core VanillaBP Quarkus extension. Add it to the main application module (in multi-module setups) or to the single module that builds the Quarkus application. It performs validation and wires your business code to the BPMS APIs at build time.
+   This is the core VanillaBP Quarkus extension. Add it to the main application module (with several modules) or to the single module which builds the Quarkus application. At build time, it validates your code and wires your business code to the BPMS APIs.
 
 1. VanillaBP adapter dependencies:<br>
-   For each BPMS your application uses, add exactly one corresponding VanillaBP adapter. Adapters are separate Quarkus extensions and belong in the same module which builds the Quarkus application. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
+   For each BPMS your application uses, add exactly one matching VanillaBP adapter. Adapters are separate Quarkus extensions. They belong in the same module which builds the Quarkus application. See [Available BPMS adapters](BPMS-adapters) for the list of adapters and their documentation.
 
 1. `io.vanillabp:vanillabp-quarkus-support`:<br>
-   This dependency contains the VanillaBP APIs required for compilation. It must be added to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) in multi-module setups (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).
-   It keeps workflow modules independent of the concrete BPMS: BPMS-specific APIs are out of reach on purpose, so the hexagonal architecture cannot be violated by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support) lists the APIs it includes.
-   It also brings the [integration SPI](Integration-SPI) along, the interfaces your application may implement where VanillaBP needs something only your application knows, aggregate persistence above all.
+   This dependency contains the VanillaBP APIs you need to compile. Add it to pure [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) when you have several modules (see also [this note](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules-in-Quarkus#provide-index-for-workflow-modules)).
+   It keeps workflow modules independent of the concrete BPMS. The APIs of a BPMS are out of reach on purpose, so you cannot break the hexagonal architecture by accident. The [module's README](https://github.com/vanillabp/adapter-platform-integration/tree/main/quarkus-integration/quarkus-support) lists the APIs it includes.
+   It also brings the [integration SPI](Integration-SPI) along. These are the interfaces your application may implement where VanillaBP needs something only your application knows, most of all aggregate persistence.
 
 ### If the extension is missing, Quarkus reports it, not VanillaBP
 
-The `ProcessService` beans your business code injects are generated by
-`vanillabp-quarkus-integration` while Quarkus augments your application. Leave that dependency out
-of the module which builds the application, and the build fails during CDI validation with a message
-of Quarkus:
+`vanillabp-quarkus-integration` generates the `ProcessService` beans which your business code
+injects. It does that while Quarkus augments your application. If you leave that dependency out of
+the module which builds the application, the build fails during CDI validation with a message from
+Quarkus:
 
 ```
 Build step io.quarkus.arc.deployment.ArcProcessor#validate threw an exception:
@@ -56,15 +56,15 @@ io.vanillabp.spi.process.ProcessService<...> and qualifiers [@Default]
 	- injection target: <your workflow service>#processService
 ```
 
-There is nothing of VanillaBP on the classpath then which could say more: `vanillabp-quarkus-support`
-is a plain library, so that a workflow module stays free of platform infrastructure, and Quarkus
-extensions belong to the application. Add the two dependencies above to the application module, the
-core extension and one adapter per BPMS. An application which HAS the core extension but no adapter
-gets a message of VanillaBP instead, see [Available BPMS adapters](BPMS-adapters#what-happens-if-you-forget-the-adapter).
+In that case, nothing of VanillaBP is on the classpath which could say more.
+`vanillabp-quarkus-support` is a plain library, so that a workflow module stays free of platform
+infrastructure. Quarkus extensions belong to the application. Add the two dependencies above to the
+application module: the core extension and one adapter per BPMS. If an application HAS the core
+extension but no adapter, it gets a message from VanillaBP instead, see [Available BPMS adapters](BPMS-adapters#what-happens-if-you-forget-the-adapter).
 
 ### Aligning versions: the VanillaBP BOM
 
-All VanillaBP artifacts an application uses are version-managed by `io.vanillabp:vanillabp-bom`. Import it once in the parent POM, next to the Quarkus BOM, and omit the `<version>` of every VanillaBP dependency:
+`io.vanillabp:vanillabp-bom` manages the versions of all VanillaBP artifacts an application uses. Import it once in the parent POM, next to the Quarkus BOM, and leave out the `<version>` of every VanillaBP dependency:
 
 ```xml
 <dependencyManagement>
@@ -82,65 +82,65 @@ All VanillaBP artifacts an application uses are version-managed by `io.vanillabp
 
 For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
 
-Which patch releases of the 2.0 line exist is listed on
-[Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions).
+[Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions) lists
+which patch releases of the 2.0 line exist.
 
-Two things are worth knowing about it:
+Two things are worth knowing about the BOM:
 
-- **BPMS adapters are not part of the BOM.** Each adapter is released independently of the platform integration, so its dependency carries its own version (see [Available BPMS adapters](BPMS-adapters)).
-- **The BOM must never be older than your adapters.** A version managed by your build always wins over the version an adapter needs transitively, and Maven applies this silently, even when it means a downgrade: the build stays green while the application would fail at runtime. Adapters therefore verify the platform version at startup and abort with a message naming the artifacts to raise. Raising the BOM to the version reported fixes it.
+- **BPMS adapters are not part of the BOM.** Each adapter is released independently of the platform integration, so its dependency has its own version (see [Available BPMS adapters](BPMS-adapters)).
+- **The BOM must never be older than your adapters.** A version which your build manages always wins over the version an adapter needs transitively. Maven does this without a word, even if it means a downgrade. The build stays green, but the application would fail at runtime. So adapters check the platform version at startup. If it is too old, they stop with a message which names the artifacts to raise. Raising the BOM to the reported version fixes it.
 
 ## Persisting workflow aggregates
 
-VanillaBP loads and saves your [workflow aggregate](Workflow-aggregates) on your behalf: before the first BPMN task of a started workflow it has to be saved, and every task delivered by the BPMS starts by loading it. Quarkus has no single persistence idiom, so VanillaBP asks the aggregate which one it is written in and serves that:
+VanillaBP loads and saves your [workflow aggregate](Workflow-aggregates) for you. When a workflow is started, the aggregate has to be saved before the first BPMN task. And every task which the BPMS delivers starts by loading it. Quarkus has no single way to do persistence. So VanillaBP finds out which way the aggregate uses, and serves that one:
 
 | The aggregate is | What VanillaBP uses |
 |---|---|
 | managed by a Panache repository (`PanacheRepository`/`PanacheRepositoryBase`) | that repository |
 | managed by a MongoDB Panache repository (`PanacheMongoRepository`/`PanacheMongoRepositoryBase`) | that repository |
-| a Panache active record (extends `PanacheEntity`/`PanacheEntityBase` or `PanacheMongoEntity`/`PanacheMongoEntityBase`) | the entity manager respectively Panache's operations |
+| a Panache active record (extends `PanacheEntity`/`PanacheEntityBase` or `PanacheMongoEntity`/`PanacheMongoEntityBase`) | the entity manager or Panache's operations |
 | managed by a Spring Data repository (extension `quarkus-spring-data-jpa`) | that repository |
 
-A repository for the aggregate wins over the aggregate being an active record, and Spring Data answers last. Nothing has to be configured for this: the decision is made at build time on the Jandex index, and the build log names the idiom and the repository chosen per aggregate. Mind that classes of a workflow module in its own Maven module have to be indexed (see [workflow modules in Quarkus](Workflow-modules-in-Quarkus)), otherwise the repository is invisible.
+A repository for the aggregate wins over the aggregate being an active record. Spring Data comes last. You do not have to configure anything for this. The decision is made at build time from the Jandex index, and the build log names the way and the repository chosen for each aggregate. Note: if a workflow module lives in its own Maven module, its classes have to be indexed (see [workflow modules in Quarkus](Workflow-modules-in-Quarkus)). Otherwise the repository is invisible.
 
-Anything else is yours to provide: a CDI bean implementing `io.vanillabp.integration.spi.AggregatePersistenceAware<MyAggregate>` (see [aggregate persistence](Workflow-aggregates#aggregate-persistence)). Such a bean **always wins** over the built-in ones, which is also the way to change what saving means for one aggregate while all others keep the default.
+For anything else, you provide a CDI bean which implements `io.vanillabp.integration.spi.AggregatePersistenceAware<MyAggregate>` (see [aggregate persistence](Workflow-aggregates#aggregate-persistence)). Such a bean **always wins** over the built-in ones. So you can also use it to change what saving means for one aggregate, while all others keep the default.
 
-Two situations end the build instead of picking something:
+In two situations the build ends instead of picking something:
 
-- two repositories manage the same aggregate, so keep one of them or write the `AggregatePersistenceAware` deciding it,
-- the aggregate uses none of the idioms above, and the message names what was looked for plus where to read about each of them.
+- two repositories manage the same aggregate. Keep one of them, or write the `AggregatePersistenceAware` which decides,
+- the aggregate uses none of the ways above. The message names what was looked for and where to read about each way.
 
-VanillaBP calls your persistence from its own threads as well: a task delivered by the BPMS arrives on an adapter thread, and the second phase of a workflow start runs on the outbox dispatcher's thread. On both, VanillaBP opens a JTA transaction and activates the CDI request context before calling you, so an entity manager works there the same way it does in your REST endpoint. Applications written against version 1 or against an earlier 2.0 snapshot may carry a `@Transactional` on their persistence for exactly this reason; it can go.
+VanillaBP also calls your persistence from its own threads. A task delivered by the BPMS arrives on a thread of the adapter. The second phase of a workflow start runs on the thread of the outbox dispatcher. On both, VanillaBP opens a JTA transaction and activates the CDI request context before it calls you. So an entity manager works there the same way as in your REST endpoint. Applications written against version 1 or against an earlier 2.0 snapshot may have a `@Transactional` on their persistence for exactly this reason. You can remove it.
 
-**A relational database is not required.** Quarkus always brings JTA, so a transaction is available even in an application without any data source - and what that transaction covers depends on the store:
+**You do not need a relational database.** Quarkus always brings JTA. So a transaction is available even in an application without any data source. What that transaction covers depends on the store:
 
-- **MongoDB Panache** takes part in it: writing an entity inside the transaction makes Panache start a MongoDB transaction and bind its session to it, and VanillaBP's outbox and delivery log write through the same session, so the aggregate, the outbox entry and the delivery record commit together. MongoDB transactions need the deployment to be a **replica set** (a single-node one is enough); on a standalone server the first write inside a transaction fails, and VanillaBP warns about that at startup.
-- **A storage you bring yourself** - an event store, a ledger, a message producer, a service behind an API - is not covered by JTA at all. Implement `io.vanillabp.integration.spi.TransactionRunner` and contribute it as a bean, and VanillaBP opens, commits and rolls back your unit of work instead of the empty JTA one; with several kinds of persistence in one application, attribute them per aggregate with `TransactionRunnerAware` beans. The [workflow-aggregates page](Workflow-aggregates) shows both shapes and states what the guarantees shrink to where no transaction covers a store.
+- **MongoDB Panache** takes part in it. When you write an entity inside the transaction, Panache starts a MongoDB transaction and binds its session to it. VanillaBP's outbox and delivery log write through the same session. So the aggregate, the outbox entry and the delivery record commit together. MongoDB transactions need the deployment to be a **replica set** (a single node is enough). On a standalone server, the first write inside a transaction fails, and VanillaBP warns about that at startup.
+- JTA does not cover **a storage you bring yourself** at all, such as an event store, a ledger, a message producer or a service behind an API. Implement `io.vanillabp.integration.spi.TransactionRunner` and provide it as a bean. Then VanillaBP opens, commits and rolls back your unit of work instead of the empty JTA one. If one application uses several kinds of persistence, assign them per aggregate with `TransactionRunnerAware` beans. The [workflow-aggregates page](Workflow-aggregates) shows both ways. It also says how much less is guaranteed where no transaction covers a store.
 
-The ID of the aggregate is read by reflection: a member annotated with `@Id`, `@EmbeddedId` or `@BsonId`, otherwise one named `id`. That is also the name adapters storing the ID in the BPMS use for their variable (e.g. Camunda 8), so an aggregate whose ID property is called `loanRequestId` shows up under that name in the BPMS.
+VanillaBP reads the ID of the aggregate by reflection: a member annotated with `@Id`, `@EmbeddedId` or `@BsonId`, otherwise a member named `id`. Adapters which store the ID in the BPMS use that name for their variable (e.g. Camunda 8). So if the ID property of an aggregate is called `loanRequestId`, it shows up under that name in the BPMS.
 
 ## Configure the transaction outbox
 
-Adapters connecting to a *remote* BPMS (e.g. a SaaS offering) cannot take part in your application's local database transaction. To avoid inconsistencies (like a workflow started in the BPMS without the corresponding [workflow aggregate](Workflow-aggregates) being persisted), VanillaBP starts such workflows in two phases and schedules the second phase through a *transaction outbox*: an entry written in the same local (JTA) transaction as the workflow aggregate and processed reliably after the commit, even if the application crashes and is restarted in between.
+Adapters which connect to a *remote* BPMS (e.g. a SaaS offering) cannot take part in the local database transaction of your application. This could lead to inconsistencies, for example a workflow started in the BPMS while its [workflow aggregate](Workflow-aggregates) was never stored. To avoid that, VanillaBP starts such workflows in two phases. It plans the second phase through a *transaction outbox*. That is an entry written in the same local (JTA) transaction as the workflow aggregate. VanillaBP processes it reliably after the commit, even if the application crashes and restarts in between.
 
-Phase two is a moment, not a kind of call: phase one is your transaction and phase two is everything which runs after its commit. A call to a BPMS is one kind of phase-two work, and an operation an [extension](Extensions) registered for itself is another. Both are written into the same outbox, in the same transaction, and both run once it committed.
+Phase two is a moment, not a kind of call. Phase one is your transaction, and phase two is everything which runs after its commit. A call to a BPMS is one kind of work in phase two. An operation which an [extension](Extensions) registered for itself is another. Both are written into the same outbox, in the same transaction, and both run after it committed.
 
-The **embedded** engine Camunda 7 uses the same path, although it could join your transaction: an operation which loses a concurrency conflict cannot be repeated inside the caller's transaction, and repeating only the engine part would advance the workflow while your data rolls back. An application on Camunda 7 therefore needs an outbox as well (see the [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)).
+The **embedded** engine Camunda 7 takes the same path, although it could join your transaction. The reason: an operation which loses a concurrency conflict cannot be repeated inside the caller's transaction. Repeating only the engine part would move the workflow on while your data rolls back. So an application on Camunda 7 needs an outbox as well (see the [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)).
 
-This works out of the box:
+This works without any setup:
 
-- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`, the payload of an entry which carries one in `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`, and which node removes the old rows of a store tonight in `VANILLABP_HOUSEKEEPING`. All three tables are created automatically and all three belong to `io.vanillabp:vanillabp-schema`. It is the store a Spring Boot application on JPA runs as well, written once for the two platforms. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the table. What the housekeeping deletes by age is a payload no entry names any more, which is what a write that never committed leaves behind.
-- **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`, and the payload of an entry which carries one in `vanillabp-phase-two-outbox-payloads`. Both collections are VanillaBP's own, and MongoDB creates a collection with the first write, so neither has to exist beforehand; `vanillabp.outbox.create-schema` decides whether the indexes they are read by are created at startup. A payload is deleted when its entry is dispatched, and again with the entry itself once `vanillabp.outbox.retention` passed. An entry which still waits, or which is blocked, keeps its payload for as long as it is in the collection. What the housekeeping deletes by age is a payload no entry names any more, which is what a write outside a MongoDB transaction leaves behind when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched.
+- **JDBC** (`quarkus-agroal` plus a JDBC driver extension): entries are stored in the table `VANILLABP_PHASE_TWO_OUTBOX`. If an entry carries a payload, the payload goes into `VANILLABP_PHASE_TWO_OUTBOX_PAYLOAD`. The table `VANILLABP_HOUSEKEEPING` records which node removes the old rows of a store tonight. All three tables are created automatically, and all three belong to `io.vanillabp:vanillabp-schema`. A Spring Boot application on JPA runs the same store, written once for both platforms. A payload is deleted when its entry is dispatched. It is deleted again together with the entry when `vanillabp.outbox.retention` has passed. An entry which still waits, or which is blocked, keeps its payload as long as it is in the table. The housekeeping deletes by age only payloads which no entry names any more. Such payloads are left behind by a write which never committed.
+- **MongoDB** (`quarkus-mongodb-client` incl. `quarkus.mongodb.database`): entries are stored in the collection `vanillabp-phase-two-outbox`. If an entry carries a payload, the payload goes into `vanillabp-phase-two-outbox-payloads`. Both collections belong to VanillaBP. MongoDB creates a collection with the first write, so neither has to exist before. `vanillabp.outbox.create-schema` decides whether VanillaBP creates the indexes for reading them at startup. A payload is deleted when its entry is dispatched. It is deleted again together with the entry when `vanillabp.outbox.retention` has passed. An entry which still waits, or which is blocked, keeps its payload as long as it is in the collection. The housekeeping deletes by age only payloads which no entry names any more. Such payloads are left behind by a write outside a MongoDB transaction, when that transaction does not commit. A backup should cover both collections, because an entry restored without its bytes cannot be dispatched.
 
-The `quarkus-scheduler` extension is *not* required for the outbox's background processing.
+The outbox does *not* need the `quarkus-scheduler` extension for its background work.
 
-The outbox is selected **per workflow aggregate**: the entry always rides the transaction persisting the aggregate, and the availability of a required outbox is validated **at startup** (if the first-priority adapter of a process needs the two-phase start and no outbox can be resolved, the application fails to boot with a message naming the remedies).
+The outbox is chosen **per workflow aggregate**. The entry always goes with the transaction which stores the aggregate. VanillaBP checks **at startup** that a needed outbox is available. If the adapter with the first priority for a process needs the two-phase start and no outbox can be found, the application does not boot. The message names the ways to fix it.
 
-An application with **two persistences** - a relational database and MongoDB, as during a migration or in a workflow module holding one aggregate of each - has both defaults active, and VanillaBP attributes them along the persistence it resolved for an aggregate: a Panache or Spring Data aggregate is served by the JDBC outbox, a MongoDB Panache one by the MongoDB outbox. Nothing has to be configured for that, and a single default clearly not matching an aggregate ends the boot rather than writing entries next to it instead of into its transaction.
+An application may have **two persistences**: a relational database and MongoDB. That happens during a migration, or in a workflow module which holds one aggregate of each. Then both defaults are active. VanillaBP assigns them by the persistence it found for each aggregate. A Panache or Spring Data aggregate is served by the JDBC outbox, a MongoDB Panache aggregate by the MongoDB outbox. You do not have to configure anything for that. If a single default clearly does not match an aggregate, the boot ends. Otherwise the entries would be written next to the aggregate's transaction instead of into it.
 
-Two cases stay yours: an aggregate persisted by an `AggregatePersistenceAware` of your own, where the platform cannot know which store its transaction reaches, and an aggregate you want served by an outbox of your own. Both are answered by a CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`, which wins over the attribution.
+Two cases are up to you. The first is an aggregate stored by an `AggregatePersistenceAware` of your own. There the platform cannot know which store its transaction reaches. The second is an aggregate which you want served by an outbox of your own. For both, write a CDI bean which implements `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. It wins over the automatic assignment.
 
-The outbox can be tuned using these properties (defaults shown):
+You can tune the outbox with these properties (defaults shown):
 
 ```yaml
 vanillabp:
@@ -219,223 +219,243 @@ vanillabp:
       housekeeping-collection: vanillabp-housekeeping
 ```
 
-The store of the payloads is named after the outbox it belongs to. Where you set no name for it,
-VanillaBP appends `_PAYLOAD` to the table name and `-payloads` to the collection name. A renamed
-outbox therefore renames the payloads with it. That is what two applications on one schema need: they
-keep themselves apart by the outbox name, and if the payloads stayed behind, the housekeeping of one
-would delete rows of the other.
+The store of the payloads is named after the outbox it belongs to. If you set no name for it,
+VanillaBP adds `_PAYLOAD` to the table name and `-payloads` to the collection name. So if you rename
+the outbox, the payloads are renamed with it. Two applications on one schema need exactly that. They
+keep apart by the name of the outbox. If the payloads stayed behind, the housekeeping of one
+application would delete rows of the other.
 
-Each of these names has to be a name of its own. The outbox, the payloads behind it and the
-[records of delivered tasks](#what-vanillabp-remembers-about-delivered-tasks) lie in the same database, so
-where two keys name one table or one collection the startup ends and says which two they are. Table names
-are compared in capitals, the way a relational database looks them up; collection names are compared the
-way you wrote them.
+Each of these names has to be different. The outbox, the payloads behind it and the
+[records of delivered tasks](#what-vanillabp-remembers-about-delivered-tasks) are in the same database.
+So if two keys name the same table or collection, the startup ends and says which two keys they are.
+Table names are compared in capitals, the way a relational database looks them up. Collection names
+are compared as you wrote them.
 
-Applications using another persistence technology (or an existing outbox infrastructure) can define their own CDI bean implementing `io.vanillabp.integration.spi.PhaseTwoOutbox`. Assigning an outbox to specific aggregates is required as soon as several outboxes exist, and it is the way to isolate a *high-load process* onto a dedicated store: define a bean implementing `PhaseTwoOutboxAware<MyAggregate>` returning the outbox to use (the implementation with the most specific aggregate class wins, like for aggregate persistence). Every outbox instance needs its **own** store (table/collection): two dispatchers polling the same store would compete and double-dispatch.
+Applications which use another persistence technology (or an outbox infrastructure they already have) can define their own CDI bean which implements `io.vanillabp.integration.spi.PhaseTwoOutbox`. As soon as there are several outboxes, you have to assign an outbox to specific aggregates. This is also how you move a *high-load process* to a store of its own. Define a bean which implements `PhaseTwoOutboxAware<MyAggregate>` and returns the outbox to use. The implementation with the most specific aggregate class wins, as for aggregate persistence. Every outbox instance needs its **own** store (table/collection). Two dispatchers polling the same store would compete and dispatch entries twice.
 
-A custom store persists what the call carries and nothing more: the operation NAME (`call.operation()`), the workflow module, the BPMN process, the serialized aggregate ID, the optional adapter ID, the arguments and the idempotency key. It never interprets any of them - at dispatch time it hands the persisted values back to VanillaBP's router, which resolves the operation. Operation names may be namespaced (`my-extension:NOTIFY`) because extensions contribute operations of their own, so store the name as text of at least 255 characters.
+A custom store stores what the call carries and nothing more: the operation NAME (`call.operation()`), the workflow module, the BPMN process, the serialized aggregate ID, the optional adapter ID, the arguments and the idempotency key. It never interprets any of them. At dispatch time it hands the stored values back to VanillaBP's router, which works out the operation. Operation names may have a namespace (`my-extension:NOTIFY`), because extensions add operations of their own. So store the name as text of at least 255 characters.
 
 ### When the outbox throws things away
 
 Two kinds of row leave the store: the entries which were dispatched longer ago than
-`vanillabp.outbox.retention`, and the payloads no entry names any more. Both used to happen at the end of every
-poll, so every application paid for them all day long. They happen in a window at night now,
-`vanillabp.outbox.housekeeping.start` to `.end`, four to five in the morning unless you say otherwise, and inside
-that window the store works off as much as fits. Outside it neither costs anything.
+`vanillabp.outbox.retention`, and the payloads which no entry names any more. Both used to be removed
+at the end of every poll, so every application paid for them all day long. Now this happens in a
+window at night, from `vanillabp.outbox.housekeeping.start` to `.end`. That is four to five in the
+morning unless you set other times. Inside the window the store does as much as fits. Outside the
+window, removing rows costs nothing.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#91-the-housekeeping-gets-a-window-at-night-one-node-per-store-and-it-measures-how-much-fits)
 
-How much fits is not a number you set. The first batch of a night is a thousand rows, VanillaBP measures how long
-it took, and the next batch is twice as large while twice that time would still fit in what is left of the window.
-A batch which runs past the end halves the size, and the next night starts at half of the largest batch which
-fitted, because your database will not be the same at four in the morning tomorrow.
+You do not set how much fits. The first batch of a night is a thousand rows. VanillaBP measures how
+long it took. The next batch is twice as large, as long as twice that time still fits in the rest of
+the window. A batch which runs past the end halves the size. The next night starts at half of the
+largest batch which fitted, because your database will not be the same at four in the morning
+tomorrow.
 
-**Only one node house-keeps a store per night.** Two nodes doing it at once would each measure the other's work,
-so a node writes a claim into the store's own database - the table `VANILLABP_HOUSEKEEPING`, or the collection
-`vanillabp-housekeeping` - and the others leave that store alone until the window closes. The claim is per STORE,
-so an application which runs a JDBC outbox and a MongoDB outbox side by side may have them house-kept by two
-different nodes.
+**Only one node does the housekeeping of a store per night.** If two nodes did it at once, each one
+would measure the other's work. So a node writes a claim into the store's own database, in the table
+`VANILLABP_HOUSEKEEPING` or the collection `vanillabp-housekeeping`. The other nodes leave that store
+alone until the window closes. The claim is per STORE. So in an application which runs a JDBC outbox
+and a MongoDB outbox side by side, two different nodes may do the housekeeping.
 
-**A node which is down for the whole window does not house-keep that night.** A pod scaled to zero at night, or
-one which is being rolled out just then, simply skips it, and VanillaBP builds no mechanism to catch that up -
-what such a mechanism should do would be a guess. The next night takes the backlog with it, and the three meters
-below are where you see it happen.
+**A node which is down for the whole window does no housekeeping that night.** A pod scaled to zero
+at night, or one which is being rolled out at that moment, simply skips it. VanillaBP has no
+mechanism to catch up, because what such a mechanism should do would be a guess. The next night takes
+the backlog with it, and the three meters below show it happen.
 
-**Three meters say whether the window is wide enough:** `vanillabp.outbox.housekeeping.remaining` is what the
-window did not get to, `.removed` is how many rows it took, and `.window.used` is how much of the window it
-needed. All three are set when the window closes and stand until the next one closes. Read together: a window
-which was used up AND left something behind is a window which is too small, and the answer is to widen it. The
-remainder alone would not tell you that - a store with work left may equally well be one which never house-kept,
-because the node was down.
+**Three meters say whether the window is wide enough:** `vanillabp.outbox.housekeeping.remaining`
+is what the window did not get to, `.removed` is how many rows it removed, and `.window.used` is how
+much of the window it needed. All three are set when the window closes, and they stay until the
+next one closes. Read them together. If the window was used up AND left something behind, the window
+is too small, and you should make it wider. The remainder alone would not tell you that. A store with
+work left may also be one which never did its housekeeping, because the node was down.
 
-**The window is read in a time zone, and an application on UTC is told so once.** A container runs on UTC unless
-somebody sets its zone, and "four in the morning" then means four UTC, which in most places is the middle of the
-working day. Such an application starts, and VanillaBP warns while it does: the line names the hours the window
-really runs at, the zone the JVM stands in, and the two ways to say something else, neither of which needs a new
-build - set the zone of the container (`TZ=Europe/Vienna`) or set the environment variable of the property
-(`VANILLABP_OUTBOX_HOUSEKEEPING_ZONE=Europe/Vienna`). Write `UTC` there if UTC is what you mean, and the line
-goes away. It stays a warning because UTC is the normal case for a container: a refused start would cost you a
-deployment, while a window in the wrong zone costs a sweep at an unexpected hour.
+**The window is read in a time zone, and an application on UTC is told so once.** A container runs
+on UTC unless somebody sets its zone. "Four in the morning" then means four UTC, which in most
+places is the middle of the working day. Such an application starts, and VanillaBP warns while it
+starts. The line names the hours at which the window really runs and the zone of the JVM. It also
+names two ways to choose another zone, and neither needs a new build. Set the zone of the container
+(`TZ=Europe/Vienna`), or set the environment variable of the property
+(`VANILLABP_OUTBOX_HOUSEKEEPING_ZONE=Europe/Vienna`). Write `UTC` there if you mean UTC, and the line
+goes away. It stays a warning because UTC is the normal case for a container. A refused start would
+cost you a deployment. A window in the wrong zone only costs a cleanup at an unexpected hour.
 
 ### What the outbox guarantees
 
-- **Every scheduled operation carries an idempotency key** the store enforces as unique AMONG THE ENTRIES STILL WAITING for their dispatch, so scheduling the same operation again before the first one reached the BPMS is a no-op. The key says the operation is planned once, not that it ever happened: the same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID, so there is one workflow per aggregate as long as the start is pending; correlating a message is keyed only if you pass a correlation ID (without one, the same message may legitimately be correlated again). The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one deliberate exception: it shares the plain start's key.
-- **A younger call may take the place of one still waiting.** The rule above drops the second call, which is what a call naming an operation wants. A call carrying a payload wants the opposite, because the payload is a state and the older entry holds the older one, so such a call may ask to replace the entry instead - see [work for after the commit](Extensions#a-younger-call-takes-the-place-of-one-still-waiting). A store of your own which never learned this keeps the older state and writes a warning naming itself; implement `PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting` to support it, and never replace an entry a dispatch has already taken. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#68-the-youngest-call-replaces-the-one-still-waiting-and-only-where-it-says-so)
-- **A discarded schedule is logged as a warning**, naming what was not planned and both causes VanillaBP cannot tell apart: a repeated dispatch of something which happened already, or a second legitimate operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
-- **Dispatched entries are marked DONE, not deleted.** They are removed asynchronously after `vanillabp.outbox.retention` (7 days by default), which keeps them readable for support; it does not extend the deduplication window, which ends with the dispatch. Shorten it if the store grows too much; do not set it to zero. Shortening it no longer costs anything on the inbound side: the records of delivered tasks have `vanillabp.delivery.retention` of their own (see below), which follows this number only where you do not set it.
-- **Dispatch is at-least-once.** A crash between the BPMS accepting an operation and the entry being marked DONE makes the entry be dispatched again after the restart. For workflow starts VanillaBP probes the recorded BPMS first and consumes the entry if the workflow is already known, which makes a duplicate start unlikely. The window is minimized, not closed, so never build on exactly-once semantics. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
-- **Entries that keep failing are blocked** after `block-after-attempts` attempts and then need manual attention, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Monitoring the outbox store for blocked entries is an operations duty, and `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)) is what to alert on: the gauge of waiting entries falls when one is blocked, so it alone would read as if the backlog had drained.
+- **Every planned operation carries an idempotency key.** The store keeps the key unique AMONG THE ENTRIES STILL WAITING for their dispatch. So if the same operation is planned again before the first one reached the BPMS, nothing happens. The key says that the operation is planned once, not that it ever happened. The same operation after the dispatch is a new one and is carried out. Starting a workflow is keyed by workflow module, BPMN process and aggregate ID. So there is one workflow per aggregate as long as the start is pending. Correlating a message gets a key only if you pass a correlation ID. Without one, the same message may be correlated again, and that is allowed. The key names its operation, so completing and cancelling one task no longer share it. A workflow start by message is the one exception, on purpose: it shares the key of the plain start.
+- **A younger call may take the place of one still waiting.** The rule above drops the second call. That is what a call which names an operation wants. A call which carries a payload wants the opposite. The payload is a state, and the older entry holds the older state. So such a call may ask to replace the entry instead, see [work for after the commit](Extensions#a-younger-call-takes-the-place-of-one-still-waiting). A store of your own which does not support this keeps the older state and writes a warning which names the store. Implement `PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting` to support it. Never replace an entry which a dispatch has already taken. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#68-the-youngest-call-replaces-the-one-still-waiting-and-only-where-it-says-so)
+- **A dropped plan is logged as a warning.** The warning names what was not planned, and both causes which VanillaBP cannot tell apart. Either something which already happened was dispatched again, or a second valid operation lost against one still waiting. See [Message correlation](Message-correlation#correlating-from-outside-a-task-handler) for what a loop or a multi-instance activity has to do about it.
+- **Dispatched entries are marked DONE, not deleted.** They are removed in the background after `vanillabp.outbox.retention` (7 days by default). That keeps them readable for support. It does not make the deduplication window longer, which ends with the dispatch. Make it shorter if the store grows too much, but do not set it to zero. Making it shorter no longer costs anything on the inbound side. The records of delivered tasks have their own `vanillabp.delivery.retention` (see below). It follows this number only if you do not set it.
+- **Dispatch is at-least-once.** The application may crash after the BPMS accepted an operation, but before the entry is marked DONE. Then the entry is dispatched again after the restart. For workflow starts, VanillaBP first probes the recorded BPMS. If the workflow is already known, it consumes the entry, so a duplicate start is unlikely. The window is small, but not closed, so never build on exactly-once. Your `@WorkflowTask` methods should be idempotent anyway (see [Workflow tasks](Workflow-tasks)).
+- **Entries which keep failing are blocked** after `block-after-attempts` attempts. Then somebody has to look at them, see [how long it tries, and how to open a blocked entry again](#how-long-it-tries-and-how-to-open-a-blocked-entry-again). Watching the outbox store for blocked entries is a job for operations. Alert on `vanillabp.outbox.blocked` ([the metrics](Observability#the-metrics)). The gauge of waiting entries falls when an entry is blocked, so on its own it would look as if the backlog had cleared.
+- **A failure which the BPMS answers the same way every time is blocked at once.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command which Camunda 7 rejects as invalid. Repeating such an operation gains nothing. So the entry is blocked after the first attempt and logged as an error. The error names the operation, the workflow module, the BPMN process and the aggregate. Everything else stays repeatable, and that is why losing a concurrency conflict does no lasting harm. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
 
-Both stores of this platform are VanillaBP's own and keep the guarantees above the same way, by the unique
-`DEDUP_KEY` respectively dedup field and by the status and attempt count of the entry. A Spring Boot application on
-JPA runs the very same JDBC store, written once and shared by the two platforms.
-- **A failure the BPMS answers the same way every time is blocked right away.** An adapter may report a failure as permanent (`MigratableProcessService.isPhaseTwoFailureRepeatable`), for instance a command Camunda 7 rejects as invalid. Repeating such an operation gains nothing, so the entry is blocked after the first attempt and logged as an error naming the operation, the workflow module, the BPMN process and the aggregate it belonged to. Everything else stays repeatable, which is what makes losing a concurrency conflict survivable. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#12-a-failure-of-phase-two-is-classified-by-the-adapter-and-judged-by-the-core)
+Both stores of this platform belong to VanillaBP, and they keep the guarantees above in the same way:
+by the unique `DEDUP_KEY` column or dedup field, and by the status and attempt count of the entry. A
+Spring Boot application on JPA runs the very same JDBC store, written once and shared by both
+platforms.
 
 ### How late an entry can be dispatched
 
-The poll interval used to be the answer to that, and it is not any more. The poller asks its store when the
-earliest entry it still owes something to is due and sleeps until exactly that moment, so an entry goes out at its
-due time whatever `poll-interval` says. After a commit it goes out at once, as it always did. What the interval
-bounds is one case only: work a node wrote down before it went away. Nothing tells the other nodes about that row,
-because the node which writes an entry dispatches it itself, and the cap is what makes somebody look anyway (see
+The poll interval used to answer this question, but it does not any more. The poller asks its store
+when the earliest entry it still owes something to is due, and it sleeps until exactly that moment.
+So an entry goes out at its due time, whatever `poll-interval` says. After a commit, the entry goes
+out at once, as it always did. The interval limits only one case: work which a node wrote down
+before it went away. The node which writes an entry dispatches it itself, so nothing tells the other
+nodes about that row. The limit is what makes somebody look anyway (see
 [running more than one node](Running-more-than-one-node#a-node-which-goes-away-may-leave-work-behind)).
 
-So the number is a cost dial rather than a latency dial. Left at ten seconds an application keeps exactly the
-timing it always had. Set to ten minutes, an application with nothing to do pays one small query per store every
-ten minutes instead of 8640 polls a day, and the only thing it gives up is how soon the work of a node which died
-is picked up. Setting it back to seconds because an entry looked late is the one move which buys nothing: that
-entry was waiting for its own due time, not for the poller.
+So the number controls cost, not latency. Left at ten seconds, an application keeps exactly the
+timing it always had. Set to ten minutes, an application with nothing to do pays one small query per
+store every ten minutes, instead of 8640 polls a day. The only thing it gives up is how soon the work
+of a node which died is picked up. Setting it back to seconds because an entry looked late buys
+nothing. That entry was waiting for its own due time, not for the poller.
 
-When you move it, the startup log says what else is still awake, and it is worth reading before concluding that
-the database has gone quiet. The retention cleanup of the task-delivery records still looks once an hour, and only
-after a delivery was recorded. The gauge which counts the entries waiting in an outbox asks for them while your
-monitoring scrapes, at most once per `vanillabp.metrics.gauge-cache`. And what an adapter does to find work for
-your handlers is that adapter's own business, which its own documentation explains.
+When you change it, the startup log says what else is still awake. Read it before you conclude that
+the database has gone quiet. The retention cleanup of the task delivery records still looks once an
+hour, and only after a delivery was recorded. The gauge which counts the entries waiting in an
+outbox asks for them while your monitoring scrapes, at most once per `vanillabp.metrics.gauge-cache`.
+And how an adapter finds work for your handlers is up to that adapter, and its own documentation
+explains it.
 
 ### How long it tries, and how to open a blocked entry again
 
-A failed dispatch is retried at a growing distance: `attempt-frequency` for the first retry, doubled for every
-attempt after it, capped at `max-attempt-frequency`. With the defaults that is thirty seconds, then a minute, two,
-four, and five minutes from there on, fifty attempts in total, which is close to four hours of trying. The numbers
-answer two questions at once. The cap says how long after a BPMS comes back the first entry reaches it, five
-minutes at worst, and the attempts say which outage the store survives without anybody's help - four hours is a
-cluster upgrade, and that is the length they were chosen for. An application whose BPMS is taken down longer than
-that raises `block-after-attempts` before the maintenance rather than after it.
+A failed dispatch is retried at a growing distance: `attempt-frequency` for the first retry, doubled
+for every attempt after it, up to `max-attempt-frequency`. With the defaults that is thirty seconds,
+then one minute, two, four, and five minutes from there on. That makes fifty attempts in total, which
+is close to four hours of trying. The numbers answer two questions at once. The limit says how long
+after a BPMS comes back the first entry reaches it: five minutes at worst. The attempts say how long
+an outage the store survives without anybody's help. Four hours is a cluster upgrade, and that is the
+length they were chosen for. If your BPMS will be down longer than that, raise `block-after-attempts`
+before the maintenance, not after it.
 
-An entry a node has claimed is held by that node, and the hold outlives the distance above. A poll claims an entry
-by writing down which node took it and how long the claim lasts, one `attempt-frequency`, and from the claim on the
-node pushes that moment along until the dispatch is over. The pushing begins at the claim and not at the dispatch,
-because an entry waits for the thread its aggregate travels on first, and a wait longer than the claim would hand
-the entry to the next poll. So an operation which queues for its thread and then needs a minute against a slow BPMS
-is carried out once, not once per `attempt-frequency`, and no second node picks it up meanwhile. When the node
-carrying it disappears, nothing pushes the moment along any more, the claim runs out and the next poll of any node
-takes the entry over - which is the recovery that was always there, with a deadline of its own instead of one tied
-to the retry distance.
+When a node has claimed an entry, that node holds it, and the hold lasts longer than the distance
+above. A poll claims an entry by writing down which node took it and how long the claim lasts: one
+`attempt-frequency`. From the claim on, the node keeps moving that moment forward until the dispatch
+is over. This starts at the claim and not at the dispatch, because an entry first waits for the
+thread its aggregate travels on. A wait longer than the claim would hand the entry to the next poll.
+So an operation which queues for its thread and then needs a minute against a slow BPMS is carried
+out once, not once per `attempt-frequency`. No second node picks it up in the meantime. If the node
+which carries it disappears, nothing moves the moment forward any more. The claim runs out, and the
+next poll of any node takes over the entry. That is the recovery which was always there, now with its
+own deadline instead of one tied to the retry distance.
 
-**`block-after-attempts` counts attempts, not claims.** An attempt is counted when it ENDED, with whatever it
-ended with, so an entry travelling for a long time spends nothing of the budget and an entry which keeps failing
-spends one per failure. A slow BPMS is therefore never the reason an entry is blocked. In the table the columns
-are `LEASED_BY` and `LEASED_UNTIL`, in the MongoDB collection the fields `leasedBy` and `leasedUntil`, and both
-are empty as long as nobody holds the entry.
+**`block-after-attempts` counts attempts, not claims.** An attempt is counted when it ENDED, with
+whatever result it had. So an entry which travels for a long time uses nothing of the budget, and an
+entry which keeps failing uses one per failure. A slow BPMS is therefore never the reason why an
+entry is blocked. In the table the columns are `LEASED_BY` and `LEASED_UNTIL`, in the MongoDB
+collection the fields `leasedBy` and `leasedUntil`. Both are empty as long as nobody holds the entry.
 
-The growing distance applies to a dispatch which FAILED. An entry whose workflow the BPMS has not made searchable
-yet is a different case and gets a due time of its own, which is the adapter's window and not this backoff.
+The growing distance applies to a dispatch which FAILED. An entry whose workflow the BPMS has not
+made searchable yet is a different case. It gets its own due time, which is the adapter's window and
+not this backoff.
 
-**Waiting for a read model is not an attempt.** An entry whose workflow the BPMS does not report yet, such as a
-Camunda 8 cluster whose exporter is behind, uses none of `block-after-attempts`. It comes back after the adapter's
-window as often as needed, and it is blocked only once `wait-for-visibility-at-most` passed since it was written.
-That key is not set by default, and then it is the time the attempts take with the growing backoff, about four
-hours. So a read model which stopped is given as long as a BPMS which is away. Counting each answer as an attempt
-blocked entries after fifty windows, which were eight minutes of a stopped exporter, and those entries did not
-come back once the exporter caught up. An entry which was blocked this way says so in its ERROR, with the time it
-waited.
+**Waiting for a read model is not an attempt.** Sometimes the BPMS does not report the workflow of an
+entry yet, for example a Camunda 8 cluster whose exporter is behind. Such an entry uses none of
+`block-after-attempts`. It comes back after the adapter's window as often as needed. It is blocked
+only when `wait-for-visibility-at-most` has passed since it was written. That key is not set by
+default. Then it is the time which the attempts take with the growing backoff, about four hours. So a
+read model which stopped gets as much time as a BPMS which is away. Counting each answer as an attempt
+used to block entries after fifty windows, which were eight minutes of a stopped exporter. And those
+entries did not come back when the exporter caught up. An entry which was blocked this way says so in
+its ERROR, with the time it waited.
 
-**The window is written as the adapter named it, on every store.** It is not read as an upper bound: a window
-longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The adapter knows when its
-BPMS can answer, and asking earlier than that only asks in vain. So
-the same adapter answers the same way whichever store you chose, here and on Spring Boot, which is what lets an
-adapter's documentation name a number at all. A store adds no wait of its own on top: its poller sleeps until the
-earliest entry is due, and it learns the new due time when the attempt ends. `poll-interval` only caps that sleep.
+**Every store uses the window exactly as the adapter named it.** It is not read as an upper limit. A
+window longer than `attempt-frequency` delays the entry, and a shorter one brings it forward. The
+adapter knows when its BPMS can answer, and asking earlier only asks in vain. So the same adapter
+answers the same way, whichever store you chose, here and on Spring Boot. That is why an adapter's
+documentation can name a number at all. A store adds no wait of its own on top. Its poller sleeps
+until the earliest entry is due, and it learns the new due time when the attempt ends.
+`poll-interval` only limits that sleep.
 
-A blocked entry stays in the store, and the retention never touches it: that one deletes entries which are DONE.
-The reason is that the operation still has to happen, so an entry deleted unfinished is a workflow which quietly
-never went on. What a blocked entry does NOT do any more is stand in the way of its own repetition. Blocking
-releases the deduplication key, exactly as a dispatched entry releases it, so the application can plan that
-operation again and the new attempt is an entry of its own. Whoever repairs the blocked row therefore has to expect
-a second row for the same operation - and the counter `vanillabp.outbox.discarded` no longer rises for this case,
-because there is nothing left to discard.
+A blocked entry stays in the store, and the retention never touches it, because the retention deletes
+entries which are DONE. The operation still has to happen, and an entry deleted before it is finished
+is a workflow which silently never goes on. But a blocked entry no longer stands in the way of its own
+repetition. Blocking releases the deduplication key, exactly as a dispatched entry releases it. So
+the application can plan that operation again, and the new attempt is an entry of its own. Whoever
+repairs the blocked row has to expect a second row for the same operation. And the counter
+`vanillabp.outbox.discarded` no longer rises in this case, because there is nothing left to drop.
 
-**A blocked entry says why.** The column `LAST_FAILURE` (in the MongoDB collection the field `lastFailure`) holds
-the reason of the last attempt which did not get through: the class and the message of what the dispatch threw,
-and of its causes, in one line and cut to 1000 bytes. The stack trace stays in the log. Every attempt writes it,
-and an attempt which gets through empties it, so an entry which is still being repeated says why as well.
+**A blocked entry says why.** The column `LAST_FAILURE` (in the MongoDB collection the field
+`lastFailure`) holds the reason of the last attempt which did not get through. That is the class and
+the message of what the dispatch threw, and of its causes, in one line and cut to 1000 bytes. The
+stack trace stays in the log. Every attempt writes the reason, and an attempt which gets through
+empties it. So an entry which is still being repeated says why as well.
 [Blocked outbox entries](Blocked-outbox-entries) has the query which reads it.
 
-The payload of a blocked entry stays with it. The retention counts at the entry: it deletes a dispatched entry
-together with the bytes that entry named, and it never takes the bytes of an entry which is still waiting or
-blocked. An entry reopened weeks later therefore carries the state its caller planned it with. What is deleted by
-age is a payload no entry names any more, which is what a write that never committed leaves behind.
+The payload of a blocked entry stays with it. The retention counts from the entry. It deletes a
+dispatched entry together with the bytes which that entry named. It never takes the bytes of an entry
+which is still waiting or blocked. So an entry which is opened again weeks later still carries the
+state its caller planned it with. The cleanup by age deletes only payloads which no entry names any
+more. Such payloads are left behind by a write which never committed.
 
-Keeping those bytes costs something while the entry stays blocked. Before the housekeeping removes a payload by
-age it asks the entries whether one of them still names it, and it asks them in the database: one statement per
-batch, and nothing of either set travels through your application. On MongoDB the entries are joined with a
-`$lookup` over the index which covers the reference inside the entry document. On a relational database the
-outbox table carries a column `PAYLOAD_REFERENCE` with an index over it, so the question is a lookup there too.
-Measured on PostgreSQL 16.15 on 2026-09-25 with a hundred blocked entries, one pass took 1 ms whether ten
-thousand dispatched entries lay beside them or a million; with ten thousand blocked entries it took 20 ms. Repairing the blocked entries is what
-makes that go away, and it was the right thing to do anyway.
+Keeping those bytes costs something while the entry stays blocked. Before the housekeeping removes a
+payload by age, it asks whether an entry still names it. It asks in the database: one statement per
+batch, and nothing of either set travels through your application. On MongoDB the entries are joined
+with a `$lookup`, using the index on the reference inside the entry document. On a relational
+database the outbox table has a column `PAYLOAD_REFERENCE` with an index on it, so the question is a
+lookup there too. We measured it on PostgreSQL 16.15 on 2026-09-25. With a hundred blocked entries,
+one pass took 1 ms, no matter whether ten thousand or a million dispatched entries were next to them.
+With ten thousand blocked entries it took 20 ms. Repairing the blocked entries makes the cost go
+away, and you should do that anyway.
 
-How to find a blocked entry, open it again or delete it, in the table and in the MongoDB collection, is on a page of its own:
-[Blocked outbox entries](Blocked-outbox-entries). The ERROR which reports a blocked entry links there too. That
-page also says what to check before you open an entry, because the operation may have a younger entry by then.
+How to find a blocked entry, open it again or delete it, in the table and in the MongoDB collection,
+is on its own page: [Blocked outbox entries](Blocked-outbox-entries). The ERROR which reports a
+blocked entry links there too. That page also says what to check before you open an entry, because
+by then the operation may have a younger entry.
 
 ## What VanillaBP remembers about delivered tasks
 
-The inbound counterpart of the outbox: a remote BPMS may hand the same task out again, and VanillaBP records what
-it processed so a repeated delivery is answered from that record instead of running the handler twice (see
-[Workflow tasks](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). The store is picked per
-workflow aggregate, exactly like the outbox, so a record always rides the aggregate's own transaction:
+This is the inbound side of the outbox. A remote BPMS may hand out the same task again. VanillaBP
+records what it processed. So it answers a repeated delivery from that record and does not run the
+handler twice (see
+[Workflow tasks](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)). The store is
+chosen per workflow aggregate, exactly like the outbox. So a record always goes with the aggregate's
+own transaction:
 
-- With `quarkus-agroal` the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is acquired within
-  the running JTA transaction, so it is enlisted there. Where your database has naming rules,
-  `vanillabp.outbox.jdbc.delivery-table` gives the table a name of your own, the way `table` and `payload-table` do
-  it for the outbox. The same table answers which BPMS holds a task when you
-  complete it, which is what its `TASK_ID` column and the index on it are for.
-- With `quarkus-mongodb-client` they live in a collection `vanillabp-task-deliveries` of
-  `quarkus.mongodb.database`, keyed by the delivery. Where your database has naming rules,
-  `vanillabp.outbox.mongo.delivery-collection` gives the collection a name of your own, the way `collection` and
-  `payload-collection` do it for the outbox. Where MongoDB Panache registered a session for the running
-  transaction the record joins it and commits with the aggregate; without one it is written immediately and removed
-  again when the transaction does not commit, the same best-effort compensation the MongoDB outbox does.
-- The STORE settings are the outbox' ones and the retention is not: `vanillabp.outbox.create-schema` decides whether
-  VanillaBP creates table respectively index itself, `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the
-  defaults off, `vanillabp.outbox.mongo.delivery-collection` names the MongoDB collection, and
-  `vanillabp.delivery.retention` decides how long a record is kept after the BPMS last asked about it. That last
-  one is a property of its own because it decides correctness rather than how long support can read
-  along: a delivery arriving later than the retention finds no record and runs your handler a second time, while on
-  the outbox side the deduplication window ends with the dispatch and the retention only keeps a dispatched entry
-  readable. Where you do not set it, it follows `vanillabp.outbox.retention`, which is where the number lived before
-  the two were told apart, and VanillaBP says at startup which of the two applies. It is read globally and not per
-  workflow module: one cleanup per store deletes by age across the whole table. A task your application leaves open
-  is asked about until somebody completes it, so its record stays while the retention deletes the records of the
-  tasks which are done.
-- Any other persistence is served by a bean of your own implementing
-  `io.vanillabp.integration.spi.TaskDeliveryLog`, assigned to aggregates via
-  `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active the store is attributed
-  by the aggregate's persistence, exactly as the outbox is, so that assignment is only needed where you brought the
-  persistence yourself or want a store of your own. Without any store the startup says that deliveries are not
-  deduplicated and names the way out. Such a store decides for itself how long a record lives; where the record of an
-  open task has to survive the same way, implement `stillOpen`, which VanillaBP calls with the key of every
-  redelivery it answers.
-- `vanillabp.delivery.release-on-workflow-end` (default `false`, overridable per workflow module as
-  `vanillabp.workflow-modules.<id>.delivery.release-on-workflow-end`) lets a workflow which ended delete its own
-  records instead of waiting for the retention, see
-  [Workflow tasks](Workflow-tasks#how-long-a-delivery-is-remembered). Both stores above implement the deletion; a
-  store of your own which does not is named at startup together with the property.
+- With `quarkus-agroal`, the records live in a table `VANILLABP_TASK_DELIVERY`. The connection is
+  taken inside the running JTA transaction, so it is enlisted there. If your database has naming
+  rules, `vanillabp.outbox.jdbc.delivery-table` gives the table a name of your own, the way `table`
+  and `payload-table` do it for the outbox. The same table answers which BPMS holds a task when you
+  complete it. That is what its `TASK_ID` column and the index on it are for.
+- With `quarkus-mongodb-client`, they live in a collection `vanillabp-task-deliveries` of
+  `quarkus.mongodb.database`, keyed by the delivery. If your database has naming rules,
+  `vanillabp.outbox.mongo.delivery-collection` gives the collection a name of your own, the way
+  `collection` and `payload-collection` do it for the outbox. If MongoDB Panache registered a session
+  for the running transaction, the record joins it and commits with the aggregate. Without one, the
+  record is written at once and removed again if the transaction does not commit. That is the same
+  best-effort compensation which the MongoDB outbox does.
+- The STORE settings are those of the outbox, but the retention is not:
+  `vanillabp.outbox.create-schema` decides whether VanillaBP creates the table or the index itself.
+  `vanillabp.outbox.jdbc.enabled` / `.mongo.enabled` switch the defaults off.
+  `vanillabp.outbox.mongo.delivery-collection` names the MongoDB collection. And
+  `vanillabp.delivery.retention` decides how long a record is kept after the BPMS last asked about
+  it. That last one is a property of its own, because it decides correctness, not how long support
+  can read along. A delivery which arrives later than the retention finds no record and runs your
+  handler a second time. On the outbox side, the deduplication window ends with the dispatch, and the
+  retention only keeps a dispatched entry readable. If you do not set it, it follows
+  `vanillabp.outbox.retention`, where the number lived before the two were separated. VanillaBP says
+  at startup which of the two applies. It is read for the whole application, not per workflow
+  module, because one cleanup per store deletes by age across the whole table. The BPMS asks about a
+  task your application leaves open until somebody completes it. So the record of that task stays,
+  while the retention deletes the records of the tasks which are done.
+- For any other persistence, write a bean of your own which implements
+  `io.vanillabp.integration.spi.TaskDeliveryLog`. Assign it to aggregates through
+  `io.vanillabp.integration.spi.TaskDeliveryLogAware<MyAggregate>`. With both defaults active, the
+  store is assigned by the aggregate's persistence, exactly like the outbox. So you only need that
+  assignment if you brought the persistence yourself or want a store of your own. Without any store,
+  the startup says that deliveries are not deduplicated and names the way out. Such a store decides
+  for itself how long a record lives. If the record of an open task has to survive in the same way,
+  implement `stillOpen`. VanillaBP calls it with the key of every repeated delivery it answers.
+- `vanillabp.delivery.release-on-workflow-end` (default `false`, can be changed per workflow module
+  as `vanillabp.workflow-modules.<id>.delivery.release-on-workflow-end`) lets a workflow which ended
+  delete its own records, instead of waiting for the retention, see
+  [Workflow tasks](Workflow-tasks#how-long-a-delivery-is-remembered). Both stores above implement the
+  deletion. If a store of your own does not, the startup names it together with the property.
 
 ## Creating the tables with Liquibase or Flyway
 
-An application whose schema is a reviewed artifact applied by its deployment pipeline switches
-VanillaBP's table creation off and applies the statements itself:
+In some applications the schema is a reviewed artifact which the deployment pipeline applies. Such an
+application switches VanillaBP's table creation off and applies the statements itself:
 
 ```yaml
 vanillabp:
@@ -443,14 +463,14 @@ vanillabp:
     create-schema: false
 ```
 
-With that switch off, VanillaBP checks at startup that the tables of your relational database exist
-and **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-four-tables-vanillabp-owns-come-from-one-schema-artifact) when
-one is missing, naming the table, the property and the artifact to apply - instead of failing at the
+With that switch off, VanillaBP checks at startup that the tables in your relational database exist.
+If one is missing, it **ends the boot** [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#16-the-four-tables-vanillabp-owns-come-from-one-schema-artifact)
+and names the table, the property and the artifact to apply. That is better than failing at the
 first workflow start, hours after the deployment.
 
-The statements come from the artifact `io.vanillabp:vanillabp-schema`, which contains nothing but
-schema definitions, so a repository holding your migrations can depend on it without pulling the
-runtime:
+The statements come from the artifact `io.vanillabp:vanillabp-schema`. It contains nothing but
+schema definitions. So a repository which holds your migrations can depend on it without pulling in
+the runtime:
 
 ```xml
 <dependency>
@@ -465,46 +485,47 @@ runtime:
 <include file="vanillabp/schema/changelog.xml" />
 ```
 
-A table name you configured is a changelog property, so a renamed table needs no fork of the
-changelog: set `vanillabp.outbox.table`, `vanillabp.delivery.table`, `vanillabp.payload.table`
-respectively `vanillabp.housekeeping.table` as a changelog parameter. Write the same name on both
-sides, or the runtime looks for a table the changelog did not build. The runtime keys are
+A table name you configured is a changelog property. So a renamed table needs no copy of the
+changelog. Set `vanillabp.outbox.table`, `vanillabp.delivery.table`, `vanillabp.payload.table` or
+`vanillabp.housekeeping.table` as a changelog parameter. Write the same name on both sides, or the
+runtime looks for a table which the changelog did not build. The runtime keys are
 `vanillabp.outbox.jdbc.table`, `vanillabp.outbox.jdbc.payload-table`,
 `vanillabp.outbox.jdbc.delivery-table` and `vanillabp.outbox.jdbc.housekeeping-table`.
 
 The generated Flyway files cannot follow a name of yours. They are generated while
-`io.vanillabp:vanillabp-schema` is built, and nobody knows your names then, so they carry the
-defaults. Rename a table and you apply the changelog with Liquibase, or you edit the generated
-statements before you apply them.
+`io.vanillabp:vanillabp-schema` is built. Nobody knows your names then, so they carry the defaults.
+If you rename a table, apply the changelog with Liquibase, or edit the generated statements before
+you apply them.
 
-The changelog carries the indexes as well, and they are not decoration. The poller asks its store on
-every wake-up when the earliest entry it owes something to is due, and without an index that question
-reads the whole table: measured on PostgreSQL 16 with 200000 rows, 11 to 18 ms against 0.05 ms, and
-the first number grows with the table while the second does not. The outbox table gets three of them.
-Each one filters the same status and then reads a moment of its own: when the next entry is due, what
-the retention may delete, and how long the oldest waiting entry has already waited. The last of them
-is what the gauge `vanillabp.outbox.oldest.pending.age` is answered from, measured on PostgreSQL
-16.15 in September 2026 at 0.17 ms with a backlog of 1000 entries, 28 ms with 100000 and 78 ms with
-500000, against 0.07 ms at every size once the index is there. The table holding the payloads carries
-one of its own, over the moment a payload was written, and the delivery table gets one for what its
-retention deletes by plus the ones its reads need. An application which applied an earlier version of the
-changelog picks them up from the changeset of the version which added them. An application whose
-tables VanillaBP created is told at startup which index is missing and which statement adds it,
-because creating an index on a large table is a decision with a lock on it rather than something a
-boot should do behind your back.
+The changelog also carries the indexes, and they are not decoration. Each time the poller wakes up,
+it asks its store when the earliest entry it owes something to is due. Without an index, that
+question reads the whole table. We measured it on PostgreSQL 16 with 200000 rows: 11 to 18 ms
+without the index against 0.05 ms with it. The first number grows with the table, the second does
+not. The outbox table gets three indexes. Each one filters the same status and then reads a moment
+of its own: when the next entry is due, what the retention may delete, and how long the oldest
+waiting entry has already waited. The last one answers the gauge
+`vanillabp.outbox.oldest.pending.age`. We measured it on PostgreSQL 16.15 in September 2026. Without
+the index it took 0.17 ms with a backlog of 1000 entries, 28 ms with 100000 and 78 ms with 500000.
+With the index it took 0.07 ms at every size. The table which holds the payloads has its own index,
+on the moment a payload was written. The delivery table gets one for what its retention deletes by,
+plus the ones its reads need. An application which applied an earlier version of the changelog gets
+the indexes from the changeset of the version which added them. If VanillaBP created the tables of an
+application, the startup says which index is missing and which statement adds it. Creating an index
+on a large table locks it, so that is your decision and not something a boot should do behind your
+back.
 
-**With Flyway** the advice which holds on Spring Boot - one instance and one history table per owner
-of schema - does not survive this platform, so read this before copying it:
+**With Flyway**, the advice for Spring Boot does not work on this platform. That advice is one
+instance and one history table per owner of schema. Read this before you copy it:
 
 - the extension applies ONE configuration per datasource. A named configuration without a datasource
-  of the same name is skipped without a word, even when it carries a `jdbc-url` of its own.
-- a migration run of your own comes too late. Hibernate builds its session factory, and with
-  `quarkus.hibernate-orm.schema-management.strategy: validate` compares it against the schema, before
-  any `StartupEvent` observer runs.
+  of the same name is skipped without a word, even if it has a `jdbc-url` of its own.
+- a migration run of your own comes too late. Hibernate builds its session factory before any
+  `StartupEvent` observer runs. With `quarkus.hibernate-orm.schema-management.strategy: validate`,
+  it also compares the session factory against the schema at that time.
 
-A history per owner therefore costs either a datasource per history, whose pool exists for a single
-migration and is never used again, or the startup validation. What works instead is one timeline for
-everybody, with the version ranges kept apart:
+So a history per owner costs one of two things. Either you need a datasource per history, whose pool
+exists for a single migration and is never used again. Or you lose the validation at startup. What
+works instead is one timeline for everybody, with separate version ranges:
 
 ```yaml
 quarkus:
@@ -513,29 +534,29 @@ quarkus:
     migrate-at-start: true
 ```
 
-VanillaBP numbers its own migrations in its version range (`V2.0.0` today), so leave that range
-alone and an application and its workflow modules can number theirs freely. Flyway has no notion of
-who wrote a migration, but a collision is loud rather than silent: the boot ends with `Found more
+VanillaBP numbers its own migrations in its own version range (`V2.0.0` today). Leave that range
+alone, and an application and its workflow modules can number theirs freely. Flyway does not know who
+wrote a migration. But a clash is loud, not silent: the boot ends with `Found more
 than one migration with version X`.
 
-Which databases: **H2 and PostgreSQL are covered by tests**. MySQL, MariaDB, SQL Server, Oracle and
-DB2 ship as well, generated by Liquibase from the same changelog, but nothing here runs them - the
-same list the Camunda 7 engine serves, so VanillaBP is never the narrower of the two.
+Which databases: **tests cover H2 and PostgreSQL**. MySQL, MariaDB, SQL Server, Oracle and DB2 ship
+as well, generated by Liquibase from the same changelog, but nothing here runs them. It is the same
+list the Camunda 7 engine serves, so VanillaBP never supports fewer databases than the engine.
 
-On Quarkus all four tables VanillaBP writes into are ours, so the artifact covers everything except the
-Camunda 7 engine tables - those ship with the engine, as a Liquibase changelog
+On Quarkus, all four tables VanillaBP writes into belong to VanillaBP. So the artifact covers
+everything except the Camunda 7 engine tables. Those ship with the engine, as a Liquibase changelog
 (`org/camunda/bpm/engine/db/liquibase/camunda-changelog.xml`) and as plain create scripts.
 
-Both shapes are built and tested in the blueprints
-[persistence-liquibase](https://github.com/vanillabp/blueprints) and `persistence-flyway`, each with
-a Quarkus variant which carries the reasons above in its configuration.
+The blueprints [persistence-liquibase](https://github.com/vanillabp/blueprints) and
+`persistence-flyway` build and test both ways. Each has a Quarkus variant, and its configuration
+explains the reasons above.
 
 ### The same switch on MongoDB names indexes, not tables
 
-`vanillabp.outbox.create-schema` reaches the MongoDB stores as well, and it means something else
-there. MongoDB creates a collection with its first document, so there is no collection to create and
-none to check either. What VanillaBP would have created are the indexes its questions are answered
-from, and with the switch off they are yours:
+`vanillabp.outbox.create-schema` reaches the MongoDB stores as well, but there it means something
+else. MongoDB creates a collection with its first document. So there is no collection to create, and
+none to check either. What VanillaBP would have created are the indexes which answer its questions.
+With the switch off, they are your job:
 
 ```javascript
 db.getCollection("vanillabp-phase-two-outbox").createIndex({ "dedupKey": 1 }, { "unique": true });
@@ -550,31 +571,30 @@ db.getCollection("vanillabp-task-deliveries").createIndex({ "aggregateId": 1 });
 db.getCollection("vanillabp-task-deliveries").createIndex({ "workflowId": 1 });
 ```
 
-The names are the default ones. Where you gave a collection a name of your own with
+These are the default names. If you gave a collection a name of your own with
 `vanillabp.outbox.mongo.collection`, `vanillabp.outbox.mongo.payload-collection` or
 `vanillabp.outbox.mongo.delivery-collection`, use that name instead.
 
-You do not have to copy this list to find out what is missing. The startup reads what each of the
-three collections carries and warns about every index which is not there, with the statement above
-and a word on what it is read by. That stays a warning. The application boots, and until the index
-is there the question reads the whole collection, which costs more the longer the application has
-been running. The unique index over `dedupKey` is the one to act on first. It is not about speed:
-without it two nodes writing the same operation at the same moment both plan it, and the BPMS is
-called twice.
+You do not have to copy this list to find out what is missing. At startup, VanillaBP reads which
+indexes each of the three collections has. It warns about every missing index, with the statement
+above and a word on what reads it. That stays a warning. The application boots, and until the index
+exists, the question reads the whole collection. That costs more the longer the application runs.
+Act on the unique index on `dedupKey` first. It is not about speed. Without it, two nodes which write
+the same operation at the same moment both plan it, and the BPMS is called twice.
 
 ## Configure the adapters
 
-Each BPMS used by the application is configured as a named adapter below `vanillabp.adapters`. The key is the **adapter ID**, naming one *instance* of a BPMS; its `type` names the [BPMS adapter](BPMS-adapters) serving it.
+Each BPMS the application uses is configured as a named adapter below `vanillabp.adapters`. The key is the **adapter ID**, which names one *instance* of a BPMS. Its `type` names the [BPMS adapter](BPMS-adapters) which serves it.
 
 ### Zero configuration: the classpath IS the configuration
 
-An application with **one BPMS adapter extension and one workflow module needs no `vanillabp.*` property at all**. Everything VanillaBP could derive itself, it derives:
+An application with **one BPMS adapter extension and one workflow module needs no `vanillabp.*` property at all**. VanillaBP works out everything it can by itself:
 
-- the **adapter**: the single adapter type found in the classpath becomes the one configured adapter (its ID is the adapter type) and, being the only one, the prioritized adapter;
+- the **adapter**: the single adapter type found in the classpath becomes the one configured adapter (its ID is the adapter type). Because it is the only one, it is also the prioritized adapter;
 - the **workflow module**: every module found in the classpath (a `META-INF/workflow-module` descriptor) is known without a section of its own;
 - the **BPMN location**: see [the resources-location convention](Workflow-modules#where-vanillabp-looks-for-bpmn-files).
 
-Only settings the BPMS itself needs (e.g. the address of a remote cluster) have to be written, and they live in the adapter's own section:
+You only have to write the settings which the BPMS itself needs (e.g. the address of a remote cluster). They go into the adapter's own section:
 
 ```yaml
 vanillabp:
@@ -585,12 +605,12 @@ vanillabp:
 
 The conventions at work:
 
-- **The adapter's type defaults to its ID.** `vanillabp.adapters.<id>.type` is only required for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs are what makes several instances of the same BPMS possible, and they can never be derived, so they always need their `type`.
-  This default exists for applications upgrading from VanillaBP 1, where there was one adapter and its ID was its type. It is not a recommendation: an ID which says WHICH system it is (`camunda8-saas` next to `camunda8-onprem`, `camunda7-loans` next to `camunda7-claims`) is what an operator reads in a log line, in a metric tag and in a process definition id, and a migration from one Camunda 8 configuration to another needs two names anyway, because both cannot be called `camunda8`. **An adapter ID must never be renamed while workflows are running:** VanillaBP persists it to know what belongs to which BPMS. See [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
-- **A single configured adapter is the prioritized adapter.** `vanillabp.prioritized-adapters` may be omitted as long as exactly one adapter is configured.
-- **`vanillabp.retired-adapters`** names the adapter ids this application USED to have. VanillaBP asks its stores at startup which ids they still hold waiting outbox entries or records of open tasks for, and names one which is not configured any more: it was renamed, which loses workflows, or removed too early. Naming it here says the leftovers are known, see [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
+- **The adapter's type defaults to its ID.** You need `vanillabp.adapters.<id>.type` only for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs let you run several instances of the same BPMS. VanillaBP can never derive them, so they always need their `type`.
+  This default exists for applications which upgrade from VanillaBP 1, where there was one adapter and its ID was its type. It is not a recommendation. A good ID says WHICH system it is (`camunda8-saas` next to `camunda8-onprem`, `camunda7-loans` next to `camunda7-claims`). An operator reads it in a log line, in a metric tag and in a process definition id. And a migration from one Camunda 8 configuration to another needs two names anyway, because both cannot be called `camunda8`. **An adapter ID must never be renamed while workflows are running.** VanillaBP stores it to know what belongs to which BPMS. See [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
+- **A single configured adapter is the prioritized adapter.** You may leave out `vanillabp.prioritized-adapters` as long as exactly one adapter is configured.
+- **`vanillabp.retired-adapters`** names the adapter ids which this application USED to have. At startup, VanillaBP asks its stores for which ids they still hold waiting outbox entries or records of open tasks. It names any such id which is no longer configured. Either the id was renamed, which loses workflows, or it was removed too early. Naming it here says that you know about the leftovers, see [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
 
-*Quarkus limitation (only relevant for CUSTOM adapter IDs):* a section has to carry **at least one property**. Quarkus' configuration binder derives the configured IDs from the property *names* below `vanillabp.adapters`, so an entry without any property (`my-c7:` or `my-c7: {}`) contributes no name and is dropped silently. The ID never reaches VanillaBP, which therefore cannot point at the real cause and appends a note explaining exactly this to its guiding messages. Since an ID which *is* an adapter type is derived from the classpath anyway, this only affects custom IDs, and those need their `type` in any case:
+*Quarkus limitation (only for CUSTOM adapter IDs):* a section must have **at least one property**. The configuration binder of Quarkus finds the configured IDs from the property *names* below `vanillabp.adapters`. So an entry without any property (`my-c7:` or `my-c7: {}`) gives no name and is dropped without a word. The ID never reaches VanillaBP. So VanillaBP cannot point at the real cause, and it adds a note which explains exactly this to its guiding messages. An ID which *is* an adapter type comes from the classpath anyway. So this only affects custom IDs, and those need their `type` in any case:
 
 ```yaml
 vanillabp:
@@ -601,7 +621,7 @@ vanillabp:
 
 ### Several BPMS: naming the order is the whole configuration
 
-With several adapter extensions in the classpath VanillaBP never guesses which one starts new workflows, but as long as the adapter IDs *are* adapter types, naming the order is all it takes:
+With several adapter extensions in the classpath, VanillaBP never guesses which one starts new workflows. But as long as the adapter IDs *are* adapter types, naming the order is all you need:
 
 ```yaml
 vanillabp:
@@ -610,11 +630,11 @@ vanillabp:
     - camunda7    # existing workflows complete here
 ```
 
-The adapter sections are derived from that list. Anything deviating from the convention has to be written down: a custom ID needs its `type`, and two IDs of the same type have to be distinguishable (what that means is decided by [the adapter](BPMS-adapters), e.g. separate databases or separate cluster endpoints).
+VanillaBP derives the adapter sections from that list. You have to write down everything which differs from the convention. A custom ID needs its `type`. Two IDs of the same type must be distinguishable. What that means is up to [the adapter](BPMS-adapters), e.g. separate databases or separate cluster endpoints.
 
 ### Several BPMS: explicit IDs and priorities
 
-The order in which adapters are used is defined by `vanillabp.prioritized-adapters`, and which adapter is asked first can be said again for a workflow module and for a single workflow: [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). New workflows always start in the first adapter of the list which counts for them, existing workflows are located by asking the adapters in priority order (cached after the first successful election). That is what enables [BPMS migration](BPMS-migration) scenarios without touching business code.
+`vanillabp.prioritized-adapters` defines the order in which adapters are used. You can set again which adapter is asked first for a workflow module and for a single workflow: [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). New workflows always start in the first adapter of the list which counts for them. Existing workflows are found by asking the adapters in order of priority (cached after the first successful election). That is what makes [BPMS migration](BPMS-migration) possible without touching business code.
 
 ```yaml
 vanillabp:
@@ -632,18 +652,17 @@ vanillabp:
       deployment-failure: warn
 ```
 
-Adapter-specific settings (e.g. the connection to a remote BPMS) live in the SAME
-section: each adapter contributes its own keys to `vanillabp.adapters.<id>.*` (see
-[your adapter's wiki](BPMS-adapters) for its keys). There is no separate
-per-adapter namespace. A key which varies by scope may be written again for a workflow
-module, for a workflow and for a single task:
+Settings of one adapter (e.g. the connection to a remote BPMS) go into the SAME section. Each
+adapter adds its own keys to `vanillabp.adapters.<id>.*` (see [your adapter's wiki](BPMS-adapters)
+for its keys). There is no separate namespace per adapter. A key which differs by scope may be
+written again for a workflow module, for a workflow and for a single task:
 [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
 
-`deployment-failure: warn` only takes effect for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. A failing deployment of an adapter being first priority anywhere always aborts booting, since new workflows could not be started otherwise.
+`deployment-failure: warn` only works for adapters which are *not* first in the priority list, neither for the workflow module nor for any of its workflows. If an adapter has the first priority anywhere, a failed deployment to it always stops the boot. Otherwise new workflows could not be started.
 
 ### Migrating a single workflow (workflow-level overrides)
 
-The prioritized adapters can be overridden for a single workflow (BPMN process) of a workflow module. This is the way to migrate one process to a new BPMS while the rest of the module stays:
+You can override the prioritized adapters for a single workflow (BPMN process) of a workflow module. This is how you move one process to a new BPMS while the rest of the module stays:
 
 ```yaml
 vanillabp:
@@ -664,44 +683,43 @@ vanillabp:
 
 Two things happen automatically:
 
-- **Deployment union:** the workflow module's resources are deployed to every adapter named at the module level *or* at any workflow level (each such adapter receives the module's full resources, because deployment is file-granular while the election is process-granular). An adapter named only for a single workflow therefore still gets the deployment it needs to start that workflow.
-- **Validation:** a workflow ID configured below `workflows` which matches no executable BPMN process of the module does not prevent booting (the BPMN may arrive later during a migration) but is reported by a startup warning naming the known BPMN process IDs. A workflow-level `prioritized-adapters` entry referencing an unknown adapter ID aborts booting, like on the other levels.
+- **Deployment union:** the resources of the workflow module are deployed to every adapter named at the module level *or* at any workflow level. Each such adapter gets all the resources of the module, because deployment works per file while the election works per process. So an adapter named only for a single workflow still gets the deployment it needs to start that workflow.
+- **Validation:** a workflow ID below `workflows` may match no executable BPMN process of the module. That does not stop the boot, because the BPMN may arrive later during a migration. But a warning at startup reports it and names the known BPMN process IDs. If a `prioritized-adapters` entry at workflow level names an unknown adapter ID, the boot stops, as on the other levels.
 
 ### BPMN resources
 
-On startup VanillaBP reads all `.bpmn` files below each workflow module's configured
-resources location, wires them to the business code and deploys them to every
-prioritized adapter's BPMS, exactly like on Spring Boot. Quarkus specifics:
+At startup, VanillaBP reads all `.bpmn` files below the configured resources location of each
+workflow module. It wires them to the business code and deploys them to the BPMS of every
+prioritized adapter, exactly as on Spring Boot. What is special on Quarkus:
 
-- Only **classpath** locations are supported (e.g. `classpath:processes/loan-approval`):
-  the BPMN files are indexed at build time because a packaged Quarkus application
-  cannot scan patterns like `**/*.bpmn` at runtime. A `file:` location fails the
-  startup with a guiding message.
-- In dev mode a change to a BPMN file triggers a hot reload, and so does a new BPMN file
-  you add while the application runs.
-- Workflow processing starts before the application serves traffic (Quarkus'
-  `StartupEvent`), whereas Spring Boot starts it once the application is fully ready
-  (`ApplicationReadyEvent`). On graceful shutdown both platforms stop workflow
-  processing of extensions and adapters in reverse start order.
+- Only **classpath** locations are supported (e.g. `classpath:processes/loan-approval`). The BPMN
+  files are indexed at build time, because a packaged Quarkus application cannot scan patterns like
+  `**/*.bpmn` at runtime. A `file:` location fails the startup with a message which guides you.
+- In dev mode, a change to a BPMN file triggers a hot reload. So does a new BPMN file which you add
+  while the application runs.
+- On Quarkus, workflow processing starts before the application serves traffic (the
+  `StartupEvent` of Quarkus). Spring Boot starts it when the application is fully ready
+  (`ApplicationReadyEvent`). On a graceful shutdown, both platforms stop the workflow processing of
+  extensions and adapters in the reverse order of their start.
 
 ### Overriding configuration via environment variables
 
-All `vanillabp.*` properties can be overridden by environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limitation applies on all platforms: an environment variable can only **override** an adapter or workflow module already declared in a configuration file. It cannot **introduce** a new entry whose ID contains dashes or dots, because the binder cannot reconstruct the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). Instead of silently ignoring such a variable, VanillaBP fails the startup with a message naming the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
+You can override all `vanillabp.*` properties with environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limit applies on all platforms. An environment variable can only **override** an adapter or workflow module which a configuration file already declares. It cannot **introduce** a new entry whose ID contains dashes or dots. The binder cannot rebuild the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). VanillaBP does not silently ignore such a variable. It fails the startup with a message which names the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
 
-A key with a dash in it needs a second look, because the name of a variable is not the name of the property. Quarkus turns everything which is neither a letter nor a digit into an underscore and writes the name in capitals, so `vanillabp.adapters.camunda8.rest-address` is `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS` and the spelling without the dash, `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`, reaches nothing. One rule covers every key, wherever the dash sits.
+Look twice at a key with a dash in it, because the name of a variable is not the name of the property. Quarkus turns everything which is neither a letter nor a digit into an underscore and writes the name in capitals. So `vanillabp.adapters.camunda8.rest-address` becomes `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS`. The spelling without the dash, `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`, reaches nothing. One rule covers every key, wherever the dash is.
 
-Spring Boot reads the other spelling: there the form which is always read drops the dash (see [the same section on the Spring Boot page](Spring-Boot-integration#overriding-configuration-via-environment-variables)). An application deployed on both platforms, or a pipeline running one example against both, therefore sets two variables for one property. Nothing reports the wrong one: a variable no property matches is not read, and the setting keeps what the configuration file gave it.
+Spring Boot reads the other spelling. There, the form which always works drops the dash (see [the same section on the Spring Boot page](Spring-Boot-integration#overriding-configuration-via-environment-variables)). So an application deployed on both platforms, or a pipeline which runs one example on both, sets two variables for one property. Nothing reports the wrong one. A variable which matches no property is not read, and the setting keeps the value from the configuration file.
 
 ## Building a native image
 
-The extension builds as a native image. There is nothing to configure for it:
+The extension builds as a native image. You do not have to configure anything for it:
 
 ```shell
 mvn package -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true
 ```
 
-The BPMN files of your workflow modules and the configuration files they ship are put into the
-image on your behalf, so a binary reads a module's settings and its profile-specific variants
-exactly as the JVM does. What a profile still decides once the image exists, which file a
-binary does not read, and what your BPMS adapter adds to all of this:
+VanillaBP puts the BPMN files of your workflow modules and the configuration files they ship into
+the image for you. So a binary reads the settings of a module and its profile-specific files exactly
+as the JVM does. What a profile still decides after the image exists, which file a binary does not
+read, and what your BPMS adapter adds to all of this:
 [running a VanillaBP application as a native image](Native-images).

@@ -3,7 +3,7 @@ finish within seconds or wait for weeks. What matters is not how fast one workfl
 matters is how many operations all of them add up to, and VanillaBP is not built for thousands per
 second. This choice is behind several design decisions you will meet in this wiki. The most visible
 one: VanillaBP asks the BPMS (business process management system, the engine which runs your
-processes) which engine holds a workflow. It does not keep a register of its own. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry)
+processes) which engine holds a workflow. It does not keep a register of its own. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer)
 
 An application which needs thousands of workflow operations per second has to be optimised anyway.
 That happens in places a framework cannot reach, and a project with such needs usually has the

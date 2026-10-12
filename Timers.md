@@ -94,7 +94,7 @@ What arrives in the model is the text which the Java type writes for itself, and
 - A point in time travels as an `Instant`, an `OffsetDateTime` or a `ZonedDateTime`. A `java.util.Date` travels as
   the instant it holds. A `java.util.Calendar` is the one type VanillaBP refuses to share. An aggregate with a
   shared one does not boot, and the message asks for an `Instant`
-  [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#59-a-calendar-the-bpms-would-be-given-stops-the-boot).
+  [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#57-the-way-back-reads-what-the-way-out-wrote-and-refuses-the-forms-which-do-not-carry-a-value).
 
 ## How exact the firing is
 
@@ -132,7 +132,7 @@ your application, not in the model. Share it as an `Instant` or a `ZonedDateTime
 If you need a zone next to the point in time, it travels as a value of its own. A `java.time.ZoneId` and a
 `java.util.TimeZone` both reach the BPMS as the id of the zone, `Europe/Berlin`. A `java.util.Calendar` does
 not, and an aggregate which shares one does not boot
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#59-a-calendar-the-bpms-would-be-given-stops-the-boot).
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#57-the-way-back-reads-what-the-way-out-wrote-and-refuses-the-forms-which-do-not-carry-a-value).
 
 Working days, public holidays and business hours are not part of a BPMN timer at all. So they belong in your
 application for the same reason.

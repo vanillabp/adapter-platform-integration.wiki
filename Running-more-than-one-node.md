@@ -77,7 +77,7 @@ whatever the application already runs, for example Redis or a table of your own.
 [The election cache](BPMS-migration#the-election-cache) says what it holds and what its methods have to promise.
 [Watching the cache](BPMS-migration#watching-the-cache) shows how you tell whether yours does its job. On purpose,
 VanillaBP keeps no registry for you
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry).
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer).
 
 ## A redelivery may reach another node
 

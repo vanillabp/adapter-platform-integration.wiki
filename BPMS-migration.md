@@ -175,7 +175,7 @@ gets out of the way. Your transaction commits, its database connection goes back
 the rows it wrote are unlocked. The waiting happens where the entry is dispatched. That is waiting
 for a BPMS which cannot be reached, and waiting for a read model which has not caught up. There, it
 costs the entry time on the store, and it does not cost your application a connection.
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#27-phase-one-asks-once-and-the-waiting-happens-where-no-transaction-is-open)
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer)
 
 Reading is the exception, for the same reason. `getWorkflowHistory` and `getProcessDefinitions`
 have nothing to plan, and nobody repeats them later. So they wait themselves, limited by the same
@@ -252,7 +252,7 @@ cache written against it is not a second-class solution.
 adapter holds a workflow. It does not keep a register of its own. With an in-memory cache, every
 node asks that question once per workflow. With a shared cache, the node which started the workflow
 writes the association and every other node reads it. So the BPMS is asked once per workflow, not
-once per workflow and node. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry) Nothing else has to change, and the
+once per workflow and node. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer) Nothing else has to change, and the
 entries stay hints. A node which reads one still probes the adapter it names. So a wrong or stale
 entry costs a walk, but never a wrong route.
 

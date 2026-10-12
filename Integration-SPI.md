@@ -49,7 +49,7 @@ can serve a whole workflow module.
 The election cache is part of the integration SPI on purpose and not something internal. It is the
 recommended answer when asking the BPMS becomes the bottleneck of a cluster. And that answer has to
 be infrastructure which the application already runs
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#25-a-workflow-is-located-by-asking-not-by-a-registry).
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#5-what-the-election-remembered-is-a-hint-never-an-answer).
 
 A few more types are in the same artifact: `Election`, `PhaseOperation`, `PhaseTwoCall`, `StoredKey`.
 An outbox store of your own has to use them. They are documented where they are needed. A workflow

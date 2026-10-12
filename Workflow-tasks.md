@@ -736,7 +736,7 @@ documents this on its own *Configuration* page, and what it cannot deliver on it
 
 A BPMN model changes over time, and older workflows may not be able to follow a change. `@WorkflowTask(version = ...)`
 tells VanillaBP which versions of the process a method serves. So both versions can run side by side while the old
-workflows finish [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#5-a-method-serves-a-version-range-of-a-deployed-process-not-a-business-version):
+workflows finish [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#8-a-version-range-is-declared-per-method-or-per-workflow-service-class):
 
 ```java
 @WorkflowTask(taskDefinition = "chargeCreditCard", version = "<10")

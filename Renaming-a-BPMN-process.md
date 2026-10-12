@@ -131,7 +131,7 @@ INFO  4 workflow(s) still run on BPMN process 'order_approval' (workflow module 
       as they end, and it is what tells you when the declaration and the methods serving it can go.
 ```
 
-Nothing is wrong there. But watch the number: it tells you when the rename is over. Two other lines
+Nothing is wrong there. But watch the number: it tells you when the rename is over. Three other lines
 are worth acting on:
 
 - A task definition of an old version which NO method of yours serves is a warning. It is an error if

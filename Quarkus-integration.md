@@ -692,7 +692,9 @@ At startup, VanillaBP reads all `.bpmn` files below the configured resources loc
 workflow module. It wires them to the business code and deploys them to the BPMS of every
 prioritized adapter, exactly as on Spring Boot. What is special on Quarkus:
 
-- Only **classpath** locations are supported (e.g. `classpath:processes/loan-approval`). The BPMN
+- Only **classpath** locations are supported, with `classpath:` or `classpath*:` (e.g. the
+  convention `classpath*:loan-approval/processes/camunda8`, see
+  [Where VanillaBP looks for BPMN files](Workflow-modules#where-vanillabp-looks-for-bpmn-files)). The BPMN
   files are indexed at build time, because a packaged Quarkus application cannot scan patterns like
   `**/*.bpmn` at runtime. A `file:` location fails the startup with a message which guides you.
 - In dev mode, a change to a BPMN file triggers a hot reload. So does a new BPMN file which you add

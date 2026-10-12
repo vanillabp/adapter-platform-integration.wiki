@@ -16,7 +16,7 @@ In short: your business code stays. Dependencies, configuration and a few behavi
    did not explain.
 1. [Business Cockpit](#6-business-cockpit)<br>
    The renamed adapter artifacts, the moved keys, and the workflow module which quietly stops reporting.
-1. [Migrate in five steps](#7-migrate-in-five-steps)<br>
+1. [Migrate in six steps](#7-migrate-in-six-steps)<br>
    The order in which to do all of the above.
 
 ## 1. What stays as it is
@@ -615,9 +615,10 @@ Nothing to change in your code, but worth knowing before you go live.
   call the `ProcessService` of that process instead
   (see [Message correlation](Message-correlation#starting-a-workflow-by-message)). An adapter which cannot name the
   messages of its model is not checked, and the start says so.
-- **Camunda 8 cannot cancel a user task managed by Camunda with a BPMN error** (`cancelUserTask`) on any cluster
-  up to 8.9, and an error with guidance tells you so. Until the listeners of 8.10 arrive, you take such a task
-  away in your model ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
+- **Camunda 8 cannot cancel a user task managed by Camunda with a BPMN error** (`cancelUserTask`), and an error
+  with guidance tells you so. Clusters up to 8.9 have no command for it. The listeners of 8.10 make it possible, but
+  the adapter does not use them for this yet, on any release line. So you take such a task away in your model
+  ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
 
 ### A user task your cockpit showed as active while a check answered 404
 
@@ -640,7 +641,7 @@ Such a task only has a job, and the id your application holds for it is that job
 if it were a user task misses. In the same runs `UserTaskGet`, the empty `UpdateUserTask` and the user task search
 answered only "not found" for a full minute. At the same time the job command on the same key was accepted, and
 the engine said it still holds the instance. Version 2 does not serve that shape, and names it while it deploys.
-This is the first thing to do in [Migrate in five steps](#7-migrate-in-five-steps): change those models, and
+This is the first thing to do in [Migrate in six steps](#7-migrate-in-six-steps): change those models, and
 finish what is open on them before you upgrade.
 
 ### What the upgrade costs under load
@@ -763,7 +764,7 @@ The full list per BPMS, including the settings which are gone, is on the *Migrat
 [Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Migrating-from-version-1) and the
 [Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Migrating-from-version-1) wiki.
 
-## 7. Migrate in five steps
+## 7. Migrate in six steps
 
 0. **Camunda 8 with user tasks: check the models first, and finish what is open.** Up to 1.6.3, VanillaBP
    modelled a user task with a `formKey` in its `zeebe:formDefinition`. Version 2 does not serve such a user task.

@@ -533,15 +533,15 @@ The BPMS then gets a data structure like this:
 
 ```javascript
 {
-  items: [
+  orderItems: [
     {
-      id: 4711,
+      itemId: 4711,
       shippedAsNormalItem: true,
       shippedAsMediumItem: false,
       shippedAsBigItem: false,
     },
     {
-      id: 0815,
+      itemId: 815,
       shippedAsNormalItem: false,
       shippedAsMediumItem: false,
       shippedAsBigItem: true,

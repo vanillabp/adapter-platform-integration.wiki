@@ -220,12 +220,16 @@ A record takes about 300 bytes. So the default cache fills about 3&nbsp;MB, and 
 fill about 30&nbsp;MB. The limit is strict on purpose: a lost record costs one more round of asking
 the BPMS, never a wrong answer.
 
-**Without a shared cache, several nodes leave a small gap.** The record which makes VanillaBP wait
-for an eventually consistent BPMS is held by one node: the node which started the workflow or
-received a delivery of it. An operation which reaches any other node has no such record. So it does
-not wait, and it fails with a `WorkflowNotFoundException` while the BPMS is still catching up.
-Retrying the business operation works, because by then the workflow is searchable. A shared cache
-closes this gap.
+**Without a shared cache, several nodes leave a small gap.** The record in the cache is held by one
+node: the node which started the workflow or received a delivery of it. The start row described
+above covers most of the rest, because every node reads it. Three cases are left. The row is written
+only after your commit, when the outbox sends the start to the BPMS, so an operation in the moment
+before has nothing to read. An adapter which does not report the BPMS' own id of a workflow writes
+no such row. And a workflow started before the row existed has none. In these cases an operation
+which reaches another node does not wait. It fails with a `WorkflowNotFoundException` while the BPMS
+is still catching up. Retrying the business operation works, because by then the workflow is
+searchable. A shared cache closes this gap. [Running more than one node](Running-more-than-one-node)
+says when that is worth it.
 
 In a cluster, all instances of your application can share elections through one bean which
 implements `io.vanillabp.integration.spi.WorkflowAdapterCache`. That bean replaces the default

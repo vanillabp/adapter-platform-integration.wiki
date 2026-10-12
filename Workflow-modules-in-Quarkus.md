@@ -313,7 +313,7 @@ application. Spring Boot handled the question in yet another way. Now both platf
 
 The levels of adapter properties are a different question, and this rule does not affect them.
 `vanillabp.workflow-modules.loan-approval.adapters.camunda8.*` beats `vanillabp.adapters.camunda8.*`
-because it is [the more specific key](Workflow-modules#how-name-clashes-are-avoided). It does not matter
+because it is [the more specific key](Workflow-modules#the-levels-a-setting-is-written-at). It does not matter
 which file either of them stands in. Priority decides which value wins for the *same* key. Specificity
 decides between *different* keys. So a module which writes its own `vanillabp.workflow-modules.<its id>.*`
 still beats an adapter-wide value of the application. The application can win back by writing the

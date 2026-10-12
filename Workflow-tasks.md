@@ -508,8 +508,8 @@ and there is no such meaning. A value which no BPMS fires never arrives. A value
 different moments is worse than no value at all. `CREATED` is the delivery of the task, at whatever moment
 the model picked for it. `CANCELED` means the element goes away. The model decides which moment a method
 gets, with one listener per moment and one method per listener.
-[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#26-a-served-listener-is-told-when-its-element-is-canceled-through-the-listener-the-engine-already-fires)
-[(and why on Camunda 8)](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#33-a-cancel-listener-on-the-element-is-nothing-the-cluster-takes-so-a-served-listener-hears-created-again)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#20-a-listener-somebody-modelled-is-a-task-and-only-where-the-application-asked-for-it)
+[(and why on Camunda 8)](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#27-a-listener-somebody-modelled-is-a-task-where-the-application-asked-for-it-and-the-process-element-reports-a-cancelation)
 
 VanillaBP does keep a state for the delivery. That is a different thing from the state of an element
 in the model. The [record](#a-repeated-delivery-does-not-run-your-handler-again) written per delivery

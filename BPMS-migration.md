@@ -17,6 +17,8 @@ vendor to another.
    The meters the cache publishes, and what a rising number means.
 1. [Naming adapter ids, and never renaming them](#naming-adapter-ids-and-never-renaming-them)<br>
    Why VanillaBP stores an id, and what to do instead of renaming one.
+1. [Two adapter ids on one system](#two-adapter-ids-on-one-system)<br>
+   Why every adapter id needs a system of its own, and how VanillaBP checks it at startup.
 1. [Consistency of workflow starts (remote BPMS)](#consistency-of-workflow-starts-remote-bpms)<br>
    What the two-phase start guarantees while several BPMS are configured.
 1. [Leaving tenants behind](#leaving-tenants-behind)<br>
@@ -410,6 +412,40 @@ blocked and no longer part of the question. It waits for a person, not for a dis
 its own ERROR which names the workflow it lost. A rename while nothing is waiting and no record is
 left cannot be detected at all. There is nothing to compare against. But nothing breaks either,
 except process definition ids which an application already holds.
+
+### Two adapter ids on one system
+
+Each adapter id needs a system of its own. Two ids on one system are one BPMS with two names.
+Both would work on the same data and get in each other's way. VanillaBP checks this at startup,
+before anything is deployed, and the start ends if two ids share a system.
+
+- **Ids of the same type** are compared by their adapter. Only the adapter knows what makes two of
+  its instances different. For Camunda 7 this is the datasource and the table prefix. The page of
+  each adapter says what it compares.
+- **Ids of different types** are compared by VanillaBP itself. Some adapter types run on the same
+  kind of system. Camunda 7 and its forks CIB seven and Operaton all use the same database tables
+  (`ACT_*`). Such an adapter tells VanillaBP which system an id works on. VanillaBP refuses two ids
+  with the same system, whatever their types are.
+
+The second check matters exactly when you migrate. Say you move from Camunda 7 to one of its forks
+and run both engines side by side. If both engines use the same datasource without a table prefix,
+each job executor runs the jobs of the other one. Nothing fails at startup, and the damage shows
+later. So VanillaBP stops the start and says what to do:
+
+```
+The adapters 'c7' (type 'camunda7'), 'cib' (type 'cibseven') work on the SAME system: datasource
+<the application's default datasource>, table prefix <no table prefix>. [...] Give each adapter id
+a system of its own:
+  - for type 'camunda7', 'cibseven': give each one its own datasource
+    ('vanillabp.adapters.<id>.data-source-name'), or its own engine tables on the shared datasource
+    ('vanillabp.adapters.<id>.table-prefix', [...])
+or remove all but one of these adapters.
+```
+
+Ids of different types on different systems are fine. That is the migration setup.
+
+Adapters whose types can never meet, such as Camunda 7 and Camunda 8, do not take part in the
+second check. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#129-two-adapter-ids-of-any-type-must-not-work-on-the-same-system)
 
 ### Consistency of workflow starts (remote BPMS)
 

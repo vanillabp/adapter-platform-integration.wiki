@@ -716,7 +716,7 @@ This is the reminder above. Two tokens, two `@WorkflowTask` methods, one aggrega
 
 You recognise it in the model, and VanillaBP reports it while the application starts (see [what VanillaBP does](#what-vanillabp-does)). The window is the overlap of the two branches. That is usually the longest of all pairs here. A reminder branch next to an approval task overlaps for as long as the approval is open.
 
-One entity per phase fits this pair best. The branches do different things, and a data model which says so is better anyway. `@DynamicUpdate` fits where the branches write different attributes. Neither fits two branches which write the same attribute. There, a version attribute with a retry is what is left.
+One entity per phase fits this pair best. The branches do different things, and a data model which says so is better anyway. `@DynamicUpdate` fits where the branches write different attributes. Neither fits two branches which write the same attribute. There, a version attribute with a retry is what is left. Where both branches are `@WorkflowTask` methods, that retry is the redelivery of the BPMS, not an annotation in your code ([why](#not-on-a-workflowtask-method)). Where one branch is the API call of your application, the retry of that branch is yours.
 
 #### One task delivered to two nodes
 
@@ -726,7 +726,7 @@ VanillaBP remembers a processed delivery. It answers a repeated one from that re
 
 The window is the length of your method, once, and it is the same on every BPMS.
 
-A version attribute is the way out. The delivery which lost fails on the conflict, and the BPMS delivers it again. By then the record of the other delivery is there to answer it. `@DynamicUpdate` does not help with this pair, because both runs write the same attributes. One entity per phase does not help either, because both runs are the same phase.
+A version attribute is the way out. The delivery which lost fails on the conflict, and the BPMS delivers it again. That redelivery is the whole retry, and you write none yourself ([why](#not-on-a-workflowtask-method)). By then the record of the other delivery is there to answer it. `@DynamicUpdate` does not help with this pair, because both runs write the same attributes. One entity per phase does not help either, because both runs are the same phase.
 
 #### Your application against itself
 
@@ -746,13 +746,23 @@ A repeated dispatch which runs the same handler twice is one writer, twice. The 
 
 A report which arrives late, or two reports which arrive in the other order, is not this either. There the aggregate is intact, and the receiver saw an older state of it. The question is which state a report carries, not which write survived.
 
+An iteration of a parallel multi-instance which does not change the aggregate is not a writer either. VanillaBP saves the aggregate after every `@WorkflowTask` method. With JPA, Hibernate writes nothing for an entity which did not change. MongoDB has no such check. A repository replaces the whole document on every save, and `@Version` or an auditing field like `@LastModifiedDate` changes the document each time. Inside a MongoDB transaction, all iterations but one would then fail on a write conflict, although none of them changed anything. So the persistence of the platform remembers the document as it was loaded, for Spring Data MongoDB and for MongoDB Panache. Right before the save, it builds the document it would write now and compares the two. If they are the same, it writes nothing. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md)
+
+What counts is what lands in the document:
+
+- A reference to a document of another collection is stored as the reference only. That is `@DBRef` and `@DocumentReference` on Spring Data, and an id you store yourself on Panache, which has no references of its own. So an iteration may change the record a reference points to, and the aggregate is not written. This is the usual way to give each iteration a record of its own.
+- A reference which points to another record, is added or is removed is a change.
+- An object which is mapped into the document as a sub-document is part of it. Every change in there is a change.
+
+A lazy `@DBRef` is compared without loading it. Iterations which really change the aggregate still collide. MongoDB reports a write conflict, and VanillaBP reports it like a version conflict (see [what VanillaBP does](#what-vanillabp-does)). For them the ways out below stay the same: a document per iteration (way 1 or 4), or a version attribute (way 3). The retry of an iteration which lost is the redelivery of the BPMS ([why](#not-on-a-workflowtask-method)). An `AggregatePersistenceAware` of your own decides by itself whether it writes an aggregate which did not change.
+
 ### Five ways to deal with it
 
 Which one fits depends on what the writers do, not on taste. The pairs above name the one which works for them.
 
 1. One entity per phase, so the writers do not share a record at all. The reminder branch counts in its own entity, related to the aggregate. The collision cannot happen. The price is a data model which says what the workflow does.
 2. `@DynamicUpdate` (JPA/Hibernate), which writes only the columns a transaction really changed. Writers which touch DIFFERENT attributes then no longer overwrite each other. Two writers which touch the SAME attribute still do.
-3. A version attribute plus a retry of your own. `@Version` (JPA as well as Spring Data) turns the silent overwrite into an optimistic locking exception. The transaction which lost has to run again, in your code, where the retry belongs (see below).
+3. A version attribute plus a retry of your own. `@Version` (JPA as well as Spring Data) turns the silent overwrite into an optimistic locking exception. The transaction which lost has to run again, in your code, where the retry belongs (see below). Where the transaction which lost is the one of a `@WorkflowTask` method, the BPMS runs it again, and you write no retry ([why](#not-on-a-workflowtask-method)).
 4. A relation you add to instead of an attribute you change. The reminder branch adds a row ("reminder sent at ...") instead of raising a counter, and whoever needs the number counts the rows. Two writers never touch the same value.
 5. A call to the outside which is sent after the commit, not during the transaction. This one does not prevent the collision. It makes the retry of number 3 safe. A retry is delicate because of the remote call a method may already have made. A call which goes out through a transaction outbox has not happened yet when the transaction rolls back. VanillaBP handles its own work that way, and an [extension](Extensions#if-you-are-building-an-extension-work-for-after-the-commit) may plan work of its own in the same store.
 
@@ -789,6 +799,10 @@ The aggregate is read inside the method, never passed in. An instance from befor
 
 Everything the method does outside your database has to be safe to repeat. No annotation fixes that part. If the method calls a remote API, move the call out of the transaction: plan it through an outbox, or make it after the commit. Until then a retry is worse than a failure, because it repeats the call and nobody notices.
 
+<a id="not-on-a-workflowtask-method"></a>This recipe is for the transactions your application opens itself: around an API call, or in a job of yours. It does not work on a `@WorkflowTask` method. VanillaBP opens the transaction around that method, and it saves the aggregate after the method has returned. The conflict shows up at that save or at the commit, and both happen outside the method. So `@Retryable` on the method never sees the exception. If it did see one, it would only repeat the body inside a transaction which has failed already. On Camunda 7 the method runs inside the transaction of the engine. The same holds there, because the engine commits after your method has returned.
+
+The retry of a `@WorkflowTask` method is the redelivery of the BPMS. VanillaBP passes the conflict on unchanged [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved). The BPMS delivers the task again, and it raises an incident once its attempts are used up. Each adapter sets this up in its own way. On Camunda 8, `vanillabp.adapters.<id>.retry-backoff` sets the wait between two attempts, and the retries of the task in your model set how many there are. On Camunda 7, the job executor retries as `camunda:failedJobRetryTimeCycle` in your model says. [The page of your adapter](BPMS-adapters) has the details.
+
 VanillaBP does not use this recipe for itself, and it says so where it reports the conflict. A `@WorkflowTask` method may have called a remote API before the commit failed. A silent retry inside the framework would repeat that call and hide the conflict at the same time. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
 ### What VanillaBP does
@@ -805,7 +819,7 @@ An extension whose handlers never write can say so when it is wired, and then yo
 
 The other pairs you have to find yourself. Two extensions against each other, a task delivered twice, and your own code against itself leave no trace which a start can read. A check which guesses would be worse than this sentence.
 
-VanillaBP reports the conflict where it owns the transaction: in a `@WorkflowTask` method, in a workflow the BPMS started by itself, and in the `@WorkflowEnded` notification. When the commit of one of those fails on a version conflict, one ERROR names the workflow module, the BPMN process, the aggregate and the task. It also says that whatever the run changed is gone.
+VanillaBP reports the conflict where it owns the transaction: in a `@WorkflowTask` method, in a workflow the BPMS started by itself, and in the `@WorkflowEnded` notification. When the commit of one of those fails on a version conflict, or on a write conflict of a MongoDB transaction, one ERROR names the workflow module, the BPMN process, the aggregate and the task. It also says that whatever the run changed is gone.
 
 It never retries. The exception is passed on unchanged, so the BPMS uses its own retry rules: the job is retried as configured, and it ends in an incident once the attempts are used up. The reason not to retry inside the framework is the handler itself. It may have called a remote API before the commit failed, and a quiet retry would repeat that call and hide that anything went wrong. What each BPMS does with such a job is described in [its wiki](BPMS-adapters).
 

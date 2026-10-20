@@ -508,6 +508,13 @@ Nothing to change in your code, but worth knowing before you go live.
   (see [Workflow aggregates](Workflow-aggregates#telling-the-bpms-that-the-aggregate-changed)). On Camunda 7 this
   makes conditional events usable. On Camunda 8 it finds the workflow by searching the cluster. This is one of the
   reasons why that adapter needs a cluster it can search.
+- **An aggregate in MongoDB which did not change is not written.** Version 1 wrote the aggregate after every
+  `@WorkflowTask` method. On MongoDB that replaced the whole document, and with `@Version` the version went up each
+  time. So the iterations of a parallel multi-instance failed on write conflicts, even when none of them changed
+  anything. Version 2 writes only an aggregate which changed since it was loaded. A record which the aggregate only
+  references may change without counting. With `@Version`, a handler which only reads no longer fails because
+  somebody else changed the aggregate meanwhile, the same as on JPA
+  (see [Workflow aggregates](Workflow-aggregates#what-looks-like-a-second-writer-and-is-not)).
 - **Workflows the BPMS starts on its own now get a workflow aggregate.** In version 1 you could not use a timer,
   signal or conditional start event. The workflow had no aggregate, so nothing could be routed to it. In
   VanillaBP 2 a `@WorkflowStartedByBpms` method of your workflow service builds the aggregate and gives the

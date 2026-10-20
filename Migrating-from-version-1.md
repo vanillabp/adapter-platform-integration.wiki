@@ -514,7 +514,11 @@ Nothing to change in your code, but worth knowing before you go live.
   anything. Version 2 writes only an aggregate which changed since it was loaded. A record which the aggregate only
   references may change without counting. With `@Version`, a handler which only reads no longer fails because
   somebody else changed the aggregate meanwhile, the same as on JPA
-  (see [Workflow aggregates](Workflow-aggregates#what-looks-like-a-second-writer-and-is-not)).
+  (see [Workflow aggregates](Workflow-aggregates#what-looks-like-a-second-writer-and-is-not)). Check one thing
+  before you go live: an aggregate which did not change fires no save event. A listener or callback which saves the
+  documents behind `@DBRef` or `@DocumentReference` when the aggregate is saved (`onBeforeConvert`,
+  `BeforeConvertCallback` and the like) no longer runs then, and a change made only to such a document is lost without
+  a word. Save that document in your handler, through its own repository.
 - **Workflows the BPMS starts on its own now get a workflow aggregate.** In version 1 you could not use a timer,
   signal or conditional start event. The workflow had no aggregate, so nothing could be routed to it. In
   VanillaBP 2 a `@WorkflowStartedByBpms` method of your workflow service builds the aggregate and gives the

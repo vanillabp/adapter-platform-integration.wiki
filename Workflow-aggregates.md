@@ -756,6 +756,8 @@ What counts is what lands in the document:
 
 A lazy `@DBRef` is compared without loading it. Iterations which really change the aggregate still collide. MongoDB reports a write conflict, and VanillaBP reports it like a version conflict (see [what VanillaBP does](#what-vanillabp-does)). For them the ways out below stay the same: a document per iteration (way 1 or 4), or a version attribute (way 3). The retry of an iteration which lost is the redelivery of the BPMS ([why](#not-on-a-workflowtask-method)). An `AggregatePersistenceAware` of your own decides by itself whether it writes an aggregate which did not change.
 
+So the aggregate is written only when it changed. A document it references is never saved with it. Spring Data does not do that anyway, so your application saves such a document itself. Do not rely on a save event of the aggregate for this, or for anything else. That means an `AbstractMongoEventListener` (for example `onBeforeConvert`), a `BeforeConvertCallback`, `BeforeSaveCallback` or `AfterSaveCallback`, and your own audit or outbox listeners. An aggregate which did not change fires none of them. A change you made only to a referenced document would then be lost without a word. On Panache the same holds for a repository whose `persistOrUpdate` you overrode to save more. Instead, save the referenced document in your handler, through its own repository. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#130-a-workflow-aggregate-which-did-not-change-is-not-written)
+
 ### Five ways to deal with it
 
 Which one fits depends on what the writers do, not on taste. The pairs above name the one which works for them.

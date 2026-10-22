@@ -227,7 +227,8 @@ node: the node which started the workflow or received a delivery of it. The star
 above covers most of the rest, because every node reads it. Three cases are left. The row is written
 only after your commit, when the outbox sends the start to the BPMS, so an operation in the moment
 before has nothing to read. An adapter which does not report the BPMS' own id of a workflow writes
-no such row. And a workflow started before the row existed has none. In these cases an operation
+no such row. And a workflow started before the row existed has none, until an operation found it by
+searching and your adapter reported what it found. In these cases an operation
 which reaches another node does not wait. It fails with a `WorkflowNotFoundException` while the BPMS
 is still catching up. Retrying the business operation works, because by then the workflow is
 searchable. A shared cache closes this gap. [Running more than one node](Running-more-than-one-node)

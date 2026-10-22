@@ -312,6 +312,19 @@ start reached your BPMS. One thing is worth knowing about the second case. A wor
 BPMS only exists after your transaction committed. So a report of a changed aggregate in that
 transaction finds no id yet. There is no instance to name there either.
 
+Each start has one writer of the row. A remote BPMS like Camunda 8 reports the start of your own
+workflow back to VanillaBP right away. VanillaBP finds your aggregate there and writes nothing,
+because the outbox writes the row of that start. A start by message is the exception: Camunda 8
+does not say which instance a message started, so there the row is written when the BPMS reports
+the start. One writer matters on MongoDB with transactions. There, a second insert of the same
+document in another transaction ends that transaction, and the work in it is lost or repeated.
+
+A workflow which version 1 started has no row. Every operation on it then asks your BPMS where it
+runs, and on Camunda 8 that is a search. Where your adapter has to search in the outbox and reports
+what it found, VanillaBP writes the row then, once. It only adds a row where none is, and it never
+replaces one. An adapter which does not report it leaves things as they are, and the operations
+keep asking.
+
 Every row also says on which version of its process the workflow runs, in the column
 `PROCESS_VERSION`. That is the version as your BPMS counts it: a number on Camunda 7 and Camunda 8,
 or a version tag where the BPMS has only that. Both a delivery row and a start row carry it,

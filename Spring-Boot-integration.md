@@ -704,8 +704,9 @@ yet whether IntelliJ IDEA does that.
 
 Profile files such as `application-camunda7.yaml` are not a problem here, as far as the
 [IntelliJ IDEA help](https://www.jetbrains.com/help/idea/spring-boot.html#custom-configuration-files)
-says. It finds them by their name. A file with another name can be added by hand. This was not tried
-with the keys of VanillaBP either.
+says. It finds them by their name. A file with another name can be added by hand, and the file of a
+workflow module, `<workflow-module-id>.yaml`, is such a file. This was not tried with the keys of
+VanillaBP either.
 
 On Quarkus the answer depends on the plugin, see
 [the same section on the Quarkus page](Quarkus-integration#what-your-ide-completes).

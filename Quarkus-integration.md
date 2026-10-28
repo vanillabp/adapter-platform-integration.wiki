@@ -25,7 +25,7 @@ VanillaBP supports business process applications built as a monolith or as micro
 
 If you use several modules, you usually keep the *workflow modules* apart from the main Quarkus application. The [workflow modules](Workflow-modules-in-Quarkus#defining-a-workflow-module) page has concrete examples.
 
-To decouple them further, each workflow module can bring its own configuration files (YAML and/or `.properties`), named after the [workflow module ID](Workflow-modules#workflow-module-id). VanillaBP loads these files automatically and merges them into the Quarkus configuration as **defaults**. Whatever the application configures wins over them, `application.yaml` and its profile files included. Profile-specific files (e.g. `loan-approval-prod.yaml`) work as well. In projects with several modules, you can put the configuration files into a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`). That is the same convention as for all other resources of a workflow module.
+To decouple them further, each workflow module can bring its own configuration files (YAML and/or `.properties`), named after the [workflow module ID](Workflow-modules#workflow-module-id). VanillaBP loads these files automatically and merges them into the Quarkus configuration as **defaults**. Whatever the application configures wins over them, `application.yaml` and its profile files included. Profile-specific files (e.g. `loan-approval-prod.yaml`) work as well. In projects with several modules, you can put the configuration files into a subdirectory named after the workflow module ID (e.g. `loan-approval/loan-approval.yaml`). That is the same convention as for all other resources of a workflow module. Your IDE does not complete keys in these files, see [What your IDE completes](#what-your-ide-completes).
 
 The main rule: put everything a workflow module needs into its own configuration files. The `application.yaml` should only hold values which really concern the whole application, such as database settings, server configuration or the definitions of the VanillaBP adapters. Properties of one module, like endpoint URLs, timeouts or feature flags, belong in the module's own files. So the workflow module more and more becomes a self-contained application inside the application. See [Configuration](Workflow-modules-in-Quarkus#configuration) for the details and for which file wins.
 
@@ -730,6 +730,7 @@ The other is Quarkus Tools from Red Hat. They fail in different places:
 | `application.properties` | completes | completes, also below a map key |
 | `application.yaml` | completes, also below a map key | completes, but not below a map key |
 | `application-<profile>.yaml`, for example `application-camunda7.yaml` | completes nothing | completes, but not below a map key |
+| `<workflow-module-id>.yaml`, for example `loan-approval.yaml` | completes nothing | completes nothing |
 
 A map key is a name you choose: the adapter id below `vanillabp.adapters`, the workflow module id below
 `vanillabp.workflow-modules`, and the BPMN process id and the task definition further down. Most keys
@@ -742,11 +743,19 @@ Where the table comes from:
   [IDEA-356217](https://youtrack.jetbrains.com/issue/IDEA-356217). A maintainer of Red Hat reproduced the
   gap in [intellij-quarkus#1346](https://github.com/redhat-developer/intellij-quarkus/issues/1346). With
   Quarkus Tools installed, the profile files worked for him.
+- The file of a workflow module was tried in IntelliJ IDEA Ultimate as well: `loan-approval.yaml` gets "No
+  suggestions" from the plugin of JetBrains. Quarkus Tools look at a YAML file only if its name matches
+  `application(-.+)?\.ya?ml`, as their code says, so they skip it too. Neither plugin knows that VanillaBP
+  loads this file. If you want completion while you write such a file, write the keys in
+  `application.yaml` first and move them over when they are done.
 - The column of Red Hat was not tried in an IDE. It comes from the code of lsp4mp, the language server
   behind Quarkus Tools. For a `.properties` file, lsp4mp matches a map key against any name and offers
   the key with a placeholder to fill in. For YAML, it builds a JSON schema first. In that schema, the
   placeholder of a map becomes a key which is literally called `{*}`. So below your adapter id, nothing in
   the schema matches, and nothing is offered.
+
+If the missing profile files hit you, vote for
+[IDEA-356217](https://youtrack.jetbrains.com/issue/IDEA-356217).
 
 ### If you use the plugin of JetBrains: profile values in `application.yaml`
 

@@ -704,16 +704,15 @@ yet whether IntelliJ IDEA does that.
 
 Profile files such as `application-camunda7.yaml` are not a problem here, as far as the
 [IntelliJ IDEA help](https://www.jetbrains.com/help/idea/spring-boot.html#custom-configuration-files)
-says. It finds them by their name. A file with another name has to be added by hand, and the file of
-a workflow module, `<workflow-module-id>.yaml`, is such a file. The help describes the way like this:
+says. It finds them by their name.
 
-1. Open **File | Project Structure | Facets** and select the Spring facet of the module.
-2. Click **Customize Spring Boot** on the right.
-3. Click **Add** and pick the file from the project tree. A file which IntelliJ IDEA now treats as
-   configuration shows the Spring Boot icon.
-
-The steps come from the help of IntelliJ IDEA 2023.1. Newer versions may name them differently. This
-was not tried with the keys of VanillaBP.
+The file of a workflow module, `<workflow-module-id>.yaml`, gets no completion. It was tried in IntelliJ
+IDEA Ultimate with a project of several Maven modules. The workflow module is a module of its own, and
+IntelliJ IDEA does not take it for a Spring Boot application, so it has no Spring facet. Adding the facet
+and the file by hand (**File | Project Structure | Facets**, then **Customize Spring Boot**) did not
+help either. Most likely because the file lies in another module than the application which loads it.
+If you want completion while you write such a file, write the keys in the `application.yaml` of the
+application first and move them over when they are done.
 
 On Quarkus the answer depends on the plugin, see
 [the same section on the Quarkus page](Quarkus-integration#what-your-ide-completes).

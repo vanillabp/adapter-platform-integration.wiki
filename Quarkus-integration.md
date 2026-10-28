@@ -449,7 +449,7 @@ own transaction:
   for itself how long a record lives. If the record of an open task has to survive in the same way,
   implement `stillOpen`. VanillaBP calls it with the key of every repeated delivery it answers.
 - `vanillabp.delivery.release-on-workflow-end` (default `false`, can be changed per workflow module
-  as `vanillabp.workflow-modules.<id>.delivery.release-on-workflow-end`) lets a workflow which ended
+  as `vanillabp.workflow-modules.<workflow-module-id>.delivery.release-on-workflow-end`) lets a workflow which ended
   delete its own records, instead of waiting for the retention, see
   [Workflow tasks](Workflow-tasks#how-long-a-delivery-is-remembered). Both stores above implement the
   deletion. If a store of your own does not, the startup names it together with the property.
@@ -609,7 +609,7 @@ vanillabp:
 
 The conventions at work:
 
-- **The adapter's type defaults to its ID.** You need `vanillabp.adapters.<id>.type` only for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs let you run several instances of the same BPMS. VanillaBP can never derive them, so they always need their `type`.
+- **The adapter's type defaults to its ID.** You need `vanillabp.adapters.<adapter-id>.type` only for a *custom* adapter ID (`old-bpms`, `c7-legacy`, …) which does not match an adapter type. Custom IDs let you run several instances of the same BPMS. VanillaBP can never derive them, so they always need their `type`.
   This default exists for applications which upgrade from VanillaBP 1, where there was one adapter and its ID was its type. It is not a recommendation. A good ID says WHICH system it is (`camunda8-saas` next to `camunda8-onprem`, `camunda7-loans` next to `camunda7-claims`). An operator reads it in a log line, in a metric tag and in a process definition id. And a migration from one Camunda 8 configuration to another needs two names anyway, because both cannot be called `camunda8`. **An adapter ID must never be renamed while workflows are running.** VanillaBP stores it to know what belongs to which BPMS. See [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
 - **A single configured adapter is the prioritized adapter.** You may leave out `vanillabp.prioritized-adapters` as long as exactly one adapter is configured.
 - **`vanillabp.retired-adapters`** names the adapter ids which this application USED to have. At startup, VanillaBP asks its stores for which ids they still hold waiting outbox entries or records of open tasks. It names any such id which is no longer configured. Either the id was renamed, which loses workflows, or it was removed too early. Naming it here says that you know about the leftovers, see [naming adapter ids, and never renaming them](BPMS-migration#naming-adapter-ids-and-never-renaming-them).
@@ -657,7 +657,7 @@ vanillabp:
 ```
 
 Settings of one adapter (e.g. the connection to a remote BPMS) go into the SAME section. Each
-adapter adds its own keys to `vanillabp.adapters.<id>.*` (see [your adapter's wiki](BPMS-adapters)
+adapter adds its own keys to `vanillabp.adapters.<adapter-id>.*` (see [your adapter's wiki](BPMS-adapters)
 for its keys). There is no separate namespace per adapter. A key which differs by scope may be
 written again for a workflow module, for a workflow and for a single task:
 [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
@@ -710,7 +710,7 @@ prioritized adapter, exactly as on Spring Boot. What is special on Quarkus:
 
 ### Overriding configuration via environment variables
 
-You can override all `vanillabp.*` properties with environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limit applies on all platforms. An environment variable can only **override** an adapter or workflow module which a configuration file already declares. It cannot **introduce** a new entry whose ID contains dashes or dots. The binder cannot rebuild the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). VanillaBP does not silently ignore such a variable. It fails the startup with a message which names the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<id>.type`) and use environment variables to override its values.
+You can override all `vanillabp.*` properties with environment variables (e.g. `VANILLABP_ADAPTERS_CAMUNDA8_DEPLOYMENT_FAILURE=warn`). One limit applies on all platforms. An environment variable can only **override** an adapter or workflow module which a configuration file already declares. It cannot **introduce** a new entry whose ID contains dashes or dots. The binder cannot rebuild the ID from the variable's name (`C8_CLOUD` could mean `c8-cloud`, `c8.cloud` or a nested key). VanillaBP does not silently ignore such a variable. It fails the startup with a message which names the variable, the configured IDs and the fix: declare the ID in a configuration file (e.g. `vanillabp.adapters.<adapter-id>.type`) and use environment variables to override its values.
 
 Look twice at a key with a dash in it, because the name of a variable is not the name of the property. Quarkus turns everything which is neither a letter nor a digit into an underscore and writes the name in capitals. So `vanillabp.adapters.camunda8.rest-address` becomes `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS`. The spelling without the dash, `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`, reaches nothing. One rule covers every key, wherever the dash is.
 

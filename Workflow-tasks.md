@@ -684,7 +684,7 @@ More rules:
 - **A method and a line for the same task end the start.** The method would answer the task, and so would whatever the line stands for. Remove one of them.
 - **A line above the task covers only the tasks without a method.** You may write the line for the workflow, the workflow module or the application. It then marks every task below it which has no method. A task with a method keeps it, and nothing is said about it. So one line is enough for a workflow whose user tasks are worked on in a task list, and its service tasks keep their methods. A line at the task which says `false` takes a single task back out.
 - **A line which no model needs is a warning.** Once the workflow module is deployed, VanillaBP compares every such line with the tasks of the models it deployed. It names the lines which match nothing. So a list of names cannot go out of date without anybody noticing. A line for a workflow or a workflow module which covers no task without a method is named as well. Versions your BPMS still holds are not checked, and neither are their user tasks, because nobody can change those models any more.
-- **The line may name one adapter.** Two adapters of a [BPMS migration](BPMS-migration) may disagree about a task, because one BPMS has a connector for it and the other has not. Then write the line below `adapters.<id>` of the task. The key knows every level a setting may be written at, see [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). A line above the task covers only the tasks without a method.
+- **The line may name one adapter.** Two adapters of a [BPMS migration](BPMS-migration) may disagree about a task, because one BPMS has a connector for it and the other has not. Then write the line below `adapters.<adapter-id>` of the task. The key knows every level a setting may be written at, see [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). A line above the task covers only the tasks without a method.
 
 ### A process somebody else serves
 
@@ -693,10 +693,10 @@ A BPMN file is deployed as a whole. So every executable process it declares reac
 The start cannot tell such a process from a workflow service you forgot. So it ends, and names each process which no `@WorkflowService` class claims, together with its file. Version 1 ended the start here as well. You answer in one of two ways. If your application serves the process, write the `@WorkflowService` class for it. If somebody else serves it, say so:
 
 ```properties
-vanillabp.workflow-modules.<module>.workflows.<process>.implemented-externally=true
+vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.implemented-externally=true
 ```
 
-The line may name one adapter, below `adapters.<id>` of the workflow. Then it marks the process for that adapter only. A line at the workflow module or for the whole application does not mark a process.
+The line may name one adapter, below `adapters.<adapter-id>` of the workflow. Then it marks the process for that adapter only. A line at the workflow module or for the whole application does not mark a process.
 
 A marked process goes to the BPMS with its file, and VanillaBP leaves it alone. The adapter writes nothing into its model except what the whole file needs, for example the prefix of `use-prefix`. No worker, subscription or listener serves it. No check of the adapter ends the start or warns about it. A workflow of that process stops at its first task until whatever serves it takes the task. The process still has to meet what its BPMS demands of an executable process. On Camunda 8, for example, the cluster rejects the whole file if a message carries no correlation key. VanillaBP writes that key only for a process your application claims.
 
@@ -973,7 +973,7 @@ VanillaBP insists on two things:
 - **The version your start deploys can never be faded out.** A specification which covers it is a configuration
   error, and the application does not start. Otherwise the process would be left without a served version.
 - **Workflows still running on a faded-out version are reported as an error**, with their number. Set
-  `vanillabp.adapters.<id>.outfaded-versions-in-use: FAIL` if you would rather have the application not start at all
+  `vanillabp.adapters.<adapter-id>.outfaded-versions-in-use: FAIL` if you would rather have the application not start at all
   than have those workflows walk into an incident. The default is `LOG`. You decide which is worse: living with old
   workflows, or an application which refuses to start. VanillaBP does not decide that for you.
 

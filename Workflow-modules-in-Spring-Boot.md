@@ -164,7 +164,7 @@ works. But then the application knows things about the module which it should no
 application using that module has to know them again.
 
 **What else belongs into a published module:** its configuration per environment
-(`<module-id>-<profile>.yaml`, see [Configuration](#configuration) below). If the module owns tables,
+(`<workflow-module-id>-<profile>.yaml`, see [Configuration](#configuration) below). If the module owns tables,
 it also brings its own schema management, set up by that same auto-configuration.
 
 ## Where the BPMN files live

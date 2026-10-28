@@ -31,7 +31,7 @@ In short: your business code stays. Dependencies, configuration and a few behavi
   correlation keys as version 1 did, so the upgrade deploys **no new process version**. An adapter may still add
   something of its own to a model, and the Business Cockpit does. See [below](#6-business-cockpit).
 - **Your workflow modules** as a concept, their ids and their configuration files per module
-  (`<module-id>.yaml`/`.properties`). What changes is how you DECLARE a module, see
+  (`<workflow-module-id>.yaml`/`.properties`). What changes is how you DECLARE a module, see
   [the descriptor](#workflow-modules-are-declared-by-a-descriptor-file).
 
 ## 2. Dependencies
@@ -183,10 +183,10 @@ What version 2 did add: these values are real configuration properties now. Vers
 environment. `${...}` and `@Value` could see them, but `Environment#getProperty` and `@ConfigurationProperties`
 could not. Now they can, so you can bind a workflow module to a `@ConfigurationProperties` class of its own.
 
-### Adapter settings move to `vanillabp.adapters.<id>.*`
+### Adapter settings move to `vanillabp.adapters.<adapter-id>.*`
 
 In version 1 an adapter's settings lived per workflow module
-(`vanillabp.workflow-modules.<m>.adapters.<adapter>.*`). Its *connection* was configured by the BPMS' own Spring
+(`vanillabp.workflow-modules.<workflow-module-id>.adapters.<bpms>.*`). Its *connection* was configured by the BPMS' own Spring
 integration: `camunda.bpm.*` for Camunda 7, and the Camunda Spring SDK's `camunda.client.*`/`zeebe.client.*` for
 Camunda 8. In version 2 an **adapter id names one BPMS instance**. Everything that instance needs lives in its own
 section. VanillaBP owns that section, and no BPMS-specific Spring configuration is involved:
@@ -217,7 +217,7 @@ vanillabp:
       job-timeout: PT5M       # adapter-wide default, overridable per module/workflow/task
 ```
 
-An id which is **not** an adapter type needs `vanillabp.adapters.<id>.type`. This is how you tell two instances of
+An id which is **not** an adapter type needs `vanillabp.adapters.<adapter-id>.type`. This is how you tell two instances of
 the same BPMS apart:
 
 ```yaml
@@ -244,18 +244,18 @@ The exact keys belong to each adapter. See the adapter wikis:
 | Version 1 | Version 2 | Note |
 |---|---|---|
 | `vanillabp.default-adapter` | `vanillabp.prioritized-adapters` | a list now, at all three levels |
-| `vanillabp.workflow-modules.<m>.default-adapter` | `vanillabp.workflow-modules.<m>.prioritized-adapters` | |
-| `…workflows.<w>.default-adapter` | `…workflows.<w>.prioritized-adapters` | |
-| `vanillabp.workflow-modules.<m>.adapters.<id>.resources-location` | unchanged, but **optional** | derived as `classpath*:<module>/processes/<adapter>` (see [Workflow modules](Workflow-modules#where-vanillabp-looks-for-bpmn-files)) |
-| `camunda.bpm.*` (Camunda 7 engine) | `vanillabp.adapters.<id>.*` | the adapter runs the plain engine itself, so the Camunda Spring Boot starter is gone. The keys are `database-schema-update`, `history-time-to-live`, `data-source-name` and `table-prefix`. The last one needs [a schema you create yourself](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#one-datasource-two-engines), because Camunda does not create tables with a prefix |
-| `camunda.client.*` / `zeebe.client.*` (Camunda 8) | `vanillabp.adapters.<id>.*` | `mode`, `rest-address`, `grpc-address`, `prefer-rest-over-grpc`, `tenant-id`, `cluster-id`, `region`, `client-id`, `client-secret` |
+| `vanillabp.workflow-modules.<workflow-module-id>.default-adapter` | `vanillabp.workflow-modules.<workflow-module-id>.prioritized-adapters` | |
+| `…workflows.<bpmn-process-id>.default-adapter` | `…workflows.<bpmn-process-id>.prioritized-adapters` | |
+| `vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.resources-location` | unchanged, but **optional** | derived as `classpath*:<workflow-module-id>/processes/<adapter-id>` (see [Workflow modules](Workflow-modules#where-vanillabp-looks-for-bpmn-files)) |
+| `camunda.bpm.*` (Camunda 7 engine) | `vanillabp.adapters.<adapter-id>.*` | the adapter runs the plain engine itself, so the Camunda Spring Boot starter is gone. The keys are `database-schema-update`, `history-time-to-live`, `data-source-name` and `table-prefix`. The last one needs [a schema you create yourself](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#one-datasource-two-engines), because Camunda does not create tables with a prefix |
+| `camunda.client.*` / `zeebe.client.*` (Camunda 8) | `vanillabp.adapters.<adapter-id>.*` | `mode`, `rest-address`, `grpc-address`, `prefer-rest-over-grpc`, `tenant-id`, `cluster-id`, `region`, `client-id`, `client-secret` |
 | `…adapters.camunda8.task-timeout` | `job-timeout` | you can set it per adapter, workflow module, workflow and task |
 | `…adapters.camunda7.use-bpmn-async-definitions` | — | you cannot configure this any more. The adapter sets `asyncBefore`/`asyncAfter` on service-like tasks when it parses the model, so every task runs in its own transaction ([Camunda 7 configuration](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration)) |
-| `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<id>.tenant-id` | the tenant now belongs to the BPMS INSTANCE, not to the workflow module. The key only NAMES the tenant. Without it the workflow module id is used, exactly as in version 1 |
-| `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<id>.name-clash-avoidance: none` | one concept replaces it, see below |
+| `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<adapter-id>.tenant-id` | the tenant now belongs to the BPMS INSTANCE, not to the workflow module. The key only NAMES the tenant. Without it the workflow module id is used, exactly as in version 1 |
+| `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none` | one concept replaces it, see below |
 | `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move, but data to migrate.** The ids your application stored while this was on have to be converted. The adapter tells you where it finds one ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-data-to-migrate), [why](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration)) |
-| `vanillabp.allow-connectors` | `vanillabp.adapters.<id>.allow-connectors` | the key moved under the ADAPTER. Connectors are a Camunda 8 concept, and no other BPMS has anything to do with the marker in the model. The three levels are the ones you had: adapter, workflow module and workflow. The default is still `false`. What changed: a more specific level may now switch it OFF as well as on. Version 1's booleans could only switch it on. A user task built from an element template now stays wired, so it needs a `@WorkflowTask` method. Version 1 skipped it. And every boot of a workflow module which allows connectors writes a warning. The warning names the elements the module handed over and what they cost, and no key turns it off ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)) |
-| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<id>.retry-backoff` | the same as before: the backoff of a failed job, which you can set per workflow module, workflow and task. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The adapter reads the `retryBackoff` task header of your model as before ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
+| `vanillabp.allow-connectors` | `vanillabp.adapters.<adapter-id>.allow-connectors` | the key moved under the ADAPTER. Connectors are a Camunda 8 concept, and no other BPMS has anything to do with the marker in the model. The three levels are the ones you had: adapter, workflow module and workflow. The default is still `false`. What changed: a more specific level may now switch it OFF as well as on. Version 1's booleans could only switch it on. A user task built from an element template now stays wired, so it needs a `@WorkflowTask` method. Version 1 skipped it. And every boot of a workflow module which allows connectors writes a warning. The warning names the elements the module handed over and what they cost, and no key turns it off ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)) |
+| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<adapter-id>.retry-backoff` | the same as before: the backoff of a failed job, which you can set per workflow module, workflow and task. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The adapter reads the `retryBackoff` task header of your model as before ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
 | `vanillabp.resilience.*` | removed | nothing ever read it. Retry settings come back per adapter together with their first user, which is the row above |
 
 ### Keeping workflow modules apart: choose a mode
@@ -302,7 +302,7 @@ Read [how name clashes are avoided](Workflow-modules#how-name-clashes-are-avoide
   tenants. In version 1 `use-tenants` was on, and the tenant defaulted to the workflow module id. This is exactly
   what `by-adapter` deploys. Two cases need one line. A cluster WITHOUT multi-tenancy rejects a tenant id. And an
   application which ran with `use-tenants: false` keeps that scoping with
-  `vanillabp.adapters.<id>.name-clash-avoidance: none`. Where the cluster refuses, the startup message names both
+  `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none`. Where the cluster refuses, the startup message names both
   ways out.
 
 ### What you may now delete
@@ -477,17 +477,18 @@ Nothing to change in your code, but worth knowing before you go live.
   application which never annotated anything now hands every attribute to the BPMS. You have two options. Say
   what the models need, with `@NoSyncWithBPMS` on the class and `@SyncWithBPMS` on the attributes an expression
   reads. Or allow it per workflow with
-  `vanillabp.workflow-modules.<module>.workflows.<process>.allow-full-sync-with-bpms: true`. This permission is
+  `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.allow-full-sync-with-bpms: true`. This permission is
   not inherited, so you write it at every workflow it applies to
   (see [Workflow aggregates](Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)).
 - **A task somebody else serves can say so.** Version 1 ended the start for every task without a `@WorkflowTask`
   method, user tasks included. Version 2 does the same. What is new is a way out for a task you leave to a task
   list or to another worker on purpose:
-  `vanillabp.workflow-modules.<module>.workflows.<process>.tasks.<element-id>.implemented-externally: true`
-  (see [Workflow tasks](Workflow-tasks#a-task-something-else-serves)).
+  `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.tasks.<element-id-or-task-definition>.implemented-externally: true`.
+  This key is the one place where a task may also be named by its element id. Every other key below `tasks` takes
+  the task definition (see [Workflow tasks](Workflow-tasks#a-task-something-else-serves)).
 - **A process somebody else serves can say so.** Version 1 ended the start for every BPMN process which no
   `@WorkflowService` declared, even for a process which only sits in your file. Version 2 does the same. What is
-  new is the way out: `vanillabp.workflow-modules.<module>.workflows.<process>.implemented-externally: true`. Such
+  new is the way out: `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.implemented-externally: true`. Such
   a process is deployed with its file, and VanillaBP leaves it alone
   (see [Workflow tasks](Workflow-tasks#a-process-somebody-else-serves)).
 - **An application can learn that a workflow ended.** Version 1 offered nothing for this, so applications
@@ -534,7 +535,7 @@ Nothing to change in your code, but worth knowing before you go live.
   transaction outbox, which version 1 did not ask for.
 - **A failed job waits ten seconds before the cluster hands it out again.** On Camunda 8, version 1 sent a
   backoff only where one was configured. So a handler which failed on something that needs a moment used up its
-  three retries as fast as the cluster could deliver the job again. `vanillabp.adapters.<id>.retry-backoff` now
+  three retries as fast as the cluster could deliver the job again. `vanillabp.adapters.<adapter-id>.retry-backoff` now
   defaults to `PT10S`. You can still set it per workflow module, workflow and task, and a value your application
   configured keeps its meaning. The second way version 1 offered still works too. A `retryBackoff` task header in
   the BPMN model, per element, is read as before. It no longer needs the `retries` attribute which version 1 also
@@ -567,10 +568,10 @@ Nothing to change in your code, but worth knowing before you go live.
   (`${not bigItem}`) gets a notice. An expression which names a single variable is not mentioned.
   [Workflow aggregates](Workflow-aggregates#decoupling-bpmn-from-the-data-model) has always recommended that kind.
   Nothing stops the start, and no model has to change. If a process is meant to stay as it is, write
-  `vanillabp.workflow-modules.<module>.workflows.<process>.accept-expressions-in-the-model: true`. The same key at
+  `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.accept-expressions-in-the-model: true`. The same key at
   the workflow module or at `vanillabp` covers everything below it
   (see [What the start says about your expressions](Workflow-aggregates#what-the-start-says-about-your-expressions)).
-- **Process definition ids of the viewer API have a namespace**, `<adapter id>#<BPMS specific id>`, and are
+- **Process definition ids of the viewer API have a namespace**, `<adapter-id>#<native-id>`, and are
   opaque. Pass them back unchanged. Never parse them or build them yourself. See
   [Viewing workflows](Viewing-workflows).
 - **`version` does what version 1 only documented.** The attribute exists on `@WorkflowTask` since version 1,
@@ -721,8 +722,8 @@ of its own. You add it next to the BPMS extension, as the wikis show.
 ### The configuration stays where it is
 
 The Business Cockpit reads the same keys as in version 1, in the same places: `vanillabp.cockpit.*` for the whole
-application, `vanillabp.workflow-modules.<id>.cockpit.*` for a workflow module, and
-`vanillabp.workflow-modules.<id>.workflows.<process>.cockpit.*` with its `user-tasks.<task>.cockpit.*` for the two
+application, `vanillabp.workflow-modules.<workflow-module-id>.cockpit.*` for a workflow module, and
+`vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.cockpit.*` with its `user-tasks.<task-definition>.cockpit.*` for the two
 levels below. An application upgrades by changing a dependency. How the cockpit changed inside is nothing its
 configuration needs to know about. The keys which are gone, and the reason for each, are on the *Configuration*
 page of the wiki for your BPMS
@@ -791,7 +792,7 @@ The full list per BPMS, including the settings which are gone, is on the *Migrat
 3. **Declare your workflow modules** with one `META-INF/workflow-module` descriptor each (same ids as before).
    Delete the `WorkflowModuleProperties` bean method where one declared the module. Then
    **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into
-   `vanillabp.adapters.<id>.*`, and delete what the conventions now derive. Start the application and follow the
+   `vanillabp.adapters.<adapter-id>.*`, and delete what the conventions now derive. Start the application and follow the
    startup messages. They name every missing key.
 4. **Delete your transaction annotations** on workflow services. Check that nothing else wraps a `@WorkflowTask`
    method in a transaction of its own. Where a class is the workflow service AND your business service, either the

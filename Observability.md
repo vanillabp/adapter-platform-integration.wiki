@@ -296,7 +296,7 @@ The check for old versions reads the model of each version older than the one yo
 asks how many workflows still run on it. If you deploy a changed model every two weeks for two years,
 that is fifty versions. So fifty models are read per BPMN process, per boot. This number grows with
 your deployments, not with your workload. That is why it is yours to limit.
-`vanillabp.adapters.<id>.outfaded-versions` tells VanillaBP which versions are no longer interesting,
+`vanillabp.adapters.<adapter-id>.outfaded-versions` tells VanillaBP which versions are no longer interesting,
 and it stops asking about them.
 
 ## What a start says about itself

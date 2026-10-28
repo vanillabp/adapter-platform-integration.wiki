@@ -37,7 +37,7 @@ Configuration is read when the binary runs, not when it is built. The last two r
 |---|---|
 | a system property or an environment variable | read, as on the JVM |
 | `application.yaml` and the `%profile:` sections in it | read; `-Dquarkus.profile=<name>` at the binary picks the section |
-| a workflow module's `<id>.yaml` or `<id>.properties` and their `<id>-<profile>` variants | read; `-Dquarkus.profile=<name>` at the binary picks among them, and a variant wins over the plain file exactly as on the JVM |
+| a workflow module's `<workflow-module-id>.yaml` or `<workflow-module-id>.properties` and their `<workflow-module-id>-<profile>` variants | read; `-Dquarkus.profile=<name>` at the binary picks among them, and a variant wins over the plain file exactly as on the JVM |
 | `application-<profile>.yaml` or `application-<profile>.properties` | not read, see below |
 | what Quarkus itself decides during the build, such as the kind of a datasource or which extensions are in | fixed in the image; a profile which changes one of those needs an image of its own |
 

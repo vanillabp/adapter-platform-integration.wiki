@@ -167,7 +167,7 @@ and does not disappear in a log filter.
 
 ### A configured tenant which no mode uses
 
-`vanillabp.adapters.<id>.tenant-id` only names the tenant of `by-adapter`. Suppose you configure one,
+`vanillabp.adapters.<adapter-id>.tenant-id` only names the tenant of `by-adapter`. Suppose you configure one,
 but the mode is `none` or `use-prefix` everywhere. That is a contradiction: the deployment would use
 no tenant at all and ignore the name without a word. So the boot **fails** and names both ways out.
 Remove the tenant property, or set the mode to `by-adapter`. You can set it for the whole adapter or
@@ -250,7 +250,7 @@ too. Only a rename helps there, because the same module scopes both processes.
 One `by-adapter` case is worth knowing: a `tenant-id` for the whole adapter. It puts every workflow
 module of the application into one tenant. Then the tenant no longer separates anything, and your
 process ids have to be unique across modules again. If you meant to name the tenant yourself, set it
-per workflow module (`vanillabp.workflow-modules.<module>.adapters.<id>.tenant-id`).
+per workflow module (`vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.tenant-id`).
 
 ### And what the BPMS already holds
 
@@ -355,8 +355,8 @@ The location depends on the adapter on purpose. BPMN models usually carry attrib
 
 To leave the convention, you set one property. VanillaBP reads it in this order:
 
-1. `vanillabp.workflow-modules.<module>.adapters.<id>.resources-location`: a location for exactly that module and adapter (BPMN specific to one BPMS),
-1. `vanillabp.adapters.<id>.resources-location`: one location for that adapter, no matter which module a process belongs to,
+1. `vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.resources-location`: a location for exactly that module and adapter (BPMN specific to one BPMS),
+1. `vanillabp.adapters.<adapter-id>.resources-location`: one location for that adapter, no matter which module a process belongs to,
 1. `vanillabp.resources-location`: one location for BPMN which is not specific to any BPMS,
 1. the convention above.
 
@@ -422,10 +422,10 @@ Many settings are not written once for the whole application. You can write the 
 
 A setting of a BPMS adapter names that adapter at every level. From the most specific place to the most general one:
 
-1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.adapters.<adapter>.<key>`
-1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.adapters.<adapter>.<key>`
-1. `vanillabp.workflow-modules.<module>.adapters.<adapter>.<key>`
-1. `vanillabp.adapters.<adapter>.<key>`
+1. `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.tasks.<task-definition>.adapters.<adapter-id>.<key>`
+1. `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.adapters.<adapter-id>.<key>`
+1. `vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.<key>`
+1. `vanillabp.adapters.<adapter-id>.<key>`
 
 The setting which decides whether a [repeated delivery](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again) runs your handler again knows all four levels. Here it is switched off for the whole BPMS, and switched back on for the one task you do not want to run twice:
 
@@ -459,8 +459,8 @@ Four settings end at the workflow and forbid the levels below it. These are `out
 
 `accept-expressions-in-the-model` is the opposite case. It says that somebody looked at the expressions of a model and meant them, so the start stops [naming them](Workflow-aggregates#what-the-start-says-about-your-expressions). It lets nothing leave the application and changes no behavior. So a team may decide it for the whole application as easily as for one process. It is read at three levels without an adapter in the path, and the most specific one wins:
 
-1. `vanillabp.workflow-modules.<module>.workflows.<workflow>.accept-expressions-in-the-model`
-1. `vanillabp.workflow-modules.<module>.accept-expressions-in-the-model`
+1. `vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.accept-expressions-in-the-model`
+1. `vanillabp.workflow-modules.<workflow-module-id>.accept-expressions-in-the-model`
 1. `vanillabp.accept-expressions-in-the-model`
 
 Here it is accepted for a whole workflow module, but still named for the one process you want to clean up:

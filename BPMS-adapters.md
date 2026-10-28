@@ -1,6 +1,6 @@
 A *BPMS adapter* connects VanillaBP to a concrete BPMS (business process management system). Your business
 code never depends on it. You add the adapter as a dependency, configure it below
-`vanillabp.adapters.<id>` and reference it in `vanillabp.prioritized-adapters`. Everything else stays
+`vanillabp.adapters.<adapter-id>` and reference it in `vanillabp.prioritized-adapters`. Everything else stays
 the same across all BPMS. Several adapters may be active at the same time. This is the basis of
 [BPMS migration](BPMS-migration).
 
@@ -98,9 +98,9 @@ Configuration lives in the places the VanillaBP core reserves for an extension. 
 [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at). An extension
 reads both halves of that ladder. One half is the four levels of a setting which is not about a BPMS. The
 other half is the four levels which name one adapter, because an application may run two adapters and has
-to be able to tell them different things. That makes eight positions. `vanillabp.extensions.<extension>.*`
+to be able to tell them different things. That makes eight positions. `vanillabp.extensions.<extension-id>.*`
 is the most general one and
-`vanillabp.workflow-modules.<module>.workflows.<workflow>.tasks.<task>.adapters.<adapter>.extensions.<extension>.*`
+`vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.tasks.<task-definition>.adapters.<adapter-id>.extensions.<extension-id>.*`
 the most specific. They merge key by key like every other setting.
 
 Reading both halves needs one rule which the ladder does not have: which of the two wins when both say
@@ -111,7 +111,7 @@ adapter is told never reaches the other one.
 
 The extension's own documentation says which keys are below it. An extension which brings no
 configuration of its own from earlier versions has nothing to do for any of this. VanillaBP binds
-`vanillabp.extensions.<extension>` itself, as flat text. It hands that section over as it was written and
+`vanillabp.extensions.<extension-id>` itself, as flat text. It hands that section over as it was written and
 declares nothing inside it.
 
 An extension may instead bring a section of the tree of its own, and one does. The Business Cockpit reads
@@ -148,7 +148,7 @@ Three things, and only that adapter can tell you each of them. Everything else i
 same on every BPMS. This wiki describes it, and the adapter wikis do not repeat it.
 
 Its *Configuration* page lists the dependencies to add, the minimal configuration and the adapter's
-own keys below `vanillabp.adapters.<id>.*`. Where a key varies by scope, it also lists it below workflow
+own keys below `vanillabp.adapters.<adapter-id>.*`. Where a key varies by scope, it also lists it below workflow
 module, workflow and task, see [Configure the adapters](Spring-Boot-integration#configure-the-adapters).
 The page also says what your BPMN model has to look like for that BPMS: which attribute names a task
 definition, what a message event needs, and which parts of the workflow aggregate reach the BPMS.

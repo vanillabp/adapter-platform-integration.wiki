@@ -44,7 +44,7 @@ vanillabp:
 The `type` selects one of the [available BPMS adapters](BPMS-adapters). The adapter's own wiki
 documents its connection settings. You may configure the same BPMS type under several ids (e.g. two
 clusters of the same product). You can also set the priority list per workflow module and per
-workflow (`vanillabp.workflow-modules.<module>.prioritized-adapters` /
+workflow (`vanillabp.workflow-modules.<workflow-module-id>.prioritized-adapters` /
 `...workflows.<bpmn-process-id>.prioritized-adapters`). Which of them counts is explained in
 [the levels a setting is written at](Workflow-modules#the-levels-a-setting-is-written-at).
 
@@ -438,8 +438,8 @@ The adapters 'c7' (type 'camunda7'), 'cib' (type 'cibseven') work on the SAME sy
 <the application's default datasource>, table prefix <no table prefix>. [...] Give each adapter id
 a system of its own:
   - for type 'camunda7', 'cibseven': give each one its own datasource
-    ('vanillabp.adapters.<id>.data-source-name'), or its own engine tables on the shared datasource
-    ('vanillabp.adapters.<id>.table-prefix', [...])
+    ('vanillabp.adapters.<adapter-id>.data-source-name'), or its own engine tables on the shared datasource
+    ('vanillabp.adapters.<adapter-id>.table-prefix', [...])
 or remove all but one of these adapters.
 ```
 

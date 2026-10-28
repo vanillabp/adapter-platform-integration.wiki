@@ -704,9 +704,16 @@ yet whether IntelliJ IDEA does that.
 
 Profile files such as `application-camunda7.yaml` are not a problem here, as far as the
 [IntelliJ IDEA help](https://www.jetbrains.com/help/idea/spring-boot.html#custom-configuration-files)
-says. It finds them by their name. A file with another name can be added by hand, and the file of a
-workflow module, `<workflow-module-id>.yaml`, is such a file. This was not tried with the keys of
-VanillaBP either.
+says. It finds them by their name. A file with another name has to be added by hand, and the file of
+a workflow module, `<workflow-module-id>.yaml`, is such a file. The help describes the way like this:
+
+1. Open **File | Project Structure | Facets** and select the Spring facet of the module.
+2. Click **Customize Spring Boot** on the right.
+3. Click **Add** and pick the file from the project tree. A file which IntelliJ IDEA now treats as
+   configuration shows the Spring Boot icon.
+
+The steps come from the help of IntelliJ IDEA 2023.1. Newer versions may name them differently. This
+was not tried with the keys of VanillaBP.
 
 On Quarkus the answer depends on the plugin, see
 [the same section on the Quarkus page](Quarkus-integration#what-your-ide-completes).

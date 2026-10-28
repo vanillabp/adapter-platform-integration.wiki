@@ -12,6 +12,8 @@ This section explains the minimum you need to know to get VanillaBP running in a
    The four tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
 1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS you use gets a section below `vanillabp.adapters`. Optional settings decide what happens when a deployment fails, and how to cope with a BPMS which is not available for a while.
+1. [What your IDE completes](#what-your-ide-completes)<br>
+   Where IntelliJ IDEA offers the keys of VanillaBP, and what nobody has tried yet.
 
 ## Choose an appropriate project structure
 
@@ -688,3 +690,22 @@ You can override all `vanillabp.*` properties with environment variables (e.g. `
 Look twice at a key with a dash in it, because the name of a variable is not the name of the property. Spring Boot writes the property name in capitals, turns every dot into an underscore and drops every dash. So `vanillabp.adapters.camunda8.rest-address` becomes `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`. That form works wherever the key stands. Spring Boot also understands a dash written as an underscore, as long as every dash of the name is written that way. So `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS` arrives too. This stops working where the part with the dash is a section with an ID below it. Spring Boot has to read that ID out of the variable, and then `WORKFLOW_MODULES` reads as `workflow.modules`. So `VANILLABP_WORKFLOW_MODULES_LOAN_RESOURCES_LOCATION` reaches nothing, but `VANILLABP_WORKFLOWMODULES_LOAN_RESOURCESLOCATION` does. Write the form without dashes, and it is right in both places.
 
 Quarkus reads the other spelling. There every dash is always an underscore, and the name without it reaches nothing (see [the same section on the Quarkus page](Quarkus-integration#overriding-configuration-via-environment-variables)). So an application deployed on both platforms, or a pipeline which runs one example on both, sets two variables for one property. Nothing reports the wrong one. A variable which matches no property is not read, and the setting keeps the value from the configuration file.
+
+## What your IDE completes
+
+Each adapter jar carries `META-INF/spring-configuration-metadata.json`. The Spring Boot support of
+IntelliJ IDEA Ultimate reads it. It offers the keys in `application.properties` and in
+`application.yaml`, shows what each key does, and marks a key it does not know.
+
+The metadata format has no name for "any id". So the keys of an adapter are described once, below the
+id which is also its type, for example `vanillabp.adapters.camunda8.*`. Below an adapter id of your own,
+and below a workflow module, the IDE has to find the keys through the type of the map. Nobody has tried
+yet whether IntelliJ IDEA does that.
+
+Profile files such as `application-camunda7.yaml` are not a problem here, as far as the
+[IntelliJ IDEA help](https://www.jetbrains.com/help/idea/spring-boot.html#custom-configuration-files)
+says. It finds them by their name. A file with another name can be added by hand. This was not tried
+with the keys of VanillaBP either.
+
+On Quarkus the answer depends on the plugin, see
+[the same section on the Quarkus page](Quarkus-integration#what-your-ide-completes).

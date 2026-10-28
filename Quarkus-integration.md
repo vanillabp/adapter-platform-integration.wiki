@@ -14,6 +14,8 @@ This section explains the minimum you need to know to get VanillaBP running in a
    The four tables VanillaBP owns, written out for a project which manages its schema itself, and what the same switch means on MongoDB.
 1. [Configure the adapters](#configure-the-adapters)<br>
    Each BPMS you use gets a section below `vanillabp.adapters`. Optional settings decide what happens when a deployment fails, and how to cope with a BPMS which is not available for a while.
+1. [What your IDE completes](#what-your-ide-completes)<br>
+   Which file each IntelliJ plugin for Quarkus completes the keys in, and what to do where it does not.
 1. [Building a native image](#building-a-native-image)<br>
    What a native build changes, and the page with the details.
 
@@ -713,6 +715,84 @@ You can override all `vanillabp.*` properties with environment variables (e.g. `
 Look twice at a key with a dash in it, because the name of a variable is not the name of the property. Quarkus turns everything which is neither a letter nor a digit into an underscore and writes the name in capitals. So `vanillabp.adapters.camunda8.rest-address` becomes `VANILLABP_ADAPTERS_CAMUNDA8_REST_ADDRESS`. The spelling without the dash, `VANILLABP_ADAPTERS_CAMUNDA8_RESTADDRESS`, reaches nothing. One rule covers every key, wherever the dash is.
 
 Spring Boot reads the other spelling. There, the form which always works drops the dash (see [the same section on the Spring Boot page](Spring-Boot-integration#overriding-configuration-via-environment-variables)). So an application deployed on both platforms, or a pipeline which runs one example on both, sets two variables for one property. Nothing reports the wrong one. A variable which matches no property is not read, and the setting keeps the value from the configuration file.
+
+## What your IDE completes
+
+Each adapter describes its keys, so your IDE can offer them while you type. How much it offers depends
+on the plugin and on the file you type in. None of this changes what the application reads. It only
+changes what the editor suggests.
+
+IntelliJ IDEA has two Quarkus plugins. One comes from JetBrains and is part of IntelliJ IDEA Ultimate.
+The other is Quarkus Tools from Red Hat. They fail in different places:
+
+| File | Quarkus plugin of JetBrains | Quarkus Tools of Red Hat |
+|---|---|---|
+| `application.properties` | completes | completes, also below a map key |
+| `application.yaml` | completes, also below a map key | completes, but not below a map key |
+| `application-<profile>.yaml`, for example `application-camunda7.yaml` | completes nothing | completes, but not below a map key |
+
+A map key is a name you choose: the adapter id below `vanillabp.adapters`, the workflow module id below
+`vanillabp.workflow-modules`, and the BPMN process id and the task definition further down. Most keys
+of VanillaBP stand below one of them.
+
+Where the table comes from:
+
+- The column of JetBrains was tried in IntelliJ IDEA Ultimate. The missing profile file is a known gap of
+  that plugin. JetBrains has an open ticket for it,
+  [IDEA-356217](https://youtrack.jetbrains.com/issue/IDEA-356217). A maintainer of Red Hat reproduced the
+  gap in [intellij-quarkus#1346](https://github.com/redhat-developer/intellij-quarkus/issues/1346). With
+  Quarkus Tools installed, the profile files worked for him.
+- The column of Red Hat was not tried in an IDE. It comes from the code of lsp4mp, the language server
+  behind Quarkus Tools. For a `.properties` file, lsp4mp matches a map key against any name and offers
+  the key with a placeholder to fill in. For YAML, it builds a JSON schema first. In that schema, the
+  placeholder of a map becomes a key which is literally called `{*}`. So below your adapter id, nothing in
+  the schema matches, and nothing is offered.
+
+### If you use the plugin of JetBrains: profile values in `application.yaml`
+
+Write the values of a profile into `application.yaml`, below the name of the profile, instead of into a
+file of its own:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda8:
+      rest-address: http://localhost:8080
+
+"%camunda7":            # read only while the profile camunda7 is active
+  vanillabp:
+    adapters:
+      camunda7:
+        history-time-to-live: P30D
+```
+
+For Quarkus, this means the same as `application-camunda7.yaml`. The
+[YAML guide of Quarkus](https://quarkus.io/guides/config-yaml#profiles) shows one profile written both
+ways. The quotes are needed because a YAML key must not start with `%`. There is one difference. If the
+same key stands in both places, the profile file wins
+([Quarkus configuration reference](https://quarkus.io/guides/config-reference#profile-aware-files)). So
+move all values of a profile, not only some of them.
+
+Not verified: whether the plugin of JetBrains completes the VanillaBP keys below `"%camunda7":`. It does
+know such a key: since [IDEA-245946](https://youtrack.jetbrains.com/issue/IDEA-245946) it offers the
+names of the profiles after `"%`. Nobody has tried the keys below it yet.
+
+### If you use Quarkus Tools of Red Hat: map keys in `application.properties`
+
+Write the keys which stand below a map key into `application.properties`. Everything else can stay in
+`application.yaml`:
+
+```properties
+vanillabp.adapters.camunda8.rest-address=http://localhost:8080
+%camunda7.vanillabp.adapters.camunda7.history-time-to-live=P30D
+```
+
+Quarkus reads both files. Where the same key is written in both, the value from `application.yaml` wins
+([YAML guide of Quarkus](https://quarkus.io/guides/config-yaml#enable-yaml-configuration)). So write each
+key in one file only. A value in `application.properties` which seems to have no effect is often
+written in `application.yaml` as well. The `%camunda7.` in front of a key does in a `.properties` file
+what `"%camunda7":` does in YAML
+([Quarkus configuration reference](https://quarkus.io/guides/config-reference#profile-in-the-property-name)).
 
 ## Building a native image
 

@@ -418,8 +418,9 @@ process and aggregate id. So a large table needs an index over those columns.
 
 There are three things this does not cover, and they matter more than the feature itself:
 
-- A handler which threw leaves no record. The transaction rolled back and took the record with it, so the BPMS'
-  retry runs the handler once more. That behaviour is unchanged. It is also the reason why a record is never
+- A handler which threw leaves no record. The transaction rolled back and took the record with it. So if the BPMS
+  tries the task again, the handler runs once more. On Camunda 8 that happens only where the model writes
+  `retries`, see [how often a task is tried](#how-often-a-task-is-tried). That behaviour is unchanged. It is also the reason why a record is never
   written before the work it stands for.
 - Two deliveries of the same task may run at the SAME time. Both find no record and both run. The BPMS handed the
   task out again while your handler was still working, and a record can only speak about committed work. So

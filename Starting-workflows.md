@@ -105,7 +105,7 @@ Sometimes the BPMS holds a name which cannot even be an ID of your aggregate, fo
 
 ### A name VanillaBP did not give
 
-VanillaBP names a workflow, and nobody else does. Somebody may start a workflow with a business key of their own, or with the ID variable already filled. Such a workflow carries a name which no workflow aggregate of yours has, and VanillaBP refuses to work on it. The message names that value, where the BPMS keeps it, the workflow module, the BPMN process and the instance in your BPMS. VanillaBP only refuses. What follows is what your BPMS does with any failing handler: Camunda 7 and Camunda 8 retry, and raise an incident once the attempts are used up.
+VanillaBP names a workflow, and nobody else does. Somebody may start a workflow with a business key of their own, or with the ID variable already filled. Such a workflow carries a name which no workflow aggregate of yours has, and VanillaBP refuses to work on it. The message names that value, where the BPMS keeps it, the workflow module, the BPMN process and the instance in your BPMS. VanillaBP only refuses. What follows is what your BPMS does with any failing handler. Camunda 7 tries the task three times and then raises an incident. Camunda 8 raises the incident at the first failure, unless the model writes `retries` for the task. See [how often a task is tried](Workflow-tasks#how-often-a-task-is-tried).
 
 There are two ways out, and the message names both. Start the workflow through the `ProcessService`. This is the answer wherever your application can reach it. Or start it without a name of your own, and let the `@WorkflowStartedByBpms` method name it.
 

@@ -60,7 +60,7 @@ them first, and you get the most out of VanillaBP.
    Your application starts a workflow by handing the workflow aggregate to VanillaBP. Sometimes the BPMS starts a workflow on its own, by a timer, a signal or a conditional start event. Then a method of your workflow service returns the aggregate, and that aggregate names the workflow. [Learn more...](Starting-workflows)
 
 1. **Workflow tasks:**<br>
-   Methods annotated with `@WorkflowTask` do the work of the BPMN tasks. VanillaBP loads the workflow aggregate, runs the method in a transaction and saves the aggregate. Errors and retries work the same way on every BPMS. [Learn more...](Workflow-tasks)
+   Methods annotated with `@WorkflowTask` do the work of the BPMN tasks. VanillaBP loads the workflow aggregate, runs the method in a transaction and saves the aggregate. A failing method has the same three outcomes on every BPMS. How often a failed task runs again depends on the BPMS. [Learn more...](Workflow-tasks)
 
 1. **Timers:**<br>
    A BPMN timer makes a workflow wait, and the engine does the waiting. This page covers the three forms of a timer, how a deadline gets from your workflow aggregate into the model, and how exactly the timer fires. [Learn more...](Timers)

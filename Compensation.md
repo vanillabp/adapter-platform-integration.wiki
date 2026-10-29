@@ -34,10 +34,12 @@ application has no method for it, they do not start together. It is the same for
 method serves.
 
 A handler which throws behaves like every handler. `TaskException` completes the activity with a
-BPMN error. Anything else rolls the transaction back, and the BPMS (business process management
-system) retries. If the BPMS is a remote one, a repeated delivery is answered from the
-[delivery record](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again). The handler
-does not run twice.
+BPMN error. Anything else rolls the transaction back. Then the BPMS (business process management
+system) decides whether the handler runs again, see
+[how often a task is tried](Workflow-tasks#how-often-a-task-is-tried). On Camunda 8 it runs again only if
+the model writes `retries` for it. A handler which succeeded does not run twice. If a remote BPMS
+delivers its task again, the answer comes from the
+[delivery record](Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again).
 
 ## What the handler is given
 

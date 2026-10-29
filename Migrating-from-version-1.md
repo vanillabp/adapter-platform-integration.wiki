@@ -533,6 +533,14 @@ Nothing to change in your code, but worth knowing before you go live.
   the engine's transaction, but every operation which moves a workflow forward runs after your commit. So such an
   operation can be repeated when it loses a concurrency conflict. An application on Camunda 7 therefore needs a
   transaction outbox, which version 1 did not ask for.
+- **On Camunda 8, a failed task is no longer tried three times.** Up to 1.7.0, VanillaBP 1 gave a failed job the
+  three attempts Camunda gives it. From 1.7.1 on, and in version 2, a job runs again only where the model writes
+  `retries` on its `zeebe:taskDefinition`. Without the attribute, the first exception of a handler raises an
+  incident. If you come from 1.7.0 or older, add `retries` to every task which may safely run twice. Tasks which
+  write the same aggregate at the same time need it, because one of them can fail on a version conflict
+  ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it)).
+  On Camunda 7 nothing changes here. Its engine retries as before
+  (see [Workflow tasks](Workflow-tasks#how-often-a-task-is-tried)).
 - **A failed job waits ten seconds before the cluster hands it out again.** On Camunda 8, version 1 sent a
   backoff only where one was configured. So a handler which failed on something that needs a moment used up its
   three retries as fast as the cluster could deliver the job again. `vanillabp.adapters.<adapter-id>.retry-backoff` now
@@ -542,6 +550,7 @@ Nothing to change in your code, but worth knowing before you go live.
   demanded. If a task is both configured AND modelled, the configured value of that one task wins, and one log
   line says so. Every level above the task loses to the model
   ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)).
+  The backoff matters only for a task whose model writes `retries`, see the item above.
 - **A repeated delivery of a task no longer runs your handler again.** Remote BPMS deliver tasks at least once.
   Version 1 passed this straight through. So a redelivery called the `@WorkflowTask` method a second time, and
   every handler had to protect itself. VanillaBP 2 records what it processed and answers a repeated delivery from
@@ -550,7 +559,7 @@ Nothing to change in your code, but worth knowing before you go live.
   time, and everything a handler does outside its transaction.
 - **One error contract for `@WorkflowTask` methods** on all BPMS. A normal return completes the task. A
   `TaskException` becomes a BPMN error, and the aggregate changes are committed. Any other exception rolls the
-  transaction back and leaves retrying to the BPMS. See [Workflow tasks](Workflow-tasks).
+  transaction back and leaves retrying to the BPMS. See [Workflow tasks](Workflow-tasks#how-often-a-task-is-tried).
 - **Operations on existing workflows find their BPMS by asking.** `completeTask`, `cancelTask`, the user task
   operations and `correlateMessage` ask the prioritized adapters, and remember the answer. The task operations
   usually skip that question. When the task was delivered, VanillaBP wrote a record which names the BPMS that

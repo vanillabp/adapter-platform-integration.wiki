@@ -15,8 +15,8 @@ public void processPayment(final Ride ride) {
    What VanillaBP does around your method, on every BPMS (business process management system) and every
    platform.
 1. [What happens when my handler throws?](#what-happens-when-my-handler-throws)<br>
-   The three outcomes, the one annotation of yours which breaks them, and where an error goes when the
-   called process does not catch it.
+   The three outcomes, how often each BPMS tries a failed task again, the one annotation of yours which breaks
+   the outcomes, and where an error goes when the called process does not catch it.
 1. [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again)<br>
    The delivery record, what it remembers, and how long it is kept.
 1. [Parameters](#parameters)<br>
@@ -59,9 +59,31 @@ There are exactly three outcomes:
 Notes:
 
 - A `TaskException` is *not* a failure [(why)](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md#4-a-taskexception-is-a-business-outcome-not-a-failure). The error code sends the workflow through an error boundary event, and everything the handler changed on the aggregate **is persisted**. (In VanillaBP 1 this needed `@Transactional(noRollbackFor = TaskException.class)` on the service. In version 2 VanillaBP manages the transaction and this behavior is built in. So do not add your own `@Transactional` to `@WorkflowTask` methods.)
-- Any other exception rolls the transaction back. The aggregate stays untouched and the task stays open. The BPMS decides what happens next, usually a retry of the same task. The adapter's documentation describes its retry configuration. The contract "exception = retry, no partial state" is the same on all adapters.
+- Any other exception rolls the transaction back. The aggregate stays untouched and the task stays open. The BPMS decides what happens next. It may hand the task out again, or it may stop the workflow at an incident. [How often a task is tried](#how-often-a-task-is-tried) says what your BPMS does. On all adapters, an exception leaves no partial state behind.
 - The commit itself can fail too. As soon as a process holds more than one token, a second branch may write the same workflow aggregate. If the aggregate has a version attribute, this collision shows up in the commit VanillaBP makes. [Two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate) describes what happens then and how to avoid the collision in the first place.
 - A remote BPMS may call a handler *at least once*. VanillaBP remembers what it processed and answers a repeated delivery from that record, see [A repeated delivery does not run your handler again](#a-repeated-delivery-does-not-run-your-handler-again). For everything a record cannot cover, the old rule still holds: base business decisions on the state of the aggregate. Whether this case happens at all depends on the BPMS, see [your adapter's wiki](BPMS-adapters).
+
+### How often a task is tried
+
+A handler which throws anything but a `TaskException` fails the task. Whether the task runs again depends on
+the BPMS.
+
+- On Camunda 8, a failed task runs again only if the model asks for it. Write the attribute `retries` on the
+  `zeebe:taskDefinition` of the element. Without it, the first failure raises an incident. Camunda alone would
+  try such a task three times, and so did VanillaBP 1 up to 1.7.0. The rule is on the adapter's page
+  [A task is retried only where the model asks for it](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it).
+- On Camunda 7, the engine's job executor tries a failed job three times by default.
+  `camunda:failedJobRetryTimeCycle` in the model changes that per task. When all attempts are used up, the
+  engine raises an incident. See
+  [the adapter's properties](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-adapters-properties).
+- On the Process-Engine-API adapter, the engine behind the API decides. VanillaBP passes the exception on, and
+  that engine either tries again or does not. See
+  [the adapter's properties](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-adapters-properties).
+
+So if your handler fails on Camunda 8 and you see an incident right away, the task has no `retries` in the
+model. Add the attribute only where a second run of the handler is safe. A task which may collide with another
+branch writing the same aggregate needs it, see
+[Two writers on one aggregate](Workflow-aggregates#two-writers-on-one-aggregate).
 
 ### Where that error goes
 

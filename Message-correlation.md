@@ -132,6 +132,18 @@ the transaction is still open. This is not the same everywhere, and the reason m
 On Camunda 7 an application learns that correlating without a waiting subscription fails at once. Before moving
 to Camunda 8 it has to unlearn this, because there the message waits for its time-to-live instead.
 
+A refusal at your call stands only while nothing else of the same workflow still waits in the outbox. This is
+true for every operation on a running workflow, not only for correlating. Say you complete a user task and then
+correlate the message the workflow waits for after that task. On Camunda 7 the completion runs after your commit.
+So at your call nothing waits for the message yet, and the engine says no. VanillaBP then asks the outbox whether
+an earlier operation of this workflow still waits. If one does, VanillaBP plans the correlation anyway. The outbox
+sends the operations of one workflow in the order you planned them
+([several entries leave at the same time](Spring-Boot-integration#several-entries-leave-at-the-same-time)). So the
+correlation reaches the BPMS after the completion, and only then is it decided. If the workflow still does not
+wait for the message, the adapter skips the correlation and writes a warning to the log. You get no exception in
+this case. An outbox store of your own keeps the old behaviour until it can answer the question, see
+[what the outbox guarantees](Spring-Boot-integration#what-the-outbox-guarantees).
+
 
 ## Neither is a changed aggregate
 

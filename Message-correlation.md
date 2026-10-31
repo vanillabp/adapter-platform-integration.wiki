@@ -2,6 +2,8 @@ BPMN message events connect a workflow to the outside world. VanillaBP's API for
 
 1. [Correlating with a running workflow](#correlating-with-a-running-workflow)<br>
    The call, the transaction it belongs in, and what happens when the workflow is not there.
+1. [A message which comes before the workflow waits for it](#a-message-which-comes-before-the-workflow-waits-for-it)<br>
+   The message time-to-live, which means the same on every BPMS.
 1. [Correlation ids: several occurrences of the same message](#correlation-ids-several-occurrences-of-the-same-message)<br>
    How to address one of several catch events which wait for the same message name.
 1. [Idempotency](#idempotency)<br>
@@ -31,6 +33,44 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 - For an unknown workflow, a `WorkflowNotFoundException` explains the causes and tells you what to do: never started, started elsewhere, or already ended. If you meant to start the workflow, it points to `startWorkflowByMessage`. If the workflow is reported as completed, correlating does nothing and writes a warning.
 - Correlating right after the start is fine. This is also true on a BPMS which needs a moment before it can find a workflow it just created. VanillaBP knows where it started that workflow and keeps asking there, see [the election cache](BPMS-migration#the-election-cache).
 - The technical correlation key is the workflow aggregate's ID, so you do not have to model anything for it (see the BPMS specifics below).
+
+## A message which comes before the workflow waits for it
+
+If you correlate a message right after you completed a task, give the message a time-to-live. Set
+`message-time-to-live` for your adapter, for example `vanillabp.adapters.<adapter-id>.message-time-to-live: 10m`.
+Then a message which arrives a moment before the workflow waits for it is not lost and not refused.
+
+Completing a task does not mean that the BPMS has reached the next wait state. Every BPMS continues a workflow
+when it is ready. A Camunda 8 cluster runs the workflow on its own nodes. The Camunda 7 family continues after
+every user task in a job of its own. So "complete the task, then correlate the message the workflow waits for
+next" is two calls which the BPMS may not finish in that order.
+
+The time-to-live says how long a correlated message waits for the workflow. It means the same on every BPMS
+which supports it, and it has the same key everywhere:
+
+- Camunda 8 keeps the published message in the cluster for that long.
+- Camunda 7, Operaton and CIB seven keep the correlation in the outbox. Phase two asks again until a subscription
+  waits, with a short wait at first and longer waits later. When the time-to-live is over and nothing waited,
+  the outbox entry is blocked, and its reason names the message, the aggregate, the time-to-live and how long it
+  waited (see [Blocked outbox entries](Blocked-outbox-entries)).
+- The Process-Engine-API has no such setting.
+
+The key may be set per adapter, per workflow module, per workflow and per message, and the most specific value
+wins: `vanillabp.workflow-modules.<module>.workflows.<bpmn-process-id>.messages.<message-name>.adapters.<adapter-id>.message-time-to-live`.
+`<bpmn-process-id>` is the process whose model waits for the message, which may be a called process.
+
+Three things are worth knowing:
+
+- **Order.** A correlation which waits does not hold up the other operations of the same workflow. They pass it.
+  So a later operation may reach the BPMS before a message which waits. A Camunda 8 cluster behaves the same way.
+- **Without a time-to-live** the Camunda 7 family refuses a correlation which nothing waits for, at your call.
+  That is what version 1 did. A time-to-live of zero does the same, so you can switch the waiting off for one
+  message.
+- **Deduplication.** On Camunda 8 the time-to-live is also the time in which a repeated message id is dropped
+  (see [Your BPMS may have a net of its own](#your-bpms-may-have-a-net-of-its-own)). The Camunda 7 family has no
+  such window, because the outbox sends every entry once.
+
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#49-a-dispatch-which-cannot-run-yet-ends-and-nothing-waits-inside-a-transaction)
 
 ## Correlation ids: several occurrences of the same message
 
@@ -120,7 +160,9 @@ the transaction is still open. This is not the same everywhere, and the reason m
 
 - Camunda 7 fails your transaction when no execution of that workflow waits for the message. With a correlation
   id, it also fails when no execution expects that id. The engine is in your JVM and answers from your own
-  transaction, so the check costs nothing.
+  transaction, so the check costs nothing. With a [message time-to-live](#a-message-which-comes-before-the-workflow-waits-for-it)
+  it checks the model instead, like Camunda 8: a message no deployed model of the workflow module waits for fails
+  at your call.
 - Camunda 8 checks the model, not the cluster. A message name which no deployed model of the workflow module
   declares fails at your call. A missing subscription does not, because the cluster buffers a published message
   until its time-to-live passes. The [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8) says what that check covers
@@ -129,8 +171,9 @@ the transaction is still open. This is not the same everywhere, and the reason m
   ([`GAPS.md`](https://github.com/vanillabp/process-engine-api-adapter/blob/main/GAPS.md), entry 11). So a
   correlation which nothing waits for is found only when the entry is sent.
 
-On Camunda 7 an application learns that correlating without a waiting subscription fails at once. Before moving
-to Camunda 8 it has to unlearn this, because there the message waits for its time-to-live instead.
+On Camunda 7 without a time-to-live, an application learns that correlating without a waiting subscription fails
+at once. Before moving to Camunda 8 it has to unlearn this, because there the message waits for its time-to-live
+instead. With a time-to-live configured on both, the two behave the same.
 
 
 ## Neither is a changed aggregate

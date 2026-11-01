@@ -57,7 +57,10 @@ which supports it, and it has the same key everywhere:
 
 The key may be set per adapter, per workflow module, per workflow and per message, and the most specific value
 wins: `vanillabp.workflow-modules.<module>.workflows.<bpmn-process-id>.messages.<message-name>.adapters.<adapter-id>.message-time-to-live`.
-`<bpmn-process-id>` is the process whose model waits for the message, which may be a called process.
+`<bpmn-process-id>` is the process whose model waits for the message, which may be a called process. The
+platform reads these levels for every adapter, so they are the same on every BPMS. A time-to-live written at a
+task ends the startup, and the message says where it belongs. What a value means stays with the BPMS: zero
+switches the waiting off on the Camunda 7 family, while Camunda 8 refuses zero at the adapter level.
 
 Three things are worth knowing:
 

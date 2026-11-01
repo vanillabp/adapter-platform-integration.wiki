@@ -37,7 +37,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 ## A message which comes before the workflow waits for it
 
 If you correlate a message right after you completed a task, give the message a time-to-live. Set
-`message-time-to-live` for your adapter, for example `vanillabp.adapters.<adapter-id>.message-time-to-live: 10m`.
+`message-time-to-live` for your workflow module, for example `vanillabp.workflow-modules.<module>.message-time-to-live: 10m`.
 Then a message which arrives a moment before the workflow waits for it is not lost and not refused.
 
 Completing a task does not mean that the BPMS has reached the next wait state. Every BPMS continues a workflow
@@ -46,7 +46,7 @@ every user task in a job of its own. So "complete the task, then correlate the m
 next" is two calls which the BPMS may not finish in that order.
 
 The time-to-live says how long a correlated message waits for the workflow. It means the same on every BPMS
-which supports it, and it has the same key everywhere:
+which supports it, so the key names no adapter:
 
 - Camunda 8 keeps the published message in the cluster for that long.
 - Camunda 7, Operaton and CIB seven keep the correlation in the outbox. Phase two asks again until a subscription
@@ -55,12 +55,28 @@ which supports it, and it has the same key everywhere:
   waited (see [Blocked outbox entries](Blocked-outbox-entries)).
 - The Process-Engine-API has no such setting.
 
-The key may be set per adapter, per workflow module, per workflow and per message, and the most specific value
-wins: `vanillabp.workflow-modules.<module>.workflows.<bpmn-process-id>.messages.<message-name>.adapters.<adapter-id>.message-time-to-live`.
-`<bpmn-process-id>` is the process whose model waits for the message, which may be a called process. The
-platform reads these levels for every adapter, so they are the same on every BPMS. A time-to-live written at a
-task ends the startup, and the message says where it belongs. What a value means stays with the BPMS: zero
-switches the waiting off on the Camunda 7 family, while Camunda 8 refuses zero at the adapter level.
+The key may be set per workflow module, per workflow and per message, and the most specific value wins:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      message-time-to-live: 10m
+      workflows:
+        LoanApproval:
+          message-time-to-live: 30m
+          messages:
+            ContractSigned:
+              message-time-to-live: 2h
+```
+
+`<bpmn-process-id>` under `workflows` is the process whose model waits for the message, which may be a called
+process. The platform reads these levels for every adapter, so they are the same on every BPMS. There is no
+value for the whole application: how long a message may wait depends on the business of your workflows, and the
+workflow module is the widest scope which shares it. A time-to-live written for the whole application
+(`vanillabp.message-time-to-live`), below `adapters.<adapter-id>` or at a task ends the startup, and the message
+names the keys where it belongs. What a value means stays with the BPMS: zero switches the waiting off on the
+Camunda 7 family, while Camunda 8 refuses zero.
 
 Three things are worth knowing:
 

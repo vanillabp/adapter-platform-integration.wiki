@@ -27,6 +27,8 @@ extension you will ever add.
 1. [If you are building an extension: work for after the commit](#if-you-are-building-an-extension-work-for-after-the-commit)<br>
    You can use the outbox of VanillaBP too. It carries a payload if you need one, and the
    youngest call may replace the one still waiting.
+1. [If you are building an extension: a workflow found suspended](#if-you-are-building-an-extension-a-workflow-found-suspended)<br>
+   The one call you get while workflows run, and the three things you may do in it.
 
 ## Methods of yours which belong to an extension
 
@@ -356,3 +358,29 @@ An outbox store of your own has to learn this. Implement
 `PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting`, and never replace an entry which a dispatch has
 taken. A store which does not implement it keeps the older state and writes a warning which names the
 store. So you find out from the log, and not from a report which is quietly out of date.
+
+## If you are building an extension: a workflow found suspended
+
+An adapter may find a workflow suspended in its BPMS when the application answers one of its tasks.
+In phase one the application gets a `WorkflowSuspendedException`. In phase two the outbox entry waits.
+Just before that, VanillaBP calls `workflowFoundSuspended(found, processingContext)` on your
+`ExtensionWiringService`. The default does nothing, so only an extension which cares overrides it.
+
+You hear it only from an adapter which matches your model and context types, the same rule as for
+the start, and you get the same processing context. The `SuspendedWorkflowFound` names the adapter id,
+the workflow module, the process, the aggregate id, the BPMS' own id of the workflow, the task, when
+the adapter found it, and whether it was a refused call (`CALL`) or a waiting outbox entry
+(`WAITING`). A waiting entry tries again every 30 seconds on Camunda 7 and Camunda 8, and each attempt
+is reported, so filter out the repetitions yourself. Who suspended the workflow and when is not part of
+it. Ask your BPMS.
+
+The call runs on the thread of the caller, maybe inside a transaction which rolls back right after it.
+So do three things only: look at the record, hand it to a thread of your own, and return. Do not write
+in that transaction and do not call the BPMS. If you throw, VanillaBP logs it and goes on. The
+application gets exactly what it would have got without you. Nothing stores the event, so keep a check
+of your own if you must not miss a suspension. The Business Cockpit on Camunda 8 does it this way: it
+reports the suspension at once and still checks every hour whether the workflow was resumed.
+
+Signals and messages sent to a suspended workflow are not reported, because no adapter refuses them.
+The worker of a synchronous `@WorkflowTask` method on Camunda 8 does not report either, because it
+does not ask why the cluster refused its completion.

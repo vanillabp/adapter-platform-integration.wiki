@@ -719,9 +719,9 @@ BPMS and one variant per platform. All of them use the group `io.vanillabp.busin
 
 | BPMS | Spring Boot artifact | Quarkus extension | Documentation |
 |---|---|---|---|
-| Camunda 7 | `businesscockpit-camunda7-adapter-spring-boot` | `businesscockpit-camunda7-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki) |
-| Camunda 8 | `businesscockpit-camunda8-adapter-spring-boot` | `businesscockpit-camunda8-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki) |
-| Process-Engine-API | `businesscockpit-process-engine-api-adapter-spring-boot` | `businesscockpit-process-engine-api-adapter-quarkus` | [Wiki](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter/wiki) |
+| Camunda 7 | `businesscockpit-camunda7-adapter-spring-boot` | `businesscockpit-camunda7-adapter-quarkus` | [Wiki](https://github.com/vanillabp/business-cockpit-camunda7-adapter/wiki) |
+| Camunda 8 | `businesscockpit-camunda8-adapter-spring-boot` | `businesscockpit-camunda8-adapter-quarkus` | [Wiki](https://github.com/vanillabp/business-cockpit-camunda8-adapter/wiki) |
+| Process-Engine-API | `businesscockpit-process-engine-api-adapter-spring-boot` | `businesscockpit-process-engine-api-adapter-quarkus` | [Wiki](https://github.com/vanillabp/business-cockpit-process-engine-api-adapter/wiki) |
 
 The Camunda 8 artifact is released once per Camunda 8 minor version. So its version names the line it was built
 against, `0.x.y-8.9`. The Process-Engine-API variant has no predecessor in version 1. Its wiki says what that
@@ -736,9 +736,9 @@ application, `vanillabp.workflow-modules.<workflow-module-id>.cockpit.*` for a w
 levels below. An application upgrades by changing a dependency. How the cockpit changed inside is nothing its
 configuration needs to know about. The keys which are gone, and the reason for each, are on the *Configuration*
 page of the wiki for your BPMS
-([Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Configuration),
-[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Configuration),
-[Process-Engine-API](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter/wiki/Configuration)).
+([Camunda 7](https://github.com/vanillabp/business-cockpit-camunda7-adapter/wiki/Configuration),
+[Camunda 8](https://github.com/vanillabp/business-cockpit-camunda8-adapter/wiki/Configuration),
+[Process-Engine-API](https://github.com/vanillabp/business-cockpit-process-engine-api-adapter/wiki/Configuration)).
 
 VanillaBP itself declares nothing below `vanillabp.cockpit`. The cockpit binds that part of the tree itself. A
 BPMS adapter uses the same overlay for its own keys. So a key which belongs neither to VanillaBP nor to the cockpit
@@ -782,8 +782,8 @@ from the engine's history, not from the eventing of the Camunda Spring Boot star
 lowered needs no change. An engine whose history is switched off ends the boot with a message.
 
 The full list per BPMS, including the settings which are gone, is on the *Migrating from version 1* page of the
-[Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter/wiki/Migrating-from-version-1) and the
-[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter/wiki/Migrating-from-version-1) wiki.
+[Camunda 7](https://github.com/vanillabp/business-cockpit-camunda7-adapter/wiki/Migrating-from-version-1) and the
+[Camunda 8](https://github.com/vanillabp/business-cockpit-camunda8-adapter/wiki/Migrating-from-version-1) wiki.
 
 ## 7. Migrate in six steps
 

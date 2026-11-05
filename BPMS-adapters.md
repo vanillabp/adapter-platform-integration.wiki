@@ -133,9 +133,9 @@ says what the cockpit shows about each of them by writing details providers. Its
 `extensions-commons` lives in the cockpit's own repository and knows no BPMS. The half which knows one
 comes in one repository per BPMS. Its wiki has the dependency, the keys and what that engine is able to
 tell the cockpit:
-[Camunda 7](https://github.com/vanillabp/businesscockpit-camunda7-adapter),
-[Camunda 8](https://github.com/vanillabp/businesscockpit-camunda8-adapter) and the
-[Process-Engine-API](https://github.com/vanillabp/businesscockpit-process-engine-api-adapter).
+[Camunda 7](https://github.com/vanillabp/business-cockpit-camunda7-adapter),
+[Camunda 8](https://github.com/vanillabp/business-cockpit-camunda8-adapter) and the
+[Process-Engine-API](https://github.com/vanillabp/business-cockpit-process-engine-api-adapter).
 If you come from version 1, the section [Business Cockpit](Migrating-from-version-1#6-business-cockpit) on
 the migration page says what an upgrade changes.
 

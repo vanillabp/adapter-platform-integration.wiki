@@ -59,5 +59,5 @@ Measured on 2026-08-30 with Quarkus 3.39, on the binary of the platform's own na
 
 An adapter registers what its own client needs. Its wiki says what that is and what it costs:
 
-- Camunda 8 registers the message bundles and schemas of the BPMN parser, the gRPC providers behind the service loader, and the types Jackson uses to build the cluster's answers: [native images](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#native-images).
-- Camunda 7 does not support native images at all, and that will not change: [Quarkus: JVM mode only](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Deviations#quarkus-jvm-mode-only).
+- Camunda 8 registers the message bundles and schemas of the BPMN parser, the gRPC providers behind the service loader, and the types Jackson uses to build the cluster's answers: [native images](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#native-images).
+- Camunda 7 does not support native images at all, and that will not change: [Quarkus: JVM mode only](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#quarkus-jvm-mode-only).

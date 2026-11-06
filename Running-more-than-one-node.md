@@ -101,7 +101,7 @@ cluster, and one cleanup deletes by age across the whole table.
 A remote BPMS answers questions from a read model which lags behind its own writes. VanillaBP knows this and waits
 where it can. An operation on a workflow which this node started is planned and retried until the BPMS admits
 that the workflow exists. The adapter's own window limits this. For Camunda 8 it is
-[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
+[`workflow-visibility-timeout`](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
 ten seconds by default. Camunda 7 has no lag at all. What the engine behind the Process-Engine-API does is up to
 that engine, see [choosing a BPMS](Choosing-a-BPMS).
 

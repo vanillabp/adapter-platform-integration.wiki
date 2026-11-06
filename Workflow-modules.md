@@ -374,7 +374,7 @@ A decision table on its own is not deployed. A module without an executable BPMN
 
 Prefixing renames your decisions as well. Suppose the module is scoped by [prefixes](#how-name-clashes-are-avoided) and not by an isolation of the BPMS. Then the decision ids of your files are rewritten like the process ids, and the reference in the business rule task is rewritten with them. What breaks under that mode is a business rule task which points at a decision this module does NOT deploy, for example one deployed by hand or owned by another application. The reference is rewritten, but the decision in the BPMS is not. Deploy the decision with the module, or scope the module by tenant (`by-adapter`, the default), where nothing is rewritten.
 
-Which attributes a business rule task carries depends on the BPMS. So the adapter's wiki says how to model one: [Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki), [Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki).
+Which attributes a business rule task carries depends on the BPMS. So the adapter's wiki says how to model one: [Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki), [Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki).
 
 ## Configuration
 

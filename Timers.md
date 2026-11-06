@@ -104,7 +104,7 @@ to the engine. Know this before a process promises somebody a reaction within th
 Camunda 7 is the one with a number in these wikis. A job which is due later, a timer for example, waits for the
 next acquisition cycle of the engine's job executor. This cycle is five seconds and grows up to sixty while
 nothing happens. You can tell the adapter to wait for the due date instead, see
-[a job due later waits for the next acquisition cycle](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Deviations#a-job-due-later-waits-for-the-next-acquisition-cycle).
+[a job due later waits for the next acquisition cycle](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#a-job-due-later-waits-for-the-next-acquisition-cycle).
 
 On the other two, something which VanillaBP does not run schedules the timer. For Camunda 8 that is a remote
 cluster. For the Process-Engine-API it is whatever engine sits behind it. Each one's own documentation says what

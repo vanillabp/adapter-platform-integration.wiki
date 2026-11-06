@@ -26,18 +26,18 @@ own. `ProcessService` is a Java interface your code calls, and its viewer method
 may complete a user task or look at the history of a workflow is decided in the same place where
 your application decides every other business operation. The one thing which does serve HTTP is a
 module you add on purpose, the Camunda 7 adapter's
-[Cockpit, Tasklist and Admin](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Cockpit-Tasklist-and-Admin).
+[Cockpit, Tasklist and Admin](https://github.com/vanillabp/camunda7-adapter/wiki/Cockpit-Tasklist-and-Admin).
 These are Camunda's own web applications with Camunda's own users and authorizations.
 What VanillaBP does own is the connection an adapter opens to its BPMS. The adapter's page says
 how to configure credentials, tokens and certificates for it. The page for
-[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#proving-who-you-are)
+[Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#proving-who-you-are)
 covers this in the most detail.
 
 This connection is also where the question "how big does this have to be" gets a number. That
 number belongs to the adapter, not to this page. You size a remote engine by the requests an
 application keeps open to it. You size an engine inside the application by the threads and the
 database connections it takes there. Camunda 8 is the remote one, and its four numbers are on
-[Sizing](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Sizing):
+[Sizing](https://github.com/vanillabp/camunda8-adapter/wiki/Sizing):
 what one job worker costs, how many of them your models open, the connection pool they share
 and how long it takes to shut them down.
 

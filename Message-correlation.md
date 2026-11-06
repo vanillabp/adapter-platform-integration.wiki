@@ -28,7 +28,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 }
 ```
 
-- Call it within a transaction. The correlation runs on the BPMS AFTER your commit (transaction-outbox pattern), so a rollback removes it too. An embedded engine could join your transaction, but on purpose it does not. A command which loses a concurrency conflict marks that transaction as rollback-only, so it cannot be repeated inside it. The outbox, in contrast, repeats it until it succeeds. The wiki of the [Camunda 7 adapter](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) says what such an engine still answers while your transaction is open. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#2-a-workflow-is-progressed-after-the-callers-transaction-committed)
+- Call it within a transaction. The correlation runs on the BPMS AFTER your commit (transaction-outbox pattern), so a rollback removes it too. An embedded engine could join your transaction, but on purpose it does not. A command which loses a concurrency conflict marks that transaction as rollback-only, so it cannot be repeated inside it. The outbox, in contrast, repeats it until it succeeds. The wiki of the [Camunda 7 adapter](https://github.com/vanillabp/camunda7-adapter/wiki/Transactional-behavior) says what such an engine still answers while your transaction is open. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#2-a-workflow-is-progressed-after-the-callers-transaction-committed)
 - VanillaBP finds the BPMS which runs the workflow by itself. It asks the prioritized adapters, and caches the answer after the first successful lookup. So the [migration feature](BPMS-migration) applies to correlation, too.
 - For an unknown workflow, a `WorkflowNotFoundException` explains the causes and tells you what to do: never started, started elsewhere, or already ended. If you meant to start the workflow, it points to `startWorkflowByMessage`. If the workflow is reported as completed, correlating does nothing and writes a warning.
 - Correlating right after the start is fine. This is also true on a BPMS which needs a moment before it can find a workflow it just created. VanillaBP knows where it started that workflow and keeps asking there, see [the election cache](BPMS-migration#the-election-cache).
@@ -168,8 +168,8 @@ correlation ids is the one place where the migration promise costs a modelling s
 *Configuration* page says what exactly to write. It also says what the adapter puts into the deployed model so
 that you do not have to:
 
-1. *Camunda 7*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
-1. *Camunda 8*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+1. *Camunda 7*: [Learn more...](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
+1. *Camunda 8*: [Learn more...](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
 1. *bpm-crafters Process-Engine-API*: [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-bpmn-model-for-this-adapter)
 
 ### What the call checks before your transaction commits
@@ -184,7 +184,7 @@ the transaction is still open. This is not the same everywhere, and the reason m
   at your call.
 - Camunda 8 checks the model, not the cluster. A message name which no deployed model of the workflow module
   declares fails at your call. A missing subscription does not, because the cluster buffers a published message
-  until its time-to-live passes. The [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8) says what that check covers
+  until its time-to-live passes. The [adapter's wiki](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8) says what that check covers
   and why the cluster is not asked.
 - The Process-Engine-API checks nothing. Its correlation command cannot carry the preflight mode
   ([`GAPS.md`](https://github.com/vanillabp/process-engine-api-adapter/blob/main/GAPS.md), entry 11). So a

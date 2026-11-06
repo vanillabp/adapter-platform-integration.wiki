@@ -73,7 +73,7 @@ a read waits. VanillaBP often knows which BPMS holds the workflow, because it st
 a delivery of it. It reads this from the row it wrote when the workflow started, which is in your
 database. So a second node and a node after a restart know it too. Then it asks that BPMS again until
 the workflow shows up or the BPMS' own window has passed. For Camunda 8 this is
-[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
+[`workflow-visibility-timeout`](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
 10 seconds by default. In normal operation the wait is one to three seconds, and your call returns the
 history it asked for.
 
@@ -96,6 +96,6 @@ behind, so you need that name.
 element history at all. A remote BPMS may also lag behind (eventual consistency) or need additional
 infrastructure. If an adapter serves less than the API offers, its *Deviations* page says so:
 
-1. *Camunda 7*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Deviations)
-1. *Camunda 8*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+1. *Camunda 7*: [Learn more...](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations)
+1. *Camunda 8*: [Learn more...](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations)
 1. *bpm-crafters Process-Engine-API*: [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Deviations)

@@ -127,7 +127,7 @@ Adapters which connect to a *remote* BPMS (e.g. a SaaS offering) cannot take par
 
 Phase two is a moment, not a kind of call. Phase one is your transaction, and phase two is everything which runs after its commit. A call to a BPMS is one kind of work in phase two. An operation which an [extension](Extensions) registered for itself is another. Both are written into the same outbox, in the same transaction, and both run after it committed.
 
-The **embedded** engine Camunda 7 takes the same path, although it could join your transaction. The reason: an operation which loses a concurrency conflict cannot be repeated inside the caller's transaction. Repeating only the engine part would move the workflow on while your data rolls back. So an application on Camunda 7 needs an outbox as well (see the [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)).
+The **embedded** engine Camunda 7 takes the same path, although it could join your transaction. The reason: an operation which loses a concurrency conflict cannot be repeated inside the caller's transaction. Repeating only the engine part would move the workflow on while your data rolls back. So an application on Camunda 7 needs an outbox as well (see the [adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki/Transactional-behavior)).
 
 This works without any setup:
 

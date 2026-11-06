@@ -107,7 +107,7 @@ so the answer is an optimistic yes:
 - **The Process-Engine-API adapter**, always. That API delivers tasks, but it answers no question
   about a running instance.
 - **A Camunda 8 adapter which booted DEGRADED.** That adapter
-  [requires a cluster it can search](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search).
+  [requires a cluster it can search](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search).
   Normally a cluster which refuses ends the boot. The boot only goes on for an adapter which is
   not the module's adapter with the first priority and which has `deployment-failure: warn`. Such
   an adapter deployed nothing, so it cannot find a workflow either. That is exactly the migration
@@ -167,7 +167,7 @@ eventually consistent read model. Such a BPMS honestly reports a workflow it cre
 unknown. VanillaBP knows better, because it started that workflow there. So it plans the operation
 and returns. The dispatch runs after your commit and asks again, for as long as that BPMS says it
 may need (Camunda 8:
-[`workflow-visibility-timeout`](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
+[`workflow-visibility-timeout`](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#timeouts-and-worker-settings),
 10 seconds by default). VanillaBP does not wait for a workflow which nobody recorded. A wrong ID
 raises `WorkflowNotFoundException` in your call, as it should.
 
@@ -493,6 +493,6 @@ BPMS may need a way to tell which of the two ids a key belongs to. Another may n
 for its two engines. A third may refuse the setup. In every case, the boot tells you with a message
 which names both ids. It does not let the two ids overwrite each other. Before you plan such a
 migration, read what your BPMS needs:
-[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#two-adapter-ids-on-one-cluster),
-[Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#several-engines-side-by-side).
+[Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#two-adapter-ids-on-one-cluster),
+[Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#several-engines-side-by-side).
 A single adapter id of a type needs none of this.

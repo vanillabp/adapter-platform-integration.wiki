@@ -23,9 +23,9 @@ the same across all BPMS. Several adapters may be active at the same time. This 
 
 | BPMS | Adapter type | Characteristics | Documentation |
 |---|---|---|---|
-| [Camunda 7](https://camunda.com/) | `camunda7` | embedded engine; delivers tasks in its own transaction, moves workflows on after your transaction committed | [Wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki) · [Repository](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter) |
+| [Camunda 7](https://camunda.com/) | `camunda7` | embedded engine; delivers tasks in its own transaction, moves workflows on after your transaction committed | [Wiki](https://github.com/vanillabp/camunda7-adapter/wiki) · [Repository](https://github.com/vanillabp/camunda7-adapter) |
 | [CIB seven](https://cibseven.org) | `cibseven` | embedded engine, a fork of Camunda 7 by CIB software; behaves like the Camunda 7 adapter and runs next to it for a migration | [Wiki](https://github.com/vanillabp/cibseven-adapter/wiki) · [Repository](https://github.com/vanillabp/cibseven-adapter) |
-| [Camunda 8](https://camunda.com/platform/) | `camunda8` | remote cluster, eventually consistent | [Wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki) · [Repository](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter) |
+| [Camunda 8](https://camunda.com/platform/) | `camunda8` | remote cluster, eventually consistent | [Wiki](https://github.com/vanillabp/camunda8-adapter/wiki) · [Repository](https://github.com/vanillabp/camunda8-adapter) |
 | [Operaton](https://operaton.org) | `operaton` | embedded engine, the open source successor of Camunda 7; behaves like the Camunda 7 adapter and runs next to it for a migration | [Wiki](https://github.com/vanillabp/operaton-adapter/wiki) · [Repository](https://github.com/vanillabp/operaton-adapter) |
 | [bpm-crafters Process-Engine-API](https://github.com/bpm-crafters/process-engine-api) | `process-engine-api` | BPMS-agnostic API, treated as remote BPMS | [Wiki](https://github.com/vanillabp/process-engine-api-adapter/wiki) · [Repository](https://github.com/vanillabp/process-engine-api-adapter) |
 
@@ -41,9 +41,9 @@ an adapter, not for an application which uses one.
 
 | BPMS | Spring Boot artifact | Quarkus extension |
 |---|---|---|
-| Camunda 7 | `org.camunda.community.vanillabp:camunda7-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda7-adapter-quarkus` |
+| Camunda 7 | `io.vanillabp:camunda7-adapter-spring-boot` | `io.vanillabp:camunda7-adapter-quarkus` |
 | CIB seven | `io.vanillabp:cibseven-adapter-spring-boot` | `io.vanillabp:cibseven-adapter-quarkus` |
-| Camunda 8 | `org.camunda.community.vanillabp:camunda8-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda8-adapter-quarkus` |
+| Camunda 8 | `io.vanillabp:camunda8-adapter-spring-boot` | `io.vanillabp:camunda8-adapter-quarkus` |
 | Operaton | `io.vanillabp:operaton-adapter-spring-boot` | `io.vanillabp:operaton-adapter-quarkus` |
 | Process-Engine-API | `io.vanillabp:process-engine-api-adapter-spring-boot` | `io.vanillabp:process-engine-api-adapter-quarkus` |
 

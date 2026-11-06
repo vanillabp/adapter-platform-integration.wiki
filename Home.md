@@ -45,8 +45,8 @@ them first, and you get the most out of VanillaBP.
 1. **BPMS adapters:**<br>
    Each BPMS has its own adapter, which connects VanillaBP to it. You can exchange adapters, and you can even use several side by side. The adapter's own wiki documents everything specific to its BPMS: how to wire the BPMN, the configuration keys and the transaction behavior. [Learn more...](BPMS-adapters)<br>
    You do not have a BPMS yet? Then read [choosing a BPMS](Choosing-a-BPMS). It compares what each adapter can tell VanillaBP and what each engine needs from your application.
-   1. *Camunda 7*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki)
-   1. *Camunda 8*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki)
+   1. *Camunda 7*: [Learn more...](https://github.com/vanillabp/camunda7-adapter/wiki)
+   1. *Camunda 8*: [Learn more...](https://github.com/vanillabp/camunda8-adapter/wiki)
    1. *bpm-crafters Process-Engine-API*: [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki)
 
 1. **Workflow modules:**<br>
@@ -102,8 +102,8 @@ Some rules on these pages have a **(why)** link. It points to a numbered entry i
 That entry decided the rule. The decision log is in the repository which owns the rule: the
 [SPI](https://github.com/vanillabp/spi-for-java/blob/main/DECISIONS.md), the
 [platform](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md) or the adapter
-([Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md),
-[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md),
+([Camunda 7](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md),
+[Camunda 8](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md),
 [Process-Engine-API](https://github.com/vanillabp/process-engine-api-adapter/blob/main/DECISIONS.md)). An entry says
 what was decided, why, and what was rejected on the way. So it answers the question which a rule
 leaves open. Each number is given out once and never used again. A decision which was overturned

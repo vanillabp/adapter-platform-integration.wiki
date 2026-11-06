@@ -67,7 +67,7 @@ the other. This makes them [two writers on one aggregate](Workflow-aggregates#tw
 Second, if an undoing only works in one order, draw it in that order. Do not leave it to a single
 throw event which compensates everything at once. Your BPMS's adapter has a *Deviations* page which
 says what your BPMS does. The
-[Camunda 8 one](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+[Camunda 8 one](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations)
 says what was measured against a cluster.
 
 You do not have to find this out in production. A throw event which starts more than one handler

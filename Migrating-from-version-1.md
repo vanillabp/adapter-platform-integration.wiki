@@ -51,8 +51,9 @@ a change in Spring, not in VanillaBP. Follow Spring Boot's own migration guide f
 
 ### Artifacts
 
-The adapter artifacts were renamed (`<bpms>-spring-boot-adapter` → `<bpms>-adapter-spring-boot`). Every adapter
-now also has a Quarkus artifact:
+The adapter artifacts were renamed (`<bpms>-spring-boot-adapter` → `<bpms>-adapter-spring-boot`). The Camunda 7
+and Camunda 8 adapters also changed their groupId, from `org.camunda.community.vanillabp` to `io.vanillabp`.
+Every adapter now also has a Quarkus artifact:
 
 ```xml
 <!-- before (Spring Boot, Camunda 7) -->
@@ -64,7 +65,7 @@ now also has a Quarkus artifact:
 
 <!-- after -->
 <dependency>
-  <groupId>org.camunda.community.vanillabp</groupId>
+  <groupId>io.vanillabp</groupId>
   <artifactId>camunda7-adapter-spring-boot</artifactId>
   <version>2.0.0</version>
 </dependency>
@@ -72,8 +73,8 @@ now also has a Quarkus artifact:
 
 | BPMS | Spring Boot | Quarkus |
 |---|---|---|
-| Camunda 7 | `org.camunda.community.vanillabp:camunda7-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda7-adapter-quarkus` |
-| Camunda 8 | `org.camunda.community.vanillabp:camunda8-adapter-spring-boot` | `org.camunda.community.vanillabp:camunda8-adapter-quarkus` |
+| Camunda 7 | `io.vanillabp:camunda7-adapter-spring-boot` | `io.vanillabp:camunda7-adapter-quarkus` |
+| Camunda 8 | `io.vanillabp:camunda8-adapter-spring-boot` | `io.vanillabp:camunda8-adapter-quarkus` |
 
 On **Spring Boot** the adapter brings in the platform integration as a transitive dependency, so one dependency is
 enough. On **Quarkus** both VanillaBP and the adapter are Quarkus extensions, so you add both as dependencies (see
@@ -236,8 +237,8 @@ vanillabp:
 ```
 
 The exact keys belong to each adapter. See the adapter wikis:
-[Camunda 7](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration),
-[Camunda 8](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration).
+[Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration),
+[Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration).
 
 ### Key by key
 
@@ -247,15 +248,15 @@ The exact keys belong to each adapter. See the adapter wikis:
 | `vanillabp.workflow-modules.<workflow-module-id>.default-adapter` | `vanillabp.workflow-modules.<workflow-module-id>.prioritized-adapters` | |
 | `…workflows.<bpmn-process-id>.default-adapter` | `…workflows.<bpmn-process-id>.prioritized-adapters` | |
 | `vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.resources-location` | unchanged, but **optional** | derived as `classpath*:<workflow-module-id>/processes/<adapter-id>` (see [Workflow modules](Workflow-modules#where-vanillabp-looks-for-bpmn-files)) |
-| `camunda.bpm.*` (Camunda 7 engine) | `vanillabp.adapters.<adapter-id>.*` | the adapter runs the plain engine itself, so the Camunda Spring Boot starter is gone. The keys are `database-schema-update`, `history-time-to-live`, `data-source-name` and `table-prefix`. The last one needs [a schema you create yourself](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#one-datasource-two-engines), because Camunda does not create tables with a prefix |
+| `camunda.bpm.*` (Camunda 7 engine) | `vanillabp.adapters.<adapter-id>.*` | the adapter runs the plain engine itself, so the Camunda Spring Boot starter is gone. The keys are `database-schema-update`, `history-time-to-live`, `data-source-name` and `table-prefix`. The last one needs [a schema you create yourself](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#one-datasource-two-engines), because Camunda does not create tables with a prefix |
 | `camunda.client.*` / `zeebe.client.*` (Camunda 8) | `vanillabp.adapters.<adapter-id>.*` | `mode`, `rest-address`, `grpc-address`, `prefer-rest-over-grpc`, `tenant-id`, `cluster-id`, `region`, `client-id`, `client-secret` |
 | `…adapters.camunda8.task-timeout` | `job-timeout` | you can set it per adapter, workflow module, workflow and task |
-| `…adapters.camunda7.use-bpmn-async-definitions` | — | you cannot configure this any more. The adapter sets `asyncBefore`/`asyncAfter` on service-like tasks when it parses the model, so every task runs in its own transaction ([Camunda 7 configuration](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration)) |
+| `…adapters.camunda7.use-bpmn-async-definitions` | — | you cannot configure this any more. The adapter sets `asyncBefore`/`asyncAfter` on service-like tasks when it parses the model, so every task runs in its own transaction ([Camunda 7 configuration](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration)) |
 | `…adapters.<bpms>.tenant-id` | `vanillabp.adapters.<adapter-id>.tenant-id` | the tenant now belongs to the BPMS INSTANCE, not to the workflow module. The key only NAMES the tenant. Without it the workflow module id is used, exactly as in version 1 |
 | `…adapters.<bpms>.use-tenants: false` | `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none` | one concept replaces it, see below |
-| `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move, but data to migrate.** The ids your application stored while this was on have to be converted. The adapter tells you where it finds one ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-data-to-migrate), [why](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration)) |
-| `vanillabp.allow-connectors` | `vanillabp.adapters.<adapter-id>.allow-connectors` | the key moved under the ADAPTER. Connectors are a Camunda 8 concept, and no other BPMS has anything to do with the marker in the model. The three levels are the ones you had: adapter, workflow module and workflow. The default is still `false`. What changed: a more specific level may now switch it OFF as well as on. Version 1's booleans could only switch it on. A user task built from an element template now stays wired, so it needs a `@WorkflowTask` method. Version 1 skipped it. And every boot of a workflow module which allows connectors writes a warning. The warning names the elements the module handed over and what they cost, and no key turns it off ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)) |
-| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<adapter-id>.retry-backoff` | the same as before: the backoff of a failed job, which you can set per workflow module, workflow and task. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The adapter reads the `retryBackoff` task header of your model as before ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
+| `…adapters.camunda8.task-id-as-hex-string` | — | **not a property to move, but data to migrate.** The ids your application stored while this was on have to be converted. The adapter tells you where it finds one ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-data-to-migrate), [why](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#12-a-task-id-is-decimal-and-version-1s-hexadecimal-ids-are-a-data-migration)) |
+| `vanillabp.allow-connectors` | `vanillabp.adapters.<adapter-id>.allow-connectors` | the key moved under the ADAPTER. Connectors are a Camunda 8 concept, and no other BPMS has anything to do with the marker in the model. The three levels are the ones you had: adapter, workflow module and workflow. The default is still `false`. What changed: a more specific level may now switch it OFF as well as on. Version 1's booleans could only switch it on. A user task built from an element template now stays wired, so it needs a `@WorkflowTask` method. Version 1 skipped it. And every boot of a workflow module which allows connectors writes a warning. The warning names the elements the module handed over and what they cost, and no key turns it off ([Camunda 8 configuration](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)) |
+| `…adapters.camunda8.retry-backoff` | `vanillabp.adapters.<adapter-id>.retry-backoff` | the same as before: the backoff of a failed job, which you can set per workflow module, workflow and task. One difference, see [Behaviors that differ](#5-behaviors-that-differ): it has a default now. The adapter reads the `retryBackoff` task header of your model as before ([Camunda 8 configuration](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)) |
 | `vanillabp.resilience.*` | removed | nothing ever read it. Retry settings come back per adapter together with their first user, which is the row above |
 
 ### Keeping workflow modules apart: choose a mode
@@ -314,7 +315,7 @@ working.
 
 **Two Camunda 8 tables, if you come from 1.6.3 or earlier.** After the upgrade nothing reads `CAMUNDA8_DEPLOYMENTS`
 and `CAMUNDA8_RESOURCES`. They are the one thing worth dropping by hand
-([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#two-tables-of-version-1-can-be-dropped-by-hand)).
+([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#two-tables-of-version-1-can-be-dropped-by-hand)).
 
 ### A new section for remote BPMS: the outbox
 
@@ -496,7 +497,7 @@ Nothing to change in your code, but worth knowing before you go live.
   (see [Starting workflows](Starting-workflows#when-a-workflow-ends)). The old service task keeps working. So this
   is something to simplify when you have time, not a migration step. **On Camunda 8, wait until the workflows you
   upgraded have ended** before you delete the old service task. A workflow started under version 1 never triggers
-  the new notification ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#workflows-you-brought-with-you-end-in-silence-so-keep-the-old-service-task-for-now)).
+  the new notification ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#workflows-you-brought-with-you-end-in-silence-so-keep-the-old-service-task-for-now)).
   Camunda 7 needs no such wait.
 - **BPMN signals can be sent.** Version 1 had no API for this, so you could use a signal event only between two
   elements of the same model. `ProcessService.sendSignal(name)` now broadcasts one
@@ -538,7 +539,7 @@ Nothing to change in your code, but worth knowing before you go live.
   `retries` on its `zeebe:taskDefinition`. Without the attribute, the first exception of a handler raises an
   incident. If you come from 1.7.0 or older, add `retries` to every task which may safely run twice. Tasks which
   write the same aggregate at the same time need it, because one of them can fail on a version conflict
-  ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it)).
+  ([Camunda 8 configuration](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it)).
   On Camunda 7 nothing changes here. Its engine retries as before
   (see [Workflow tasks](Workflow-tasks#how-often-a-task-is-tried)).
 - **A failed job waits ten seconds before the cluster hands it out again.** On Camunda 8, version 1 sent a
@@ -549,7 +550,7 @@ Nothing to change in your code, but worth knowing before you go live.
   the BPMN model, per element, is read as before. It no longer needs the `retries` attribute which version 1 also
   demanded. If a task is both configured AND modelled, the configured value of that one task wins, and one log
   line says so. Every level above the task loses to the model
-  ([Camunda 8 configuration](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)).
+  ([Camunda 8 configuration](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-backoff-the-model-brings)).
   The backoff matters only for a task whose model writes `retries`, see the item above.
 - **A repeated delivery of a task no longer runs your handler again.** Remote BPMS deliver tasks at least once.
   Version 1 passed this straight through. So a redelivery called the `@WorkflowTask` method a second time, and
@@ -639,7 +640,7 @@ Nothing to change in your code, but worth knowing before you go live.
 - **Camunda 8 cannot cancel a user task managed by Camunda with a BPMN error** (`cancelUserTask`), and an error
   with guidance tells you so. Clusters up to 8.9 have no command for it. The listeners of 8.10 make it possible, but
   the adapter does not use them for this yet, on any release line. So you take such a task away in your model
-  ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
+  ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
 
 ### A user task your cockpit showed as active while a check answered 404
 
@@ -792,7 +793,7 @@ The full list per BPMS, including the settings which are gone, is on the *Migrat
    A BPMN process which one of your `@WorkflowService` classes claims, and which has such an element, does not
    deploy at all. So your application will not start until you have changed the model. And a task open on such an
    element can no longer be completed once you have upgraded
-   ([the step](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
+   ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
 1. **Lift the runtime**: Java 21, Spring Boot 4 (or Quarkus 3.37). Fix the Spring imports which moved when Spring
    Boot was split into modules.
 2. **Swap the dependencies**: the adapter artifact was renamed, and on Quarkus you add both extensions. Then

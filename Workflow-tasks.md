@@ -71,11 +71,11 @@ the BPMS.
 - On Camunda 8, a failed task runs again only if the model asks for it. Write the attribute `retries` on the
   `zeebe:taskDefinition` of the element. Without it, the first failure raises an incident. Camunda alone would
   try such a task three times, and so did VanillaBP 1 up to 1.7.0. The rule is on the adapter's page
-  [A task is retried only where the model asks for it](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it).
+  [A task is retried only where the model asks for it](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-is-retried-only-where-the-model-asks-for-it).
 - On Camunda 7, the engine's job executor tries a failed job three times by default.
   `camunda:failedJobRetryTimeCycle` in the model changes that per task. When all attempts are used up, the
   engine raises an incident. See
-  [the adapter's properties](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-adapters-properties).
+  [the adapter's properties](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#the-adapters-properties).
 - On the Process-Engine-API adapter, the engine behind the API decides. VanillaBP passes the exception on, and
   that engine either tries again or does not. See
   [the adapter's properties](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-adapters-properties).
@@ -159,7 +159,7 @@ that rule.
 One construct does not travel that way on Camunda 8. A compensation throw event in the caller does not reach
 the compensation handlers of a called process. If you want to undo work across the call boundary, the model has
 to arrange it. [Compensation](Compensation) has the rest. The exception itself is described on the
-[Camunda 8 adapter's](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations)
+[Camunda 8 adapter's](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations)
 *Deviations* page.
 
 ## A repeated delivery does not run your handler again
@@ -270,7 +270,7 @@ restored or newly created installation starts handing out its identities from th
 written before the rebuild can answer a delivery made after it. That task is then skipped. Your handler is not
 called, and the log says nothing. So delete the records of that adapter id when you replace its backend. For a
 BPMS which can be rebuilt that way, [its adapter's wiki](BPMS-adapters) names the step and the statement to run
-(Camunda 8: [replacing a cluster](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
+(Camunda 8: [replacing a cluster](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
 Deleting costs nothing but the deduplication window, because a record only ever speaks about committed work.
 
 ### The record also says which BPMS holds the task
@@ -437,7 +437,7 @@ There are three things this does not cover, and they matter more than the featur
 
   | BPMS | Identity of a delivery |
   |---|---|
-  | Camunda 7 | none while the engine shares your datasource, and none is needed there. With a datasource of its own, the id of the current job. [Its wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior) says what that mode still leaves to you |
+  | Camunda 7 | none while the engine shares your datasource, and none is needed there. With a datasource of its own, the id of the current job. [Its wiki](https://github.com/vanillabp/camunda7-adapter/wiki/Transactional-behavior) says what that mode still leaves to you |
   | Camunda 8 | the job key, which is stable across every redelivery of that job and unique within one cluster |
   | Process-Engine-API | the task id the engine reports |
 
@@ -544,8 +544,8 @@ and there is no such meaning. A value which no BPMS fires never arrives. A value
 different moments is worse than no value at all. `CREATED` is the delivery of the task, at whatever moment
 the model picked for it. `CANCELED` means the element goes away. The model decides which moment a method
 gets, with one listener per moment and one method per listener.
-[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#20-a-listener-somebody-modelled-is-a-task-and-only-where-the-application-asked-for-it)
-[(and why on Camunda 8)](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/blob/main/DECISIONS.md#27-a-listener-somebody-modelled-is-a-task-where-the-application-asked-for-it-and-the-process-element-reports-a-cancelation)
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#20-a-listener-somebody-modelled-is-a-task-and-only-where-the-application-asked-for-it)
+[(and why on Camunda 8)](https://github.com/vanillabp/camunda8-adapter/blob/main/DECISIONS.md#27-a-listener-somebody-modelled-is-a-task-where-the-application-asked-for-it-and-the-process-element-reports-a-cancelation)
 
 VanillaBP does keep a state for the delivery. That is a different thing from the state of an element
 in the model. The [record](#a-repeated-delivery-does-not-run-your-handler-again) written per delivery
@@ -646,7 +646,7 @@ public void approveRequestCreated(final Ride ride, @TaskId final String taskId,
 
 ## Wiring validation at startup
 
-A call activity may call a process which works on the same workflow aggregate. That process continues the same business case, so it gets the same aggregate. VanillaBP makes sure of that on every BPMS, whatever the engine does on its own. (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki).) A called process with an aggregate of ITS own is a different story. It gets its own identity. That is the "reuse" case of the SPI (service provider interface) documentation.
+A call activity may call a process which works on the same workflow aggregate. That process continues the same business case, so it gets the same aggregate. VanillaBP makes sure of that on every BPMS, whatever the engine does on its own. (Camunda 7 needs help there, see its [adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki).) A called process with an aggregate of ITS own is a different story. It gets its own identity. That is the "reuse" case of the SPI (service provider interface) documentation.
 
 One workflow aggregate has one `ProcessService`. So `startWorkflow` starts exactly one BPMN process: the `bpmnProcess` of its workflow service. Further processes which work on the same aggregate belong in `secondaryBpmnProcesses` of that class. The classic case is a process called by a call activity. Their handlers may live in classes of their own, as long as those classes declare the same `bpmnProcess`. Two classes of one aggregate may declare DIFFERENT processes. This is reported while the application starts (Quarkus: while it is built). It is not decided by the order in which the classes were found. The same holds when classes of two aggregates declare one process, see [a process belongs to one workflow aggregate](#a-process-belongs-to-one-workflow-aggregate).
 
@@ -764,8 +764,8 @@ Some things depend on the BPMS: how a BPMN task names its task definition, how t
 and whether the BPMS reports a cancellation itself or VanillaBP has to work it out. Each [adapter](BPMS-adapters)
 documents this on its own *Configuration* page, and what it cannot deliver on its *Deviations* page:
 
-1. *Camunda 7*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
-1. *Camunda 8*: [Learn more...](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+1. *Camunda 7*: [Learn more...](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#the-bpmn-model-for-camunda-7)
+1. *Camunda 8*: [Learn more...](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
 1. *bpm-crafters Process-Engine-API*: [Learn more...](https://github.com/vanillabp/process-engine-api-adapter/wiki/Configuration#the-bpmn-model-for-this-adapter)
 
 ## Versions of a process

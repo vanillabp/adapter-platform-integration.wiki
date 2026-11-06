@@ -26,14 +26,14 @@ Nothing here is a recommendation. You can pick one and move to another later. Th
 | | Camunda 7 | Camunda 8 | bpm-crafters Process-Engine-API |
 |---|---|---|---|
 | Where the engine runs | in your application's JVM, on your application's database | a remote cluster, SaaS or self-managed | behind an API you wire yourself; an in-memory fake by default |
-| What it needs besides the adapter | a `DataSource` and a transaction manager; a [serialization format](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/What-becomes-of-a-shared-value) for nested shared values | the connection and credentials of a cluster the adapter can search | the engine beans of the Process-Engine-API |
+| What it needs besides the adapter | a `DataSource` and a transaction manager; a [serialization format](https://github.com/vanillabp/camunda7-adapter/wiki/What-becomes-of-a-shared-value) for nested shared values | the connection and credentials of a cluster the adapter can search | the engine beans of the Process-Engine-API |
 | Maturity of the adapter | complete; Camunda 7.24 is pinned and its community edition is end-of-life | complete, one release line per cluster minor | experimental, mock-first, with a [longer deviations list](https://github.com/vanillabp/process-engine-api-adapter/wiki/Deviations) than the others |
 | How a task is delivered | the engine's job executor, inside the engine's own transaction; with an engine datasource of its own, in a transaction VanillaBP opens | polling job workers, at least once | the Task Subscription API, at least once |
 | Identity of a delivery | none while the engine shares your datasource, and none is needed there: a redelivery proves nothing was committed. With an engine datasource of its own, the id of the job | the job key | the task id |
 | Handlers have to be idempotent | not for delivery reasons, unless the engine runs on its own datasource and handles user tasks or works outside its transaction | yes | yes |
 | When the shared aggregate values reach the BPMS | inside the engine transaction, before the activity is left | after your commit, with the command which completes the task | after your commit, with the command which completes the task |
 | So a crash between commit and command | cannot leave the two apart | leaves the aggregate ahead of the BPMS until the outbox repeats the command | same |
-| What becomes of a value the engine has no type of its own for | an object variable in the [serialization format](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/What-becomes-of-a-shared-value) you configure | [JSON](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/What-becomes-of-a-shared-value); a decimal loses its scale, and a whole number above 2^64-1 is refused | [whatever the engine behind the API does](https://github.com/vanillabp/process-engine-api-adapter/wiki/What-becomes-of-a-shared-value); this adapter cannot say |
+| What becomes of a value the engine has no type of its own for | an object variable in the [serialization format](https://github.com/vanillabp/camunda7-adapter/wiki/What-becomes-of-a-shared-value) you configure | [JSON](https://github.com/vanillabp/camunda8-adapter/wiki/What-becomes-of-a-shared-value); a decimal loses its scale, and a whole number above 2^64-1 is refused | [whatever the engine behind the API does](https://github.com/vanillabp/process-engine-api-adapter/wiki/What-becomes-of-a-shared-value); this adapter cannot say |
 | Can the adapter tell that a workflow is unknown to it | yes, exactly, from the engine's own tables | yes, by searching the cluster; this is why it needs a cluster it can search | no, the answer is always an optimistic yes |
 | Reads lag behind writes | no | yes, at most `workflow-visibility-timeout` (10 seconds) | possible, depending on the engine behind the API |
 | Keeping workflow modules apart | a tenant, prefixed identifiers, or nothing | a tenant (needs multi-tenancy enabled), prefixed identifiers, or nothing | prefixed identifiers or nothing; a tenant cannot be expressed |
@@ -69,18 +69,18 @@ and the community edition is end-of-life. So this is a starting point and not a 
 feature was built for exactly this. Second, operations which move a workflow forward run after your transaction
 committed, here too, not inside it. The reason: an engine command which loses a concurrency conflict cannot be
 repeated inside the caller's transaction. The
-[adapter's wiki](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/wiki/Transactional-behavior)
+[adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki/Transactional-behavior)
 explains what your code still gets answered synchronously.
 
 ## I run a Camunda 8 cluster
 
 Then the adapter connects to it. It needs a cluster which it can
-[search](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search).
+[search](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search).
 That means secondary storage on the cluster, and credentials which may read what the adapter asks for. A SaaS
 cluster has both. Everything else follows from the cluster being remote and eventually consistent. Your handlers
 are called at least once. An operation right after a start waits for the cluster to catch up. And the adapter
 version carries the cluster minor it was built against
-([release lines](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Home#which-release-line-to-use)).
+([release lines](https://github.com/vanillabp/camunda8-adapter/wiki/Home#which-release-line-to-use)).
 
 ## I want to start without an engine
 

@@ -279,7 +279,7 @@ the order is not the only thing you do not get. This pair is covered in
 **Whatever you do to the BPMS goes through the adapter's own API.** Everything above belongs to
 VanillaBP and is the same on every BPMS. The rest is not. The adapter of each BPMS has a page for it,
 so read that page before you talk to an engine yourself. On Camunda 8 that is
-[Extending the adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Extending-the-adapter).
+[Extending the adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Extending-the-adapter).
 The most expensive part to miss there is opening a job worker. A worker of yours goes through three
 calls of the adapter. One is for the counters an operator reads. One is for the lease which the
 application configured. The third one counts your worker among the connections which that client

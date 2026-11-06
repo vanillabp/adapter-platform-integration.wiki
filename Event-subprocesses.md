@@ -67,7 +67,7 @@ cancelation, but it is reported as `COMPLETED`. Both Camunda engines do that. On
 integration test checks it. That test also shows which element is reported with the end: the event
 subprocess, not an end event. So an id coming out of `WorkflowEnd` is not always the id of an end
 event. For Camunda 8 it is on the adapter's
-[Deviations](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations) page.
+[Deviations](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations) page.
 
 This is also why VanillaBP does not look at the kind of end when it works out which tasks disappeared
 with it. An end which completes the instance can still remove an open task. This construct is one of

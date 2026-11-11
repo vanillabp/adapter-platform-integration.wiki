@@ -37,6 +37,13 @@ container or a Jakarta EE application server. That includes configuration and de
 it were a standalone application. So each workflow module should be an independent Maven or Gradle
 module (JAR). It carries its own classes and resources, such as its BPMN files.
 
+Think of a workflow module as a complete application of its own which just cannot run alone. It
+relies on nothing the hosting application provides, except resources the application shares on
+purpose, such as the data source. Everything else it needs, it brings itself: its beans, its
+configuration, its REST endpoints, its user interface. Taking the module in as a dependency is all
+an application has to do. That is what lets one application host several workflow modules, and
+lets a module move to another application without changes.
+
 Encapsulation at the level of the workflow module does not mean separation at runtime. Whether a
 module is isolated while it runs depends on the platform.
 

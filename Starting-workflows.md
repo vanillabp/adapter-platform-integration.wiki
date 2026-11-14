@@ -150,7 +150,7 @@ One kind of secondary process keeps its own start and end: the id which a rename
 
 | BPMS | Kind | End event |
 |------|------|-----------|
-| Camunda 7 | `COMPLETED` and `CANCELED`; the engine's delete reason tells apart an instance which somebody ended and one which ran to its end | the element at which the instance ended; for a regular end this is the end event |
+| Camunda 7 | `COMPLETED` and `CANCELED`; an instance which somebody deleted, with or without a reason, or whose last token a modification took away, is `CANCELED` | the element at which the instance ended; for a regular end this is the end event |
 | Camunda 8 | `COMPLETED`, and `CANCELED` from the 8.10 release line on; before that line the cluster runs end listeners of completed instances only, and a cancelled instance is removed without them | not reported: the listener sits on the process, not on the end event |
 | Process-Engine-API | not supported; the API delivers tasks and reports nothing about an instance which ended. A `@WorkflowEnded` method for a process which runs there causes a WARN which names it; the workflow itself runs normally |
 

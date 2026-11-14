@@ -813,6 +813,19 @@ It tells you about two of the pairs above while the application starts.
 
 The first is the model. An adapter reports the elements of a BPMN process which can put a second token into a running workflow. If the workflow aggregate of that process has no version attribute, you get one WARN per process which names those elements. [Compensation](Compensation#the-order-is-the-engines-answer) is one of them and is named with its shape, because there you need to see which throw event starts which handlers. An aggregate with a version attribute gets no warning, because then the collision is an exception and not a silent overwrite. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#14-two-writers-on-one-aggregate-are-made-visible-not-resolved)
 
+The other ways out of [the five](#five-ways-to-deal-with-it) leave nothing VanillaBP can see in your code: one entity per phase, `@DynamicUpdate` where the branches write different attributes, and a relation you add to. So the warning stays after you took one of them. Once you checked the branches of a process, say so for that process, and the warning is not shown for it again:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      workflows:
+        LoanApproval:
+          concurrent-branches-reviewed: true
+```
+
+The key is read at the workflow only. A review is about one model, and a line at the workflow module would also cover the process somebody adds next week. The warning names the key, with placeholders for the workflow module and the process. The entry it stands in names both.
+
 VanillaBP also reads the older versions your BPMS still holds, as long as workflows still run on them. Say your newest model dropped a parallel gateway. The gateway still forks every workflow which started before, and those are the workflows which run longest. So a finding from an older model names the version it was read from. It is still one warning per BPMN process. The message is about an aggregate which cannot survive two writers, and the model you can still change is the one which speaks first. A BPMS which cannot read a model it holds says nothing, and a version no workflow runs on is not read at all.
 
 The second is the extension. If an extension has a handler for one of your BPMN processes, and that handler may save the aggregate, you get one WARN per process for that as well. It names the extension and the annotation. The condition is the same: the warning is about an aggregate which cannot notice a second writer. So an aggregate with a version attribute gets no warning. Whether a single call really saves is decided per call, not at startup. That is why the message says that the handler may save, not that it does.

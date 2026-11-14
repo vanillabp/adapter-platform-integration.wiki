@@ -484,6 +484,17 @@ vanillabp:
 
 Where no level says anything, nothing is accepted.
 
+`concurrent-branches-reviewed` is read at the workflow and nowhere else. It says that somebody looked at the branches of that model which run at the same time, and made sure that they cannot overwrite each other in the workflow aggregate. Then the start stops [warning about two writers](Workflow-aggregates#what-vanillabp-does). Like `allow-full-sync-with-bpms`, a review covers the model somebody looked at. Written at the workflow module, it would also cover the workflow somebody adds next week. A line at another level is not read, so the warning stays there.
+
+```yaml
+vanillabp:
+  workflow-modules:
+    loan-approval:
+      workflows:
+        LoanApproval:
+          concurrent-branches-reviewed: true
+```
+
 Two settings of the delivery section forbid the levels below them, each for its own reason. `vanillabp.delivery.retention` is read for the whole application. One cleanup per store deletes records by age across the whole table. It asks for one period before it knows whose records are involved. So a period per workflow module would promise something no store could keep. `vanillabp.delivery.release-on-workflow-end` stops at the workflow module. It decides about a listener which your BPMS attaches to a whole deployed process, and a process is deployed for its module, not for one workflow or one task. If you write either of them lower, the startup ends. The message names every misplaced line and the key it belongs under.
 
 `message-time-to-live` takes another way. It names no adapter, because it means the same on every BPMS, and it knows three levels: the workflow module, the workflow and the message, under `workflows.<bpmn-process-id>.messages.<message-name>`. A message is correlated to a workflow, not to a task, so the message takes the place of the task. There is no value for the whole application, because how long a message may wait depends on the business of the module's workflows: [a message which comes before the workflow waits for it](Message-correlation#a-message-which-comes-before-the-workflow-waits-for-it). A line written for the whole application, below `adapters.<adapter-id>` or at a task ends the startup, and the message names the three keys where it belongs.

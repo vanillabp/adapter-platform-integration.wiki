@@ -167,6 +167,11 @@ about itself is under a prefix which names that implementation (the default:
 For example, Camunda 8 bridges the job counters of its client and reports its execution slots, see
 [your adapter's wiki](BPMS-adapters).
 
+Under load, a few of these meters tell you which pool of your application runs out first:
+`vanillabp.outbox.pending` with `vanillabp.outbox.oldest.pending.age`, the threads waiting for a database
+connection, and the execution slots of a remote BPMS. [The pools of an application](The-pools-of-an-application)
+says which setting each of them names.
+
 ### Something did not happen and nobody knows whether that was right
 
 `vanillabp.outbox.discarded` is the one counter here which is not about how the system is doing. It

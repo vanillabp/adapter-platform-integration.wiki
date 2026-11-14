@@ -48,3 +48,7 @@ connection to the database your workflow aggregates live in. Count them into tha
 the handlers which run at the same time. An application coming from version 1 had no such
 threads. What changes for it is described under
 [what the upgrade costs under load](Migrating-from-version-1#what-the-upgrade-costs-under-load).
+
+These threads, the handlers of your adapter and your own callers all draw from one connection pool.
+[The pools of an application](The-pools-of-an-application) names every pool, says what depends on what and
+which meter shows the one which runs out first.

@@ -86,6 +86,9 @@ them first, and you get the most out of VanillaBP.
 1. **What VanillaBP is sized for:**<br>
    The kind of business process VanillaBP was built for, and the kind it was not built for on purpose. Read it before you decide, not in the middle of the introduction. [Learn more...](What-VanillaBP-is-sized-for)
 
+1. **The pools of an application:**<br>
+   Under load, an application runs out of connections, outbox threads, delivery threads or heap before it runs out of CPU. The page names the pools, says which waits for which, and which meter shows the one which ran out first. [Learn more...](The-pools-of-an-application)
+
 1. **Extensions:**<br>
    An extension is deployed next to the adapter of your BPMS. It brings its own annotations, which you put on methods of your workflow service. The page explains which of your methods an event of the extension reaches, what the start checks about them, and what such a method may do to your workflow aggregate. [Learn more...](Extensions)
 

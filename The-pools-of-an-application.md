@@ -146,5 +146,10 @@ Raise one thing at a time and measure again. The next pool turns at a higher loa
 well. Compare measurements of the same machine only. A machine shared with other work moves the same work by
 about half between two runs, more than most changes would.
 
+Drive the load from another process, and read the meters from outside, as a monitoring system does. A driver
+in the JVM of the application takes CPU from it, and the garbage of its threads counts as the application's,
+so the last two rows of the table would measure the driver as well. The blueprint runs its driver in a
+simulator of its own for this reason.
+
 What load VanillaBP is built for, and what it is not built for, is on
 [What VanillaBP is sized for](What-VanillaBP-is-sized-for).

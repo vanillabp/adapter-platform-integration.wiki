@@ -347,6 +347,16 @@ An entry whose workflow the BPMS has not made searchable yet is a different case
 time, which is the adapter's window and not this backoff. And every store which VanillaBP owns
 computes the growth itself.
 
+**A lost race is repeated at once.** Two operations on the same workflow may reach the BPMS at the
+same moment, for example a message correlation and the completion of a user task. Camunda 7 then lets
+one of them win and fails the other one with an `OptimisticLockingException`. The engine undoes that
+operation completely, and a moment later it goes through. So VanillaBP does not wait the
+`attempt-frequency` for it. It repeats the dispatch right away, up to four times, with pauses of about
+100, 200, 400 and 800 milliseconds. The entry keeps its claim meanwhile, and none of these repetitions
+counts as an attempt or writes a WARN. Only when all of them lose does the entry get the growing
+distance above, with one attempt counted. The adapter decides which failure is such a race. Camunda 8
+and the Process-Engine-API have none, so nothing changes there.
+
 **Waiting for a read model is not an attempt.** Sometimes the BPMS does not report the workflow of an
 entry yet, for example a Camunda 8 cluster whose exporter is behind. Such an entry uses none of
 `block-after-attempts`. It comes back after the adapter's window as often as needed. It is blocked

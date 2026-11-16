@@ -90,6 +90,9 @@ case and not the whole application, as in a setup with several modules. Then fol
    1. BPMS resources (BPMN files, etc.) which drive those classes or are driven by them (see [VanillaBP SPI](https://github.com/vanillabp/spi-for-java)).
    1. Configuration files which only the workflow module needs (see [Configuration](#configuration)).
 
+How to test a workflow module, from a unit test of a workflow service to a real case on a real
+BPMS, is on [Testing a workflow module](Testing).
+
 ### Publishing a workflow module
 
 Sometimes an application uses a module, but the application does not know the module. Then the

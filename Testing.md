@@ -168,7 +168,41 @@ interface use it. Two locks keep it out of production: the application takes `te
 with the Maven profile `test-driver`, and the driver adds no bean and no endpoint until
 `process-driver.enabled` is `true`.
 
-<!-- Section "A case at the press of a button in the dev shell" goes here, once the blueprint which shows it (blueprint story S77) is merged. -->
+### A case at the press of a button in the dev shell
+
+Somebody who works on a user interface, for example the form of a user task or the details of a
+workflow, needs a case in the right state to look at. Clicking through the process takes minutes
+each time, and the next change of the model changes the clicks. The process driver can do this
+from the dev shell, the small page which plays the cockpit during development. The blueprint
+[`cockpit-process-driver-frontend`](https://github.com/vanillabp-blueprints/blueprints/tree/main/blueprints-cockpit/cockpit-process-driver-frontend/react)
+shows how. It is developed in the monorepo `blueprints`, and the link goes there because its own
+read-only repository is not published yet.
+
+The blueprint adds a page "Process driver" to the dev shell:
+
+- The page asks the driver for its states (`/process-driver/states`). It has no list of its own,
+  so a new state of the driver shows up there without a change in the frontend.
+- A form takes the test data, and every field starts with a default. In the blueprint this is an
+  amount large enough to reach every state and a good credit score. You change only what your
+  case is about.
+- One click sends the state and the test data to `/process-driver/advance-to`. The driver brings
+  a real case to that state, through your business code and the simulator, the same way as in a
+  test.
+- The workflow module reports the case and its user task to the simulated cockpit after its
+  transaction committed. So the page asks the cockpit again for a short while until it knows
+  both. Then it links to the user task, which opens in its real form, and to the case.
+
+The case is real, so the form shows what the module reported, and completing the task moves the
+process on. A form tested against made-up data does not notice when the module changes what it
+reports.
+
+The page works only with the two locks above opened: the application built with the Maven profile
+`test-driver` and started with `process-driver.enabled=true`. Otherwise every call of the driver
+answers 404, and the page says which profile and which property switch the driver on.
+
+The blueprint tests the page in a browser, without an application and without a cockpit. The
+tests answer the calls of the driver and of the cockpit at the network level. If your cockpit
+already has a dev shell of its own, add the page there instead of keeping a second one.
 
 ### The same test on every BPMS
 

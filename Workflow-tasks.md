@@ -273,6 +273,33 @@ BPMS which can be rebuilt that way, [its adapter's wiki](BPMS-adapters) names th
 (Camunda 8: [replacing a cluster](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
 Deleting costs nothing but the deduplication window, because a record only ever speaks about committed work.
 
+**A start which meets another installation ends.** An adapter whose BPMS can tell who it is reports an identity
+(Camunda 8: [the cluster identity](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-identity-of-the-cluster)).
+VanillaBP writes it into the delivery log at the first start, as a row of the kind `BPMS_IDENTITY`, and compares
+it at every later start. A restart and a restored backup keep the identity. A new installation, or the BPMS of
+another environment, has another one. If the delivery log still holds records of that adapter, the start ends
+with a message like this:
+
+```
+The BPMS behind adapter 'camunda8' is not the one this application met before: it has the identity '9f3c...',
+while the delivery log of the workflow aggregate class 'com.example.LoanApproval' wrote down '41d7...' at
+2026-11-14T09:12:44Z for BPMN process 'loan_approval' of workflow module 'loan-approval'. ...
+```
+
+The message offers three ways on:
+
+1. The address is wrong: correct `vanillabp.adapters.<id>.*` and start again.
+2. The old BPMS is gone for good: delete the records of that adapter id, as described above. The identity row
+   goes with them, and the next start writes down the new identity.
+3. You know that no id of the new BPMS can meet an old record: delete only the identity row (`RECORD_KIND`
+   `BPMS_IDENTITY`, the key is in the message). The records stay.
+
+Without records of that adapter the start goes on and writes down the new identity, because nothing can collide.
+A delivery log written before this check existed has no identity row, so its first start takes the BPMS it meets.
+No retention deletes the identity row. An adapter which cannot tell who its BPMS is, or a start which cannot reach
+it, leaves everything to the check of each delivery.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2170.md)
+
 ### The record also says which BPMS holds the task
 
 A task whose handler declared `@TaskId` waits for your `completeTask`. That call has to reach the BPMS which holds

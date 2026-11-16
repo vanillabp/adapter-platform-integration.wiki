@@ -1,3 +1,8 @@
+This wiki describes VanillaBP 2.0, the current major version. For VanillaBP 1, read the
+[README of spring-boot-support 1.4.0](https://github.com/vanillabp/spring-boot-support/blob/1.4.0/README.md),
+the platform support of version 1. The wiki does not keep older versions. Each one stays in git with
+the release it belongs to.
+
 VanillaBP applies hexagonal architecture to business process applications. You write your business
 code against one small Java API, never against the API of a workflow engine. So your business logic
 does not depend on the engine underneath, and you can exchange that engine later.

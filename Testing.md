@@ -174,9 +174,8 @@ Somebody who works on a user interface, for example the form of a user task or t
 workflow, needs a case in the right state to look at. Clicking through the process takes minutes
 each time, and the next change of the model changes the clicks. The process driver can do this
 from the dev shell, the small page which plays the cockpit during development. The blueprint
-[`cockpit-process-driver-frontend`](https://github.com/vanillabp-blueprints/blueprints/tree/main/blueprints-cockpit/cockpit-process-driver-frontend/react)
-shows how. It is developed in the monorepo `blueprints`, and the link goes there because its own
-read-only repository is not published yet.
+[`cockpit-process-driver-frontend-react`](https://github.com/vanillabp-blueprints/cockpit-process-driver-frontend-react)
+shows how.
 
 The blueprint adds a page "Process driver" to the dev shell:
 

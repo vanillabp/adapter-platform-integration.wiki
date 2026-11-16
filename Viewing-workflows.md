@@ -11,7 +11,7 @@ WorkflowHistory        getWorkflowHistory(A workflowAggregate, String historyCon
 
 The methods only read. Nothing is persisted, no transaction is required and the workflow does not move
 on. The record types `ProcessDefinition`, `WorkflowHistory` and `WorkflowElementHistory` are documented
-in the [SPI's README](https://github.com/vanillabp/spi-for-java#viewing-bpmn-and-execution-history-of-workflows).
+in the SPI wiki, on [Showing BPMN and history](https://github.com/vanillabp/spi-for-java/wiki/Showing-BPMN-and-history).
 
 1. [The three parts](#the-three-parts)<br>
    What each of the three methods returns, and in which order a viewer calls them.

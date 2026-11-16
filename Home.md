@@ -1,3 +1,8 @@
+This wiki describes VanillaBP 2.0, the current major version. For VanillaBP 1, read the
+[README of spring-boot-support 1.4.0](https://github.com/vanillabp/spring-boot-support/blob/1.4.0/README.md),
+the platform support of version 1. The wiki does not keep older versions. Each one stays in git with
+the release it belongs to.
+
 VanillaBP applies hexagonal architecture to business process applications. You write your business
 code against one small Java API, never against the API of a workflow engine. So your business logic
 does not depend on the engine underneath, and you can exchange that engine later.
@@ -82,6 +87,9 @@ them first, and you get the most out of VanillaBP.
 
 1. **BPMS migration:**<br>
    You can configure several BPMS side by side, in order of priority. New workflows start in the BPMS with the first priority. Operations on existing workflows go to the BPMS which holds them. So moving to another BPMS is a change of configuration. This holds when you move from on-prem to SaaS, upgrade the engine or change the vendor. [Learn more...](BPMS-migration)
+
+1. **Testing:**<br>
+   A workflow service is ordinary code, so a unit test needs no engine. For everything else, a process driver brings a real case to any point of its process, on a real BPMS, through your own business code, and the test starts there. [Learn more...](Testing)
 
 1. **What VanillaBP is sized for:**<br>
    The kind of business process VanillaBP was built for, and the kind it was not built for on purpose. Read it before you decide, not in the middle of the introduction. [Learn more...](What-VanillaBP-is-sized-for)

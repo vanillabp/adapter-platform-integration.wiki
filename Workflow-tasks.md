@@ -42,6 +42,9 @@ public void processPayment(final Ride ride) {
 1. [Task-scoped adapter configuration](#task-scoped-adapter-configuration)<br>
    Adapter properties which you can set for a single task.
 
+A workflow service and its task methods are ordinary code. How to test them, alone and as part of
+a real case on a real BPMS, is on [Testing a workflow module](Testing).
+
 ## The execution contract
 
 Whenever the BPMS delivers a task, VanillaBP runs the handler in one transaction. It loads the workflow aggregate by its ID, calls the method with the bound parameters and saves the aggregate. You never manage the transaction or the persistence yourself. The same contract holds on every BPMS adapter and every platform. [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#11-when-vanillabp-calls-the-application-a-transaction-for-that-aggregate-is-open)

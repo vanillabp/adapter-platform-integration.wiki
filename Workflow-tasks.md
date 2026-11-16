@@ -266,12 +266,41 @@ A record which is still there answers a redelivery. If the record is gone, your 
 **When you replace the backend of a BPMS, you have to do one thing.** A record is stored under the adapter id,
 together with the identity the BPMS gave that delivery. So two configured BPMS never answer for each other, however
 alike their identities look. But this key cannot catch one case: an adapter id whose backend was rebuilt. A
-restored or newly created installation starts handing out its identities from the beginning again. So a record
-written before the rebuild can answer a delivery made after it. That task is then skipped. Your handler is not
-called, and the log says nothing. So delete the records of that adapter id when you replace its backend. For a
-BPMS which can be rebuilt that way, [its adapter's wiki](BPMS-adapters) names the step and the statement to run
-(Camunda 8: [replacing a cluster](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
+restored or newly created installation starts handing out its identities from the beginning again. The same
+happens to a Camunda 7 engine whose database was emptied. So a delivery made after the rebuild can find a record
+written before it. Delete the records of that adapter id when you replace its backend. For a BPMS which can be
+rebuilt that way, [its adapter's wiki](BPMS-adapters) names the step and the statement to run (Camunda 8:
+[replacing a cluster](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-task-nobody-completes)).
 Deleting costs nothing but the deduplication window, because a record only ever speaks about committed work.
+
+**If you forget it, the delivery fails with an ERROR.** A real repeated delivery belongs to the same workflow
+aggregate as its record. A record of another aggregate means that the identity was handed out a second time.
+VanillaBP does not skip the task then, and it does not run your handler either. It fails the delivery, so the task
+stays open in the BPMS and becomes an incident once its retries are used up. The log says:
+
+```
+The delivery of task 'retrieveCreditRating' (BPMN process 'loan_approval' of workflow module 'loan-approval') for
+workflow aggregate '7c1e...' failed: adapter 'camunda8' handed out a delivery id which this application processed
+before for ANOTHER workflow aggregate '54a3...', at 2026-11-14T09:12:44Z (delivery key '...'). This is not a
+repeated delivery, ...
+```
+
+The message goes on with the likely cause and these steps:
+
+1. Find the old records. In the table `VANILLABP_TASK_DELIVERY` (or the one set by
+   `vanillabp.outbox.jdbc.delivery-table`) they are the rows with the `ADAPTER_ID` of that adapter and a
+   `RECORDED_AT` before the rebuild. In the collection `vanillabp-task-deliveries` (or the one set by
+   `vanillabp.outbox.mongo.delivery-collection`) they are the documents with that `adapterId` and an earlier
+   `recordedAt`.
+2. Check that the BPMS no longer runs a workflow those records belong to. Such a workflow would lose the protection
+   against a repeated delivery.
+3. Delete those records.
+4. Retry the failed task in the BPMS, for example by resolving the incident. Your handler then runs as usual.
+
+VanillaBP deletes nothing by itself. It cannot tell a rebuilt BPMS from two BPMS which write into one delivery log
+by mistake, for example two environments which share one database. If you do nothing, the old records go away once
+`vanillabp.delivery.retention` has passed. Until then, every delivery which meets one of them fails the same way.
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2169.md)
 
 ### The record also says which BPMS holds the task
 

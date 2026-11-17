@@ -305,6 +305,19 @@ by mistake, for example two environments which share one database. If you do not
 `vanillabp.delivery.retention` has passed. Until then, every delivery which meets one of them fails the same way.
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2169.md)
 
+**The same holds for a second workflow of one aggregate.** Where the adapter names the workflow of a delivery, a
+record of another workflow of the same aggregate fails the delivery in the same way. The message then says `for
+ANOTHER workflow '...' of the same workflow aggregate` and names the `WORKFLOW_ID` of the old record. Two more
+places notice old records, and neither of them fails anything:
+
+- The end of a workflow, and a delivery which looks at the other open tasks of its workflow, find those tasks by
+  the workflow id of the BPMS. An open record of ANOTHER aggregate under that id is not reported as canceled. An
+  ERROR names it, together with the same steps to clean up.
+- A completion or cancellation of a task is not answered from a closed record which belongs to an earlier workflow
+  of the aggregate. VanillaBP asks the BPMS instead, so the completion of the new task is not lost.
+
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2173.md)
+
 ### The record also says which BPMS holds the task
 
 A task whose handler declared `@TaskId` waits for your `completeTask`. That call has to reach the BPMS which holds

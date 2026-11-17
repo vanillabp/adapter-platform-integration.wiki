@@ -357,6 +357,26 @@ counts as an attempt or writes a WARN. Only when all of them lose does the entry
 distance above, with one attempt counted. The adapter decides which failure is such a race. Camunda 8
 and the Process-Engine-API have none, so nothing changes there.
 
+**A busy BPMS costs no attempt either.** A BPMS under load may refuse an operation for a while and ask
+to be asked again later. Camunda 8 does this with backpressure: HTTP 503 with the title
+`RESOURCE_EXHAUSTED`, or the gRPC status of the same name. The BPMS did nothing of the operation, and it
+needs seconds to minutes to have room again, not milliseconds. So VanillaBP does not repeat it inside
+the dispatch. The entry comes back after `attempt-frequency`, spread by a fifth in both directions so
+that entries which were refused together do not return together. The distance does not grow, and the
+refusal uses none of `block-after-attempts`. There is no other limit: an entry which is fine is never
+blocked only because its BPMS was full. Each refusal writes one WARN line, which names the operation,
+the BPMN process, the workflow module, the aggregate, the adapter and when the entry comes back:
+
+```
+Phase two (START_WORKFLOW) of BPMN process 'Order' of workflow module 'orders' for aggregate '4711' met a busy BPMS - the outbox entry '...' is dispatched again in PT31.2S and this uses none of its attempts: Phase two of ... was refused by adapter 'c8', because its BPMS reports backpressure: ...
+```
+
+That line is where an overloaded BPMS becomes visible in operation, so watch for it in your log
+monitoring. Many of them in a short time mean that the BPMS needs more capacity or the application sends
+more than it can take. The adapter decides which refusal means "busy". A BPMS which cannot be reached
+at all is an outage and not a busy BPMS: it keeps the growing distance and the counted attempts.
+Camunda 7 and the Process-Engine-API have no such refusal, so nothing changes there.
+
 **Waiting for a read model is not an attempt.** Sometimes the BPMS does not report the workflow of an
 entry yet, for example a Camunda 8 cluster whose exporter is behind. Such an entry uses none of
 `block-after-attempts`. It comes back after the adapter's window as often as needed. It is blocked

@@ -29,9 +29,14 @@ A BPMN timer event has exactly one of three attributes, and each of them is writ
 | `timeCycle` | a repeating interval | `R1/PT5S`, `R5/PT10S` |
 
 The same text works on every BPMS, because the attribute is plain BPMN and not a dialect. The blueprint
-[`bpmn-timer`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot) has `PT3S` in its Camunda 7
-model and in its Camunda 8 model, and the element is written the same way in both files. An engine may accept
-more than these three. The engine's own BPMN reference says what it accepts beyond BPMN, and your
+[`bpmn-timer-start-event`](https://github.com/vanillabp-blueprints/bpmn-timer-start-event-springboot) has the
+cycle `R/PT5S` on its timer start event, and the element is written the same way in its Camunda 7 model and in
+its Camunda 8 model. The models of [`bpmn-timer`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot)
+hold no literal at all. Both of their timers read an expression: the cool-off timer reads the getter
+`coolOffPeriod` of the workflow aggregate, and the partner deadline reads an attribute which comes from
+configuration. A value such as `PT3S` there is what the test configures, not what the model says. See
+[a deadline out of the workflow aggregate](#a-deadline-out-of-the-workflow-aggregate). An engine may accept more
+than these three forms. The engine's own BPMN reference says what it accepts beyond BPMN, and your
 [adapter's *Configuration* page](BPMS-adapters) links that reference.
 
 No adapter checks whether that text is a valid date, duration or cycle. VanillaBP asks a start event whether it
@@ -52,7 +57,11 @@ A timer can sit in three places, and each place means something different.
 On a start event, the timer makes the BPMS start a workflow on its own, once or on a cycle. Your application
 builds the workflow aggregate before anything else of that process runs, in a `@WorkflowStartedByBpms` method.
 [A workflow nobody started through VanillaBP](Starting-workflows#a-workflow-nobody-started-through-vanillabp)
-shows what that looks like. Not every BPMS can do it. The
+shows what that looks like. Such a timer cannot read an expression of the aggregate, because no aggregate exists
+before it fires, so its value is written in the model. If the process has a second start event and the aggregate
+depends on which one fired, give each start event its own method with `@WorkflowStartedByBpms(id = ...)`. The
+blueprint [`bpmn-timer-start-event`](https://github.com/vanillabp-blueprints/bpmn-timer-start-event-springboot)
+shows that. Not every BPMS can start a workflow on its own. The
 [comparison](Choosing-a-BPMS#what-differs) has a row for it. The Process-Engine-API adapter refuses such a model
 while deploying, because its API never reports a start which the application did not ask for.
 

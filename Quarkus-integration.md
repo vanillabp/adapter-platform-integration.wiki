@@ -746,6 +746,43 @@ Look twice at a key with a dash in it, because the name of a variable is not the
 
 Spring Boot reads the other spelling. There, the form which always works drops the dash (see [the same section on the Spring Boot page](Spring-Boot-integration#overriding-configuration-via-environment-variables)). So an application deployed on both platforms, or a pipeline which runs one example on both, sets two variables for one property. Nothing reports the wrong one. A variable which matches no property is not read, and the setting keeps the value from the configuration file.
 
+### Choosing a profile: no expression in `quarkus.config.profile.parent`
+
+On Spring Boot, a profile can come from a placeholder with a default, for example
+`spring.profiles.active: ${external-systems:local}`. Then a variable or a system property picks the profile, and
+`local` applies when nobody sets one. The same idea does not work on Quarkus. Quarkus reads
+`quarkus.config.profile.parent` while it builds the application (`quarkus:build`), and it does not resolve an
+expression there. A value like `${external-systems:local}` stops the build with a `URISyntaxException`.
+
+Write the parent profiles as plain names, and choose the other systems with the profile the application runs in:
+
+```yaml
+quarkus:
+  config:
+    profile:
+      parent: "camunda8,local"    # plain names, no ${...}
+```
+
+```bash
+QUARKUS_PROFILE=prod,real java -jar application/target/quarkus-app/quarkus-run.jar
+```
+
+A profile the application runs in wins over its parent profiles. So every value which `application-real.yaml`
+sets replaces the value of `application-local.yaml`. Values which only `local` sets stay as they are. The
+Quarkus version of the blueprint [`module-simulator`](https://github.com/vanillabp/blueprints/tree/main/blueprints-modules/module-simulator/quarkus) works this way.
+
+### A variable which is not set leaves an `Optional` value empty
+
+A configuration file often takes a value from the environment, for example `base-url: ${CREDIT_RATING_URL}`.
+If that variable is not set, a mandatory value stops the start, and Quarkus names the variable. A value which
+an `@ConfigMapping` interface declares as `Optional` behaves differently: Quarkus leaves it empty and says
+nothing. Whatever checks the value later (your code, VanillaBP or an adapter) only sees that the key has no
+value. So the message names the key, for example `credit-rating.client.base-url`, and not the variable which
+was missing.
+
+If such a message names a key which you thought was set, look at the line of that key in your configuration
+files. Where it reads `${SOME_VARIABLE}`, that variable is not set in the environment of the application.
+
 ## What your IDE completes
 
 Each adapter describes its keys, so your IDE can offer them while you type. How much it offers depends

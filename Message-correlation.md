@@ -3,7 +3,7 @@ BPMN message events connect a workflow to the outside world. VanillaBP's API for
 1. [Correlating with a running workflow](#correlating-with-a-running-workflow)<br>
    The call, the transaction it belongs in, and what happens when the workflow is not there.
 1. [A message which comes before the workflow waits for it](#a-message-which-comes-before-the-workflow-waits-for-it)<br>
-   The message time-to-live, which means the same on every BPMS.
+   The message time-to-live, which means the same on every BPMS, how long it should be, and a message which comes too late.
 1. [Correlation ids: several occurrences of the same message](#correlation-ids-several-occurrences-of-the-same-message)<br>
    How to address one of several catch events which wait for the same message name.
 1. [Idempotency](#idempotency)<br>
@@ -90,6 +90,34 @@ Three things are worth knowing:
   such window, because the outbox sends every entry once.
 
 [(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#49-a-dispatch-which-cannot-run-yet-ends-and-nothing-waits-inside-a-transaction)
+
+### How long the time-to-live should be
+
+Choose the time-to-live as the longest time the message may come before the workflow waits for it. A message
+which comes a moment early, right after a task was completed, needs minutes. Longer values work as well. The
+Camunda 7 family keeps the correlation in the outbox for the whole time and asks again, with longer waits between
+the tries. Camunda 8 keeps the message in the cluster.
+
+But a message which may come days before the workflow waits, for example while a user task in front of the catch
+event is still open, is better not left waiting. Write what it brought to the aggregate when it comes, and put an
+exclusive gateway in front of the catch event which goes past it if the aggregate has the answer already. Keep a
+short time-to-live for the moment between that gateway and the catch event.
+
+### A message which comes after the workflow stopped waiting
+
+A message may also come after the workflow stopped waiting for it, for example because the timer of an
+event-based gateway won. Nothing will ever wait for it again. With a time-to-live it waits until the time is
+over, and on the Camunda 7 family the outbox entry then ends blocked. Without one, the Camunda 7 family refuses it
+at your call.
+
+So let your workflow service decide by the state of the aggregate before it correlates. If the workflow went the
+other way, store what the message brought, or answer the sender, and do not correlate. A small race stays: a
+message which comes while the timer fires. Such a message waits out its time-to-live like any other.
+
+The blueprint `bpmn-message-correlation`
+([Spring Boot](https://github.com/vanillabp-blueprints/bpmn-message-correlation-springboot),
+[Quarkus](https://github.com/vanillabp-blueprints/bpmn-message-correlation-quarkus)) describes both cases in its
+`AGENTS.md`.
 
 ## Correlation ids: several occurrences of the same message
 

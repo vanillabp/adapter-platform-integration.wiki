@@ -30,7 +30,7 @@ A BPMN timer event has exactly one of three attributes, and each of them is writ
 
 The same text works on every BPMS, because the attribute is plain BPMN and not a dialect. The blueprint
 [`bpmn-timer-start-event`](https://github.com/vanillabp-blueprints/bpmn-timer-start-event-springboot) has the
-cycle `R3/PT5S` on its timer start event, and the element is written the same way in its Camunda 7 model and in
+cycle `R/PT5S` on its timer start event, and the element is written the same way in its Camunda 7 model and in
 its Camunda 8 model. The models of [`bpmn-timer`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot)
 hold no literal at all. Both of their timers read an expression: the cool-off timer reads the getter
 `coolOffPeriod` of the workflow aggregate, and the partner deadline reads an attribute which comes from

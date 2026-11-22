@@ -59,6 +59,8 @@ public Settlement buildScheduledSettlement(@TaskParam("region") final String reg
 
 Without an `id`, the method serves every start event of its process. If a method names a start event which the model does not have, the boot fails with a message which names both. Usually a start event was renamed, or the method is on the wrong workflow service.
 
+Do not mix the two for one process. A method with an `id` next to one without an `id` would both serve that start event, and which one runs would be left to chance. So the boot fails, and the message names both methods. Name the start event on every method, remove one of them, or give them versions which do not overlap.
+
 ### The trigger says what fired, not when
 
 `BpmsStartTrigger` carries the kind of the start event (`NONE`, `MESSAGE`, `TIMER`, `SIGNAL` or `CONDITIONAL`). For a signal it also carries the name of the signal. And it carries the BPMN ID of the start event.

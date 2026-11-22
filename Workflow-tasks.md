@@ -303,7 +303,7 @@ The message goes on with the likely cause and these steps:
 VanillaBP deletes nothing by itself. It cannot tell a rebuilt BPMS from two BPMS which write into one delivery log
 by mistake, for example two environments which share one database. If you do nothing, the old records go away once
 `vanillabp.delivery.retention` has passed. Until then, every delivery which meets one of them fails the same way.
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2169.md)
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#142-a-delivery-record-of-another-aggregate-is-a-key-collision-not-a-repeated-delivery)
 
 **The same holds for a second workflow of one aggregate.** Where the adapter names the workflow of a delivery, a
 record of another workflow of the same aggregate fails the delivery in the same way. The message then says `for
@@ -316,7 +316,7 @@ places notice old records, and neither of them fails anything:
 - A completion or cancellation of a task is not answered from a closed record which belongs to an earlier workflow
   of the aggregate. VanillaBP asks the BPMS instead, so the completion of the new task is not lost.
 
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2173.md)
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#144-every-read-of-the-delivery-log-by-a-bpms-id-compares-the-workflow-it-belongs-to)
 
 **A start which meets another installation ends.** An adapter whose BPMS can tell who it is reports an identity
 (Camunda 8: [the cluster identity](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-identity-of-the-cluster)).
@@ -343,7 +343,7 @@ Without records of that adapter the start goes on and writes down the new identi
 A delivery log written before this check existed has no identity row, so its first start takes the BPMS it meets.
 No retention deletes the identity row. An adapter which cannot tell who its BPMS is, or a start which cannot reach
 it, leaves everything to the check of each delivery.
-[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.pending/2170.md)
+[(why)](https://github.com/vanillabp/adapter-platform-integration/blob/main/DECISIONS.md#146-a-start-which-meets-another-installation-of-a-bpms-ends-while-the-delivery-log-holds-records-of-it)
 
 ### The record also says which BPMS holds the task
 

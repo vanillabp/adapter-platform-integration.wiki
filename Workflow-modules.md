@@ -378,7 +378,7 @@ If a location contains no BPMN file, the boot goes on, because the module may de
 
 A `.dmn` file at the same location is deployed with the module, to the same BPMS, in the same deployment. So a business rule task of your model finds its decision: the boot which deployed the process deployed the decision as well. Nothing has to be deployed by hand or by a second mechanism.
 
-A decision does what DMN says: it reads process variables and writes new ones. Reading the result back is nothing new either. A service task after the business rule task receives it like any other variable, through a `@ParamName` parameter of the `@WorkflowTask` method. What the workflow has to remember about it, your handler writes into the [workflow aggregate](Workflow-aggregates). If the decision only steers the model, a gateway reads the variable directly, and no Java code is involved at all.
+A decision does what DMN says: it reads process variables and writes new ones. Reading the result back is nothing new either. A service task after the business rule task receives it like any other variable, through a `@TaskParam` parameter of the `@WorkflowTask` method. What the workflow has to remember about it, your handler writes into the [workflow aggregate](Workflow-aggregates). If the decision only steers the model, a gateway reads the variable directly, and no Java code is involved at all.
 
 A decision table on its own is not deployed. A module without an executable BPMN process is skipped completely, its decision tables included, and the boot says so. A decision belongs to the processes which call it.
 

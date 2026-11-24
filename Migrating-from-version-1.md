@@ -56,8 +56,8 @@ The agent first looks and only then changes:
 1. At the end it starts one workflow of every process against your BPMS and goes through the list once more.
 
 Review its changes like those of a colleague. This page stays the reference: where the skill and this page
-disagree, this page is right. The skill does not cover the [Business Cockpit](#6-business-cockpit) part yet, so do
-that one by hand.
+disagree, this page is right. If your application reports to the [Business Cockpit](#6-business-cockpit), the skill
+covers that part too.
 
 ## 1. What stays as it is
 
@@ -860,7 +860,7 @@ BPMS and one variant per platform. All of them use the group `io.vanillabp.busin
 | Process-Engine-API | `businesscockpit-process-engine-api-adapter-spring-boot` | `businesscockpit-process-engine-api-adapter-quarkus` | [Wiki](https://github.com/vanillabp/business-cockpit-process-engine-api-adapter/wiki) |
 
 The Camunda 8 artifact is released once per Camunda 8 minor version. So its version names the line it was built
-against, `0.x.y-8.9`. The Process-Engine-API variant has no predecessor in version 1. Its wiki says what that
+against, for example `1.0.0-8.9`. The Process-Engine-API variant has no predecessor in version 1. Its wiki says what that
 engine can tell the cockpit today, and what it cannot. On Quarkus the platform-neutral part is a Quarkus extension
 of its own. You add it next to the BPMS extension, as the wikis show.
 
@@ -889,11 +889,12 @@ would let it report. The cockpit server never hears about that module.
 
 ### Code changes
 
-The details provider methods and `BusinessCockpitService` keep their API. One attribute is refused now. A
-`@UserTaskDetailsProvider` which names a `version` ends the boot, with a message which names the method. Version 1
-documented that attribute but never read it. Also, the events the adapter reacts to do not say which version of a
-process they came from. So nothing could choose between two methods anyway. Match by `id` or `taskDefinition`
-instead.
+The details provider methods and `BusinessCockpitService` keep their API. One attribute takes effect now: the
+`version` of `@UserTaskDetailsProvider`. Version 1 documented it and never read it, so a method which carried one
+served every version of your model. Now it picks the method, and `@WorkflowDetailsProvider` has the same attribute.
+A method which names no version keeps serving every version, so an application which never wrote the attribute
+reports what it always reported. See the cockpit's
+[migration page](https://github.com/vanillabp/business-cockpit/wiki/Migrating-from-version-1).
 
 ### A report is sent after your commit
 

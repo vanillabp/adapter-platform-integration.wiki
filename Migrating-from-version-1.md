@@ -5,6 +5,9 @@ In short: your business code stays. Dependencies, configuration and a few behavi
 to-do list, go to [Migrate in six steps](#7-migrate-in-six-steps). Keep the
 [upgrade notes](#8-the-upgrade-notes-of-each-repository) of VanillaBP and of your adapter open next to it.
 
+You would rather not make the changes yourself? Let your coding agent do them with the VanillaBP upgrade skill, see
+[Let your coding agent do the upgrade](#let-your-coding-agent-do-the-upgrade).
+
 1. [What stays as it is](#1-what-stays-as-it-is)<br>
    Everything you do not have to touch, above all your business code.
 1. [Dependencies](#2-dependencies)<br>
@@ -22,6 +25,39 @@ to-do list, go to [Migrate in six steps](#7-migrate-in-six-steps). Keep the
    The order in which to do all of the above.
 1. [The upgrade notes of each repository](#8-the-upgrade-notes-of-each-repository)<br>
    One file per repository, with one heading for each item to tick off.
+
+## Let your coding agent do the upgrade
+
+You would rather not make the changes yourself? The skill `vanillabp-upgrade-v1-to-v2` teaches a coding agent
+such as Claude Code, GitHub Copilot, Cursor or Codex everything on this page. Install it into your project and ask
+the agent to upgrade the application.
+
+```bash
+gh skill install vanillabp/skills vanillabp-upgrade-v1-to-v2   # GitHub CLI 2.90 or later
+npx skills add vanillabp/skills                                # or with the skills registry
+```
+
+Then, in your project, ask for example: "Upgrade this application from VanillaBP 1 to VanillaBP 2." The skill
+loads by itself when a task matches it. Other ways to install it, and the folder each agent reads, are in the
+README of [vanillabp/skills](https://github.com/vanillabp/skills#installing).
+
+The agent first looks and only then changes:
+
+1. It surveys the project and shows you a list of what it found: the runtime, the adapter, the workflow modules,
+   every `vanillabp.*` key, every use of the removed API, and the items of the
+   [upgrade notes](#8-the-upgrade-notes-of-each-repository) which apply to your adapter. That list is the
+   checklist for the rest of the upgrade.
+1. It goes through the steps of [Migrate in six steps](#7-migrate-in-six-steps): runtime, dependencies, module
+   descriptor and configuration, code. It builds after the new dependencies, so the compiler points at the
+   removed API, and it starts the application after the configuration, so the startup messages name what is still
+   missing.
+1. It asks you where the answer is yours to give. Examples are the attributes your aggregates share with the BPMS
+   and the tenants your workflows were started in. See [Behaviors that differ](#5-behaviors-that-differ).
+1. At the end it starts one workflow of every process against your BPMS and goes through the list once more.
+
+Review its changes like those of a colleague. This page stays the reference: where the skill and this page
+disagree, this page is right. The skill does not cover the [Business Cockpit](#6-business-cockpit) part yet, so do
+that one by hand.
 
 ## 1. What stays as it is
 

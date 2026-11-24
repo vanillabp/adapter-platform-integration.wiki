@@ -156,6 +156,10 @@ APIs such a module needs to compile, and no API of any BPMS. They also bring alo
 service provider interface. Here it is the set of interfaces your application may implement where VanillaBP needs
 something only your application knows. Aggregate persistence is the main case.
 
+A support module or an adapter brings `io.vanillabp:spi-for-java` along. So a module which depends on one of them
+drops an explicit `spi-for-java` dependency, which version 1 projects often carry. Declare only what a module uses
+directly, and check with `mvn dependency:tree` that no VanillaBP dependency also arrives through another one.
+
 ### Persistence needs no dependency change
 
 Version 1 stored workflow aggregates through Spring Data, JPA or MongoDB, and a repository for the aggregate had to
@@ -910,6 +914,12 @@ The Camunda 8 artifact is released once per Camunda 8 minor version. So its vers
 against, for example `1.0.0-8.9`. The Process-Engine-API variant has no predecessor in version 1. Its wiki says what that
 engine can tell the cockpit today, and what it cannot. On Quarkus the platform-neutral part is a Quarkus extension
 of its own. You add it next to the BPMS extension, as the wikis show.
+
+On Spring Boot, import `io.vanillabp.businesscockpit:business-cockpit-bom` in `dependencyManagement`. It manages the
+versions of the cockpit's own artifacts, such as `business-cockpit-spring-boot-support`, and imports
+`io.vanillabp:vanillabp-bom` and Spring Boot's BOM. The cockpit adapters keep their own version, because they are
+released in their own repositories. On Quarkus, do not import it: it brings Spring Boot's versions, and those would
+win over the ones Quarkus brings.
 
 ### The configuration stays where it is
 

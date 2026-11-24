@@ -15,7 +15,8 @@ You would rather not make the changes yourself? Let your coding agent do them wi
 1. [Configuration](#3-configuration)<br>
    `default-adapter` becomes an order, the module descriptor, the adapter sections, and every key one by one.
 1. [Code changes](#4-code-changes)<br>
-   The three removed overloads, `@BpmnProcess.primary()`, and the annotation you remove from your workflow services.
+   The three removed overloads, `@BpmnProcess.primary()`, the annotation you remove from your workflow services, and
+   the setup of a Camunda 8 test on Camunda Process Test.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
    What behaves differently even where your code stays the same, what ends the first start, and the one case in
    operation which version 1 did not explain.
@@ -536,6 +537,28 @@ because VanillaBP loads aggregates itself (for task processing and aggregate syn
 and to `String` without loss. For such an ID, either name its type in `getAggregateIdType()`, or return `null`
 there to own the serialized form. Remote BPMS also need `getAggregateIdName()`. Your own implementation always wins
 over the built-in one.
+
+### Tests on Camunda Process Test
+
+On Camunda 8, a test on Camunda Process Test needs a new setup. Its test methods can stay.
+`@CamundaSpringProcessTest` loads the application context first and starts its cluster after that. It gives the
+cluster's address to Camunda's own Spring client only. The adapter builds its client while the context starts,
+from `vanillabp.adapters.<adapter-id>.*`, so it never learns that address. It tries its default address and fails
+the test when `startup-wait` runs out, ten minutes by default. Start the cluster yourself before the context, for
+example with Testcontainers and the `camunda/camunda` image of your line, and hand its addresses to
+`vanillabp.adapters.<adapter-id>.rest-address` and `grpc-address` in a `@DynamicPropertySource` method. The
+integration tests of the Camunda 8 adapter work this way. If your test methods use `CamundaAssert`, keep
+Camunda Process Test in its remote runtime mode on the same container. It deletes all data after each test
+method, the deployment of your workflow module too, so set `camunda.process-test.data-deletion-mode: none` on
+8.10, or give each test method a fresh context on 8.8 and 8.9. Tried with Spring Boot 4.1 against 8.8, 8.9 and
+8.10, following Camunda's testing guide for
+[8.8](https://docs.camunda.io/docs/8.8/apis-tools/testing/getting-started/),
+[8.9](https://docs.camunda.io/docs/8.9/apis-tools/testing/getting-started/) and
+[8.10](https://docs.camunda.io/docs/apis-tools/testing/getting-started/). The
+[upgrade skill](https://github.com/vanillabp/skills/blob/main/skills/vanillabp-upgrade-v1-to-v2/references/tests.md)
+has the code. A test on `@ZeebeSpringTest` moves to Camunda Process Test first, because Camunda removed it in
+8.10 ([Camunda's migration guide](https://docs.camunda.io/docs/apis-tools/migration-manuals/migrate-to-camunda-process-test/)).
+On Camunda 7 the test setup stays, apart from `camunda.bpm.*` keys in test resources, which end the start.
 
 ## 5. Behaviors that differ
 

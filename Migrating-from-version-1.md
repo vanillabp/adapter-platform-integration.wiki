@@ -41,19 +41,27 @@ Then, in your project, ask for example: "Upgrade this application from VanillaBP
 loads by itself when a task matches it. Other ways to install it, and the folder each agent reads, are in the
 README of [vanillabp/skills](https://github.com/vanillabp/skills#installing).
 
-The agent first looks and only then changes:
+The agent first tells you the steps of the upgrade, then looks, and only then changes:
 
 1. It surveys the project and shows you a list of what it found: the runtime, the adapter, the workflow modules,
    every `vanillabp.*` key, every use of the removed API, and the items of the
    [upgrade notes](#8-the-upgrade-notes-of-each-repository) which apply to your adapter. That list is the
    checklist for the rest of the upgrade.
+1. It looks for tests which prove that your workflows still do their job: tests of the whole application, or
+   integration tests which start a workflow through your API or your business services and check the result
+   against a real BPMS. It runs them on version 1 first, so you know they are green before anything changes. If
+   there are none, it asks whether it should write them. A start after the upgrade does not prove that the
+   workflows still behave. Tests it writes drive the application from outside and name no VanillaBP class, so they
+   stay the same through the whole upgrade. Unit tests which mock VanillaBP classes do not count, because the
+   upgrade rewrites them anyway.
 1. It goes through the steps of [Migrate in six steps](#7-migrate-in-six-steps): runtime, dependencies, module
-   descriptor and configuration, code. It builds after the new dependencies, so the compiler points at the
-   removed API, and it starts the application after the configuration, so the startup messages name what is still
-   missing.
+   descriptor and configuration, code. After each step it runs the same tests and tells you the result. Where a
+   step alone does not give a runnable application yet, it compiles and measures again after the next step. A red
+   test stops the upgrade until it is clear whether VanillaBP is the cause.
 1. It asks you where the answer is yours to give. Examples are the attributes your aggregates share with the BPMS
    and the tenants your workflows were started in. See [Behaviors that differ](#5-behaviors-that-differ).
-1. At the end it starts one workflow of every process against your BPMS and goes through the list once more.
+1. At the end it runs the tests once more, starts one workflow of every process against your BPMS and goes through
+   the list.
 
 Review its changes like those of a colleague. This page stays the reference: where the skill and this page
 disagree, this page is right. If your application reports to the [Business Cockpit](#6-business-cockpit), the skill

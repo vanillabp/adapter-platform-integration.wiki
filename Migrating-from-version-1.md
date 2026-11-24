@@ -540,24 +540,25 @@ over the built-in one.
 
 ### Tests on Camunda Process Test
 
-On Camunda 8, a test on Camunda Process Test needs a new setup. Its test methods can stay.
-`@CamundaSpringProcessTest` loads the application context first and starts its cluster after that. It gives the
-cluster's address to Camunda's own Spring client only. The adapter builds its client while the context starts,
-from `vanillabp.adapters.<adapter-id>.*`, so it never learns that address. It tries its default address and fails
-the test when `startup-wait` runs out, ten minutes by default. Start the cluster yourself before the context, for
-example with Testcontainers and the `camunda/camunda` image of your line, and hand its addresses to
-`vanillabp.adapters.<adapter-id>.rest-address` and `grpc-address` in a `@DynamicPropertySource` method. The
-integration tests of the Camunda 8 adapter work this way. If your test methods use `CamundaAssert`, keep
-Camunda Process Test in its remote runtime mode on the same container. It deletes all data after each test
-method, the deployment of your workflow module too, so set `camunda.process-test.data-deletion-mode: none` on
-8.10, or give each test method a fresh context on 8.8 and 8.9. Tried with Spring Boot 4.1 against 8.8, 8.9 and
-8.10, following Camunda's testing guide for
+On Camunda 8, a test on Camunda Process Test keeps its setup and its test methods. Add one test dependency next to
+Camunda's own one: `io.vanillabp:camunda8-adapter-spring-boot-process-test`, in the version of your adapter line.
+`@CamundaSpringProcessTest` loads the application context first and starts its cluster after that, and it deletes
+everything in the cluster after each test method. Version 1 used Camunda's own Spring client, which Camunda Process
+Test fills before each test method. The adapter of version 2 builds its own client. With the dependency it waits for
+the cluster of each test method, deploys your workflow modules there and opens its workers. Without it, the adapter
+looks for a cluster while the context starts and fails the test once `startup-wait` runs out, ten minutes by
+default. In the test configuration, set `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none` (version 1's
+`use-tenants: false`), because the cluster of Camunda Process Test has no multi-tenancy. The Camunda 8 wiki page
+[Testing](https://github.com/vanillabp/camunda8-adapter/wiki/Testing) has the dependencies per line, a faster
+setting and the limits. It also shows a test against a cluster from Testcontainers, for tests without Camunda
+Process Test. Camunda's testing guide is per line:
 [8.8](https://docs.camunda.io/docs/8.8/apis-tools/testing/getting-started/),
 [8.9](https://docs.camunda.io/docs/8.9/apis-tools/testing/getting-started/) and
 [8.10](https://docs.camunda.io/docs/apis-tools/testing/getting-started/). The
 [upgrade skill](https://github.com/vanillabp/skills/blob/main/skills/vanillabp-upgrade-v1-to-v2/references/tests.md)
-has the code. A test on `@ZeebeSpringTest` moves to Camunda Process Test first, because Camunda removed it in
-8.10 ([Camunda's migration guide](https://docs.camunda.io/docs/apis-tools/migration-manuals/migrate-to-camunda-process-test/)).
+says the same for an agent. A test on `@ZeebeSpringTest` moves to Camunda Process Test first, because Camunda
+removed it in 8.10
+([Camunda's migration guide](https://docs.camunda.io/docs/apis-tools/migration-manuals/migrate-to-camunda-process-test/)).
 On Camunda 7 the test setup stays, apart from `camunda.bpm.*` keys in test resources, which end the start.
 
 ## 5. Behaviors that differ

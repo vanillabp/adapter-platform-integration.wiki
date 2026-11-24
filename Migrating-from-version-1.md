@@ -1,7 +1,9 @@
 This page is for teams that run a VanillaBP 1 application. It lists every change you have to make, with before and
 after. It also lists the behaviors that differ even where your code does not change.
 
-In short: your business code stays. Dependencies, configuration and a few behaviors change.
+In short: your business code stays. Dependencies, configuration and a few behaviors change. If you only want the
+to-do list, go to [Migrate in six steps](#7-migrate-in-six-steps). Keep the
+[upgrade notes](#8-the-upgrade-notes-of-each-repository) of VanillaBP and of your adapter open next to it.
 
 1. [What stays as it is](#1-what-stays-as-it-is)<br>
    Everything you do not have to touch, above all your business code.
@@ -12,12 +14,14 @@ In short: your business code stays. Dependencies, configuration and a few behavi
 1. [Code changes](#4-code-changes)<br>
    The three removed overloads, `@BpmnProcess.primary()`, and the annotation you remove from your workflow services.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
-   What behaves differently even where your code stays the same, and the one case in operation which version 1
-   did not explain.
+   What behaves differently even where your code stays the same, what ends the first start, and the one case in
+   operation which version 1 did not explain.
 1. [Business Cockpit](#6-business-cockpit)<br>
    The renamed adapter artifacts, the moved keys, and the workflow module which quietly stops reporting.
 1. [Migrate in six steps](#7-migrate-in-six-steps)<br>
    The order in which to do all of the above.
+1. [The upgrade notes of each repository](#8-the-upgrade-notes-of-each-repository)<br>
+   One file per repository, with one heading for each item to tick off.
 
 ## 1. What stays as it is
 
@@ -75,6 +79,10 @@ Every adapter now also has a Quarkus artifact:
 |---|---|---|
 | Camunda 7 | `io.vanillabp:camunda7-adapter-spring-boot` | `io.vanillabp:camunda7-adapter-quarkus` |
 | Camunda 8 | `io.vanillabp:camunda8-adapter-spring-boot` | `io.vanillabp:camunda8-adapter-quarkus` |
+
+The Camunda 8 adapter is published once per Camunda 8 minor version. So its version ends with the line of your
+cluster, for example `2.0.0-8.9`. Add that suffix to the version in your POM
+([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#the-artifact-version-names-the-camunda-8-minor)).
 
 On **Spring Boot** the adapter brings in the platform integration as a transitive dependency, so one dependency is
 enough. On **Quarkus** both VanillaBP and the adapter are Quarkus extensions, so you add both as dependencies (see
@@ -473,8 +481,8 @@ over the built-in one.
 
 Nothing to change in your code, but worth knowing before you go live.
 
-- **A workflow whose aggregate shares everything does not start.** This is the one item here which stops your
-  first boot. Version 1 had no sync model, and the embedded Camunda 7 engine read the aggregate live. So an
+- **A workflow whose aggregate shares everything does not start.** Of the items in this list, this is the one which
+  stops your first boot. The [next section](#what-ends-the-first-start) lists the other checks which do. Version 1 had no sync model, and the embedded Camunda 7 engine read the aggregate live. So an
   application which never annotated anything now hands every attribute to the BPMS. You have two options. Say
   what the models need, with `@NoSyncWithBPMS` on the class and `@SyncWithBPMS` on the attributes an expression
   reads. Or allow it per workflow with
@@ -642,6 +650,97 @@ Nothing to change in your code, but worth knowing before you go live.
   the adapter does not use them for this yet, on any release line. So you take such a task away in your model
   ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#cancelusertask-has-no-command-on-the-cluster-yet)).
 
+### What ends the first start
+
+Version 2 checks more at startup than version 1 did. Many of these checks end the start. The message names the
+cause and the way out. This list names every such check which a version 1 application can run into. Each item is
+also a heading in the [upgrade notes](#8-the-upgrade-notes-of-each-repository), and its link leads to the details.
+
+On every BPMS:
+
+- **A key below `vanillabp` which nothing reads.** Version 1 on Spring Boot ignored such a key. Now a typo, a key at
+  the wrong level, or a key of version 1 such as `default-adapter` ends the start. The message names the key you
+  most likely meant ([the step](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md#what-the-startup-says-about-a-configuration)).
+- **A shared value which is neither a `boolean` nor a text.** A decimal, a date or a number reaches the BPMS only
+  if the workflow lists it in `declared-aggregate-values`. Write these entries before you upgrade
+  ([Which types may travel](Workflow-aggregates#which-types-may-travel)).
+- **A shared `java.util.Calendar`.** Share an `Instant` instead, or keep the attribute away from the BPMS with
+  `@NoSyncWithBPMS` ([the step](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md#a-javautilcalendar-is-refused-a-date-travels-as-an-instant)).
+- **A workflow service which is not a bean.** VanillaBP looks for `@WorkflowService` among your beans now. It no
+  longer scans the classpath. The annotation is also refused on an interface and inside an annotation of your own
+  ([the step](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md#a-workflow-service-is-found-because-it-is-a-bean)).
+
+On Camunda 7 and on Camunda 8:
+
+- **A standard loop in a model.** Neither engine runs one, so the activity ran only once in version 1 too. Now the
+  deployment refuses the model. Draw the loop with a gateway, or use a multi-instance element
+  ([Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#a-standard-loop-is-refused-while-deploying),
+  [Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#a-standard-loop-is-refused-while-deploying)).
+- **A listener which a `@WorkflowTask` method serves.** Version 1 served some listeners and did not document it.
+  Version 2 serves them only with `allow-listeners: true`
+  ([Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#listeners-somebody-modelled),
+  [Camunda 8](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#a-listener-in-your-model-has-to-be-allowed-now)).
+- **`@MultiInstanceElement` for an element which names no item.** Version 1 passed `null`. Name the item in the
+  model, or drop the parameter
+  ([Camunda 7](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md#a-handler-asking-for-an-item-the-model-hands-none-over-for-ends-the-boot),
+  [Camunda 8](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#a-handler-asking-for-an-item-the-model-hands-none-over-for-ends-the-boot)).
+- **One BPMN process id in two workflow modules which share a scope.** This happens when one `tenant-id` covers the
+  whole adapter. On Camunda 8 it also happens when both modules use `name-clash-avoidance: none`. Give one of the
+  modules a `tenant-id` of its own
+  ([Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#two-workflow-modules-using-the-same-bpmn-process-id),
+  [Camunda 8](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#two-workflow-modules-with-the-same-bpmn-process-id)).
+
+On Camunda 7:
+
+- **A key of Camunda's Spring Boot starter.** Every `camunda.bpm.*` key ends the start, and the message says what to
+  write instead ([the keys](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#keys-of-camundas-spring-boot-starter-end-the-boot)). If you set
+  `camunda.bpm.history-level`, write the same value at `vanillabp.adapters.<adapter-id>.history-level`. The engine
+  refuses a level which does not match the one in its database
+  ([history](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#how-much-history-the-engine-writes)).
+- **The wakeup job executor of version 1.** `camunda.bpm.job-execution.wakeup` is one of those keys. The feature is
+  now `vanillabp.adapters.<adapter-id>.sleep-until-something-is-due: true`. Without it the engine polls every 5 to
+  60 seconds again. The key needs a database index, and it changes the order in which jobs are picked up
+  ([Letting an idle engine go quiet](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#letting-an-idle-engine-go-quiet)).
+- **`camunda.bpm.job-execution.deployment-aware`.** Remove it. The job executor is always deployment-aware now. A
+  node no longer fetches the jobs of a deployment which none of your workflow modules made
+  ([Which jobs a node fetches](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#which-jobs-a-node-fetches-also-during-a-rolling-update)).
+- **Several datasources, and none chosen for the engine.** A bean `camundaBpmDataSource` is still the engine's
+  datasource, as in version 1. Without it, name one with `vanillabp.adapters.<adapter-id>.data-source-name`
+  ([Choosing the datasource](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#choosing-the-datasource),
+  [the step](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md#a-camundabpmdatasource-works-as-before-and-a-camundabpm-key-ends-the-boot)).
+- **A `ProcessEnginePlugin` bean which changes a setting the adapter sets**, such as the class loader or
+  `jobExecutorDeploymentAware`. `allow-plugins-to-change-adapter-settings: true` lets it through
+  ([plugins](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#a-plugin-may-not-change-what-the-adapter-sets)).
+- **A health group which lists `processEngine` or `jobExecutor`.** These health contributors are gone, so Spring
+  Boot refuses to start. Remove them from the group
+  ([the step](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md#camundas-spring-boot-starter-no-longer-builds-the-engine)).
+- **An *Expression* task whose method declares `@TaskId`.** The engine completes such a task at once, so it cannot
+  stay open. Wire it by *Delegate expression*
+  ([the step](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md#a-task-which-has-to-stay-open-but-is-wired-by-expression-ends-the-boot)).
+- **A bean or a shared attribute named like a task definition.** In version 1 the bean got the expression, and
+  your method never ran
+  ([Camunda 7 deviations](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#a-task-definition-named-like-a-bean-or-a-shared-attribute-is-refused)).
+- **An external task (`camunda:topic`).** The adapter does not serve it. If a worker of your own does, mark the task
+  with `implemented-externally: true`
+  ([Camunda 7 deviations](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#external-tasks-are-not-supported)).
+
+On Camunda 8:
+
+- **A user task with a `formKey`**, as VanillaBP modelled it up to 1.6.3. This is step 0 of
+  [Migrate in six steps](#7-migrate-in-six-steps).
+- **A cluster which cannot be searched.** The cluster needs secondary storage, and the adapter's credentials must
+  be allowed to read. From 1.7.0 on, version 1 needed this too, but nobody wrote it down
+  ([Camunda 8 deviations](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#the-cluster-has-to-be-one-the-adapter-can-search)).
+- **An ad-hoc subprocess with a `zeebe:taskDefinition` of its own.** No `@WorkflowTask` method can serve it. Let
+  the model name the activities in `activeElementsCollection` instead
+  ([Camunda 8 deviations](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#the-job-worker-flavour-of-an-ad-hoc-subprocess-is-not-served)).
+- **A job type written as an expression** (`=...`). A worker subscribes to a fixed name, so nobody would serve the
+  element. Write a fixed name
+  ([Camunda 8 deviations](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#a-job-type-written-as-an-expression-is-refused-where-you-claim-the-process)).
+- **A form reference written as an expression.** The reference is the task definition of the user task. Write a
+  fixed name, or model one user task per form
+  ([Camunda 8 deviations](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#a-form-reference-written-as-an-expression-is-refused-where-you-claim-the-process)).
+
 ### A user task your cockpit showed as active while a check answered 404
 
 This is about Camunda 8 only, and only if you have seen it. The Business Cockpit shows a user task as active, but a
@@ -788,6 +887,9 @@ The full list per BPMS, including the settings which are gone, is on the *Migrat
 
 ## 7. Migrate in six steps
 
+Keep the [upgrade notes](#8-the-upgrade-notes-of-each-repository) of VanillaBP and of your adapter open while you
+work. Each heading in them is one item to tick off.
+
 0. **Camunda 8 with user tasks: check the models first, and finish what is open.** Up to 1.6.3, VanillaBP
    modelled a user task with a `formKey` in its `zeebe:formDefinition`. Version 2 does not serve such a user task.
    A BPMN process which one of your `@WorkflowService` classes claims, and which has such an element, does not
@@ -803,12 +905,31 @@ The full list per BPMS, including the settings which are gone, is on the *Migrat
    Delete the `WorkflowModuleProperties` bean method where one declared the module. Then
    **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into
    `vanillabp.adapters.<adapter-id>.*`, and delete what the conventions now derive. Start the application and follow the
-   startup messages. They name every missing key.
+   startup messages. They name every missing key. [What ends the first start](#what-ends-the-first-start) lists
+   the other checks.
 4. **Delete your transaction annotations** on workflow services. Check that nothing else wraps a `@WorkflowTask`
    method in a transaction of its own. Where a class is the workflow service AND your business service, either the
    annotation stays or you split the class.
 5. **Verify against your BPMS**: start one workflow of every process, complete an asynchronous task, and correlate
    a message. On a remote BPMS also look into the outbox store once (entries should reach DONE), and decide on
    your `retention`.
+
+## 8. The upgrade notes of each repository
+
+Each repository keeps a file `UPGRADE.md` with its steps from version 1 to 2.0. This page tells the whole story in
+one place. The files are shorter and sorted by repository. Each heading is one item, so you can go through a file
+and tick off what applies to you.
+
+| Repository | What its notes cover |
+|---|---|
+| [adapter-platform-integration](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md) | VanillaBP itself: runtime, dependencies, configuration, your code and the behavior on every BPMS. Read it in any case. |
+| [spi-for-java](https://github.com/vanillabp/spi-for-java/blob/main/UPGRADE.md) | The API your code compiles against: the removed overloads, `@BpmnProcess.primary()` and the new `default` methods of `ProcessService`. |
+| [camunda7-adapter](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md) | What Camunda 7 asks on top: the engine the adapter now builds itself, the keys of Camunda's starter, the job executor, and the models the deployment refuses. |
+| [camunda8-adapter](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md) | What Camunda 8 asks on top: one artifact per cluster line, what the cluster must offer, the moved keys, and the models the deployment refuses. |
+| [cibseven-adapter](https://github.com/vanillabp/cibseven-adapter/blob/main/UPGRADE.md) | Version 1 had no CIB seven adapter. The file sends you to the Camunda 7 notes and says what changed for the web applications. |
+| [business-cockpit](https://github.com/vanillabp/business-cockpit/blob/main/UPGRADE.md) | Only if you run a Business Cockpit of your own. It covers the cockpit application, not the adapters which report to it. Those are in [section 6](#6-business-cockpit). |
+
+Version 1 had no Operaton adapter either, and that adapter has no such file. Its README says how to
+[move there from Camunda 7](https://github.com/vanillabp/operaton-adapter#migrating-from-camunda-7).
 
 Moving between BPMS, not between versions, is a different topic: [BPMS migration](BPMS-migration).

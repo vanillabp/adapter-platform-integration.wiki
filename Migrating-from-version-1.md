@@ -878,11 +878,11 @@ page of the wiki for your BPMS
 
 VanillaBP itself declares nothing below `vanillabp.cockpit`. The cockpit binds that part of the tree itself. A
 BPMS adapter uses the same overlay for its own keys. So a key which belongs neither to VanillaBP nor to the cockpit
-still ends a Quarkus startup, instead of being ignored.
+ends the start, instead of being ignored.
 
-A key which is gone does nothing on Spring Boot if you leave it in place. On Quarkus it ends the build with a
-message which names it, because Quarkus refuses a key below `vanillabp` which nothing reads. On both platforms,
-watch for a workflow module whose section is incomplete. A module which sets some keys and leaves others out ends
+A key of version 1 which is gone ends the start too, and the message says what became of it. The cockpit's
+[migration page](https://github.com/vanillabp/business-cockpit/wiki/Migrating-from-version-1#the-keys-which-are-gone)
+lists them. Also watch for a workflow module whose section is incomplete. A module which sets some keys and leaves others out ends
 the boot. The message names every gap in the application. A module which sets nothing at all is read as a module
 which does not want to report, and the application starts. One INFO line per such module names the key which
 would let it report. The cockpit server never hears about that module.

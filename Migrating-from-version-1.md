@@ -540,15 +540,16 @@ over the built-in one.
 
 ### Tests on Camunda Process Test
 
-On Camunda 8, a test on Camunda Process Test keeps its setup and its test methods. Add one test dependency next to
+On Camunda 8, a test on Camunda Process Test keeps its test class. Add one test dependency next to
 Camunda's own one: `io.vanillabp:camunda8-adapter-spring-boot-process-test`, in the version of your adapter line.
 `@CamundaSpringProcessTest` loads the application context first and starts its cluster after that, and it deletes
 everything in the cluster after each test method. Version 1 used Camunda's own Spring client, which Camunda Process
 Test fills before each test method. The adapter of version 2 builds its own client. With the dependency it waits for
-the cluster of each test method, deploys your workflow modules there and opens its workers. Without it, the adapter
-looks for a cluster while the context starts and fails the test once `startup-wait` runs out, ten minutes by
-default. In the test configuration, set `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none` (version 1's
-`use-tenants: false`), because the cluster of Camunda Process Test has no multi-tenancy. The Camunda 8 wiki page
+the cluster of each test method, deploys your workflow modules there and opens its workers. Without it, the test
+ends at its start, and the message names the dependency. The test configuration needs two keys, because the cluster
+of Camunda Process Test has no multi-tenancy: `vanillabp.adapters.<adapter-id>.name-clash-avoidance: none` (version
+1's `use-tenants: false`) and `vanillabp.adapters.<adapter-id>.accept-unscoped-identifiers: true`. Without them
+every test method fails before it starts. The Camunda 8 wiki page
 [Testing](https://github.com/vanillabp/camunda8-adapter/wiki/Testing) has the dependencies per line, a faster
 setting and the limits. It also shows a test against a cluster from Testcontainers, for tests without Camunda
 Process Test. Camunda's testing guide is per line:

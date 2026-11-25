@@ -915,11 +915,11 @@ against, for example `1.0.0-8.9`. The Process-Engine-API variant has no predeces
 engine can tell the cockpit today, and what it cannot. On Quarkus the platform-neutral part is a Quarkus extension
 of its own. You add it next to the BPMS extension, as the wikis show.
 
-On Spring Boot, import `io.vanillabp.businesscockpit:business-cockpit-bom` in `dependencyManagement`. It manages the
-versions of the cockpit's own artifacts, such as `business-cockpit-spring-boot-support`, and imports
-`io.vanillabp:vanillabp-bom` and Spring Boot's BOM. The cockpit adapters keep their own version, because they are
-released in their own repositories. On Quarkus, do not import it: it brings Spring Boot's versions, and those would
-win over the ones Quarkus brings.
+Import `io.vanillabp.businesscockpit:business-cockpit-bom` in `dependencyManagement`, on Spring Boot and on Quarkus.
+It manages the versions of the cockpit's own artifacts, such as `business-cockpit-spring-boot-support` and
+`business-cockpit-quarkus-support`, and imports `io.vanillabp:vanillabp-bom`. It imports no BOM of Spring Boot or
+Quarkus, so your application keeps the framework versions it chooses itself. The cockpit adapters keep their own
+version, because they are released in their own repositories.
 
 ### The configuration stays where it is
 

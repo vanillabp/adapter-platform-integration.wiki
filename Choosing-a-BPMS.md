@@ -41,7 +41,7 @@ Nothing here is a recommendation. You can pick one and move to another later. Th
 | What a model needs so a message correlates | nothing; with a [correlation id](Message-correlation#what-a-model-has-to-carry-so-it-correlates), a local variable at the waiting scope | nothing; with a correlation id, the correlation key expression of the subscription | nothing at all |
 | What correlating checks before your commit | that an execution waits for that message | that a deployed model declares the message name | nothing |
 | Conditional events | yes, and a pushed aggregate evaluates them again | do not exist in Camunda 8 | whatever the engine behind the API offers |
-| A workflow the BPMS starts itself | yes, timer, signal and conditional start events | yes, timer and signal start events | refused while deploying |
+| A workflow the BPMS starts itself | yes, from any start event, a plain or a message one included; a workflow which holds no name of yours counts as [started by the BPMS](Starting-workflows#how-vanillabp-tells-the-two-apart) | the same | refused while deploying |
 | The end of a workflow | reported as `COMPLETED` or `CANCELED` | reported as `COMPLETED`, and as `CANCELED` from release line 8.10 on | not reported |
 | Viewing a workflow | the engine's repository and history | the query API for the history; for the current version, the definitions this deployment brought | what this boot deployed, without history |
 | Version ranges of `@WorkflowTask` | numbers and version tags | numbers and version tags | tags only, and only of the task at hand |

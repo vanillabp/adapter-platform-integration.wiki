@@ -585,6 +585,14 @@ The blueprints [persistence-liquibase](https://github.com/vanillabp/blueprints) 
 `persistence-flyway` build and test both ways. Each has a Quarkus variant, and its configuration
 explains the reasons above.
 
+### VanillaBP writes UTC in columns without a zone
+
+The columns which hold a moment are a `TIMESTAMP` without a time zone (`datetime(6)` on MySQL). VanillaBP writes UTC
+into them, whatever zone the JVM or the database runs in. So two nodes in different zones agree on when an entry is
+due, and the hour at the end of daylight saving time does not happen twice. If you read or change these columns by
+hand, use UTC as well. [Blocked outbox entries](Blocked-outbox-entries) shows how. MongoDB stores a `Date`, which is
+UTC anyway.
+
 ### The same switch on MongoDB names indexes, not tables
 
 `vanillabp.outbox.create-schema` reaches the MongoDB stores as well, but there it means something

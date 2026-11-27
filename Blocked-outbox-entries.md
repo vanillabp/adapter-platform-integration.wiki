@@ -80,9 +80,13 @@ Fix the cause first. Then make the entry open and due again. On a relational dat
 ```sql
 UPDATE VANILLABP_PHASE_TWO_OUTBOX
    SET STATUS = 'OPEN', ATTEMPTS = 0, LEASED_BY = NULL, LEASED_UNTIL = NULL,
-       NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP
+       NEXT_ATTEMPT_AT = CREATED_AT
  WHERE ID = '...' AND STATUS = 'BLOCKED';
 ```
+
+`NEXT_ATTEMPT_AT = CREATED_AT` makes the entry due at once, because that moment has passed. It is not
+`CURRENT_TIMESTAMP` on purpose. VanillaBP writes UTC into these columns, and `CURRENT_TIMESTAMP` is the time of day
+in the zone of the database session. East of UTC, that moment lies hours ahead, and the entry would wait that long.
 
 On MongoDB:
 
@@ -104,8 +108,10 @@ again, nothing if it gets through.
 
 An entry blocked because it waited too long for its BPMS needs one more column. The wait is counted from
 `CREATED_AT` (`createdAt`), and the statement above does not change it. If the BPMS still answers "not yet", the
-entry is blocked again at that first answer. Open it once the BPMS reports the workflow. Or also set
-`CREATED_AT = CURRENT_TIMESTAMP` (`createdAt: new Date()`), which gives it the whole wait again. The entry then
+entry is blocked again at that first answer. Open it once the BPMS reports the workflow. Or also set `CREATED_AT`
+to the current time in UTC (`createdAt: new Date()` on MongoDB), which gives it the whole wait again. That is
+`CURRENT_TIMESTAMP AT TIME ZONE 'UTC'` on PostgreSQL, `UTC_TIMESTAMP(6)` on MySQL and MariaDB,
+`SYS_EXTRACT_UTC(SYSTIMESTAMP)` on Oracle and `SYSUTCDATETIME()` on SQL Server. The entry then
 also goes behind younger entries of the same workflow, because entries of one workflow leave in the order of
 that column.
 

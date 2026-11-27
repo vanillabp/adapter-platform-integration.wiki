@@ -355,9 +355,16 @@ when they run. So a younger call has nothing to bring along for them. If you try
 is refused right where you try it, with a message which says why.
 
 An outbox store of your own has to learn this. Implement
-`PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting`, and never replace an entry which a dispatch has
-taken. A store which does not implement it keeps the older state and writes a warning which names the
-store. So you find out from the log, and not from a report which is quietly out of date.
+`PhaseTwoOutbox.scheduleReplacingWhatIsStillWaiting`, let `canReplaceWhatIsStillWaiting` answer `true`,
+and never replace an entry which a dispatch has taken. A store which does not implement it keeps the
+older state and writes a warning which names the store.
+
+So an extension which plans such calls asks before it needs the answer.
+`PhaseTwoOutboxResolver#whyTheStoresCannotReplace(name)` names every store which cannot replace, and
+says what to implement. Ask it in `wireBpmn`, and refuse the start with the answer through the
+`StartupReport` bean. On Spring Boot the start is over before `startWorkflowProcessing` runs, so a
+refusal from there would only be written to the log. An application whose extensions never plan such
+calls starts with any store.
 
 ## If you are building an extension: a workflow found suspended
 

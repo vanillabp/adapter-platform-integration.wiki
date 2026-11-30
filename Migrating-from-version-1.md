@@ -1012,15 +1012,16 @@ work. Each heading in them is one item to tick off.
 ## 8. The upgrade notes of each repository
 
 Each repository keeps a file `UPGRADE.md` with its steps from version 1 to 2.0. This page tells the whole story in
-one place. The files are shorter and sorted by repository. Each heading is one item, so you can go through a file
+one place. The files are shorter and sorted by repository. The files of VanillaBP and of the Camunda adapters start
+with a short version on one screen. Begin there. Below it, each heading is one item, so you can go through a file
 and tick off what applies to you.
 
 | Repository | What its notes cover |
 |---|---|
-| [adapter-platform-integration](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md) | VanillaBP itself: runtime, dependencies, configuration, your code and the behavior on every BPMS. Read it in any case. |
+| [adapter-platform-integration](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md#short-version) | VanillaBP itself: runtime, dependencies, configuration, your code and the behavior on every BPMS. Read it in any case. |
 | [spi-for-java](https://github.com/vanillabp/spi-for-java/blob/main/UPGRADE.md) | The API your code compiles against: the removed overloads, `@BpmnProcess.primary()` and the new `default` methods of `ProcessService`. |
-| [camunda7-adapter](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md) | What Camunda 7 asks on top: the engine the adapter now builds itself, the keys of Camunda's starter, the job executor, and the models the deployment refuses. |
-| [camunda8-adapter](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md) | What Camunda 8 asks on top: one artifact per cluster line, what the cluster must offer, the moved keys, and the models the deployment refuses. |
+| [camunda7-adapter](https://github.com/vanillabp/camunda7-adapter/blob/main/UPGRADE.md#short-version) | What Camunda 7 asks on top: the engine the adapter now builds itself, the keys of Camunda's starter, the job executor, and the models the deployment refuses. |
+| [camunda8-adapter](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#short-version) | What Camunda 8 asks on top: one artifact per cluster line, what the cluster must offer, the moved keys, and the models the deployment refuses. |
 | [cibseven-adapter](https://github.com/vanillabp/cibseven-adapter/blob/main/UPGRADE.md) | Version 1 had no CIB seven adapter. The file sends you to the Camunda 7 notes and says what changed for the web applications. |
 | [business-cockpit](https://github.com/vanillabp/business-cockpit/blob/main/UPGRADE.md) | If your application reports to a Business Cockpit, read the section [Up to 1.0.0](https://github.com/vanillabp/business-cockpit/blob/main/UPGRADE.md#up-to-100). Some of its entries end the start of a reporting application, for example a key the adapter does not read. Skip the entries about the cockpit application itself. [Section 6](#6-business-cockpit) and the cockpit's [migration page](https://github.com/vanillabp/business-cockpit/wiki/Migrating-from-version-1) say more. |
 

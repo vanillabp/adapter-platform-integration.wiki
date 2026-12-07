@@ -37,7 +37,7 @@ public void paymentReceived(final String rideId, final PaymentDetails payment) {
 ## A message which comes before the workflow waits for it
 
 If you correlate a message right after you completed a task, give the message a time-to-live. Set
-`message-time-to-live` for your workflow module, for example `vanillabp.workflow-modules.<module>.message-time-to-live: 10m`.
+`message-time-to-live` for your workflow module, for example `vanillabp.workflow-modules.<module>.message-time-to-live: PT10M`.
 Then a message which arrives a moment before the workflow waits for it is not lost and not refused.
 
 Completing a task does not mean that the BPMS has reached the next wait state. Every BPMS continues a workflow
@@ -61,13 +61,13 @@ The key may be set per workflow module, per workflow and per message, and the mo
 vanillabp:
   workflow-modules:
     loan-approval:
-      message-time-to-live: 10m
+      message-time-to-live: PT10M
       workflows:
         LoanApproval:
-          message-time-to-live: 30m
+          message-time-to-live: PT30M
           messages:
             ContractSigned:
-              message-time-to-live: 2h
+              message-time-to-live: PT2H
 ```
 
 `<bpmn-process-id>` under `workflows` is the process whose model waits for the message, which may be a called

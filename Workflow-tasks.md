@@ -454,14 +454,14 @@ thirty days by default, counted from the start. The end of its workflow does not
 on purpose. Changes to a workflow aggregate keep arriving after its workflow ended. They come from
 your own `@WorkflowEnded` method and from whoever maintains the business data of a finished case,
 and each of them may want to name the workflow. After the period, the id is no longer known. Such a
-report then finds no id and is dropped without a word. `0` keeps the rows forever.
+report then finds no id and is dropped without a word. `PT0S` keeps the rows forever.
 
 If a fixed period does not fit your case, tie the row to the aggregate instead:
 
 ```yaml
 vanillabp:
   delivery:
-    workflow-start-retention: 90d                      # default: 30d
+    workflow-start-retention: P90D                     # default: P30D
     keep-workflow-start-while-aggregate-exists: true    # default: false
 ```
 
@@ -646,7 +646,7 @@ The default is thirty days, and it only reports. An asynchronous task which wait
 rightly run for weeks. A default which failed such a task would be worse than the leak it looks for. A default which
 never fires would leave the leak invisible. The report is one WARNING per task. It names the workflow module, the
 process, the workflow aggregate and the age. It is written once per task, not every time the BPMS asks about the
-task again. Set the value to `0` if your tasks have no upper limit and you would rather not be told.
+task again. Set the value to `PT0S` if your tasks have no upper limit and you would rather not be told.
 
 **The window right after an upgrade, and how you see it close.** The record makes this work. A task which was
 already open before your application first ran has no record. Its next delivery runs your handler a second time,

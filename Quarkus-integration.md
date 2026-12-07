@@ -142,13 +142,13 @@ An application may have **two persistences**: a relational database and MongoDB.
 
 Two cases are up to you. The first is an aggregate stored by an `AggregatePersistenceAware` of your own. There the platform cannot know which store its transaction reaches. The second is an aggregate which you want served by an outbox of your own. For both, write a CDI bean which implements `io.vanillabp.integration.spi.PhaseTwoOutboxAware<MyAggregate>`. It wins over the automatic assignment.
 
-You can tune the outbox with these properties (defaults shown):
-
 Every key of VanillaBP which holds a time takes an ISO-8601 duration, such as `PT10S`, `PT5M` or
 `P7D`, on Spring Boot and on Quarkus alike. A number without a unit or a short form like `10s` ends
 the start. The message names the key and the ISO form to write instead, so you can copy it from there.
 The platforms used to read such values differently: `1500` meant milliseconds to Spring Boot and
 seconds to Quarkus.
+
+You can tune the outbox with these properties (defaults shown):
 
 ```yaml
 vanillabp:

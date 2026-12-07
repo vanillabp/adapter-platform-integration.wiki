@@ -80,13 +80,13 @@ This works without any setup:
 
 The outbox is chosen **per workflow aggregate**. The entry always goes with the transaction which stores the aggregate. An application may use more than one kind of persistence (e.g. a JPA workflow module and a MongoDB workflow module during a migration). Then both defaults are active at the same time. Each aggregate is served by the outbox which matches its persistence, detected from the aggregate's Spring Data repository. VanillaBP checks **at startup** that a needed outbox is available. If the adapter with the first priority for a process needs the two-phase start and no outbox can be found, the application does not boot. The message names the ways to fix it.
 
-You can tune the outbox with these properties (defaults shown):
-
 Every key of VanillaBP which holds a time takes an ISO-8601 duration, such as `PT10S`, `PT5M` or
 `P7D`, on Spring Boot and on Quarkus alike. A number without a unit or a short form like `10s` ends
 the start. The message names the key and the ISO form to write instead, so you can copy it from there.
 The platforms used to read such values differently: `1500` meant milliseconds to Spring Boot and
 seconds to Quarkus.
+
+You can tune the outbox with these properties (defaults shown):
 
 ```yaml
 vanillabp:

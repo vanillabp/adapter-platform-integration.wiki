@@ -39,11 +39,18 @@ Depending on your project structure, add these dependencies.
 
 ### Aligning versions: the VanillaBP BOM
 
-`io.vanillabp:vanillabp-bom` manages the versions of all VanillaBP artifacts an application uses. Import it once in the parent POM and leave out the `<version>` of every VanillaBP dependency:
+`io.vanillabp:vanillabp-bom` manages the versions of all VanillaBP artifacts an application uses. Import it once in the parent POM, after the Spring Boot BOM, and leave out the `<version>` of every VanillaBP dependency. With `spring-boot-starter-parent` as your parent, leave out the Spring Boot entry:
 
 ```xml
 <dependencyManagement>
   <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-dependencies</artifactId>
+      <version>${spring-boot.version}</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-bom</artifactId>
@@ -56,6 +63,9 @@ Depending on your project structure, add these dependencies.
 ```
 
 For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
+
+Why the platform BOM comes first, and which entry Maven takes when two places name a version, is explained in
+[Taking versions](Platform-integrations#taking-versions-the-platform-bom-first).
 
 [Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions) lists
 which patch releases of the 2.0 line exist.

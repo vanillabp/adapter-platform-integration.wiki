@@ -162,6 +162,9 @@ With the plugin in place, the sub-module needs only the dependencies the compile
   </dependencies>
 ```
 
+You can leave out the `<version>` if your parent POM imports the BOMs as shown in
+[Taking versions](Platform-integrations#taking-versions-the-platform-bom-first).
+
 The dependency brings into your project:
 1. The [VanillaBP SPI](https://github.com/vanillabp/spi-for-java) (service provider interface)
 1. The Jakarta enterprise CDI-API

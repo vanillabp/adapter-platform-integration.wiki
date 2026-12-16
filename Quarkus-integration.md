@@ -66,11 +66,18 @@ extension but no adapter, it gets a message from VanillaBP instead, see [Availab
 
 ### Aligning versions: the VanillaBP BOM
 
-`io.vanillabp:vanillabp-bom` manages the versions of all VanillaBP artifacts an application uses. Import it once in the parent POM, next to the Quarkus BOM, and leave out the `<version>` of every VanillaBP dependency:
+`io.vanillabp:vanillabp-bom` manages the versions of all VanillaBP artifacts an application uses. Import it once in the parent POM, after the Quarkus BOM, and leave out the `<version>` of every VanillaBP dependency:
 
 ```xml
 <dependencyManagement>
   <dependencies>
+    <dependency>
+      <groupId>io.quarkus.platform</groupId>
+      <artifactId>quarkus-bom</artifactId>
+      <version>${quarkus.platform.version}</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-bom</artifactId>
@@ -83,6 +90,9 @@ extension but no adapter, it gets a message from VanillaBP instead, see [Availab
 ```
 
 For Gradle use `implementation platform("io.vanillabp:vanillabp-bom:2.0.0")`.
+
+Why the platform BOM comes first, and which entry Maven takes when two places name a version, is explained in
+[Taking versions](Platform-integrations#taking-versions-the-platform-bom-first).
 
 [Maven Central](https://central.sonatype.com/artifact/io.vanillabp/vanillabp-bom/versions) lists
 which patch releases of the 2.0 line exist.

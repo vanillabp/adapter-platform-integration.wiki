@@ -50,7 +50,8 @@ an adapter, not for an application which uses one.
 Give the dependency a version of its own. Adapters are released on their own schedule, so the
 VanillaBP BOM does not manage their versions, on purpose. On Spring Boot the adapter also brings
 VanillaBP's Spring Boot integration along. So besides the workflow module, the adapter is the only
-VanillaBP dependency your application needs.
+VanillaBP dependency your application needs. The BOMs your build imports, and their order, are
+described in [Taking versions](Platform-integrations#taking-versions-the-platform-bom-first).
 
 Several adapters at the same time are allowed. [BPMS migration](BPMS-migration) is built on
 this.

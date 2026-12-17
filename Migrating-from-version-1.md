@@ -15,8 +15,8 @@ You would rather not make the changes yourself? Let your coding agent do them wi
 1. [Configuration](#3-configuration)<br>
    `default-adapter` becomes an order, the module descriptor, the adapter sections, and every key one by one.
 1. [Code changes](#4-code-changes)<br>
-   The three removed overloads, `@BpmnProcess.primary()`, the annotation you remove from your workflow services, and
-   the setup of a Camunda 8 test on Camunda Process Test.
+   The main class, the three removed overloads, `@BpmnProcess.primary()`, the annotation you remove from your
+   workflow services, and the setup of a Camunda 8 test on Camunda Process Test.
 1. [Behaviors that differ](#5-behaviors-that-differ)<br>
    What behaves differently even where your code stays the same, what ends the first start, and the one case in
    operation which version 1 did not explain.
@@ -423,6 +423,38 @@ completed the job after your transaction had committed, so nothing about that ca
 no table of two-phase calls behind, so there is nothing to drain or carry over.
 
 ## 4. Code changes
+
+### `ModuleAndWorkerAwareSpringApplication` is gone
+
+Version 1 started an application with `ModuleAndWorkerAwareSpringApplication` from
+`io.vanillabp:spring-boot-support`. Version 2 has no such class. Start with Spring Boot's own `SpringApplication`:
+
+```java
+// before
+new ModuleAndWorkerAwareSpringApplication(MyApplication.class).run(args);
+
+// after
+SpringApplication.run(MyApplication.class, args);
+```
+
+The class did four things on top of `SpringApplication`. Each of them is now plain Spring Boot configuration:
+
+- **The worker id.** It read `WORKER_ID` from the environment or the system properties `WORKER_ID` and `workerId`,
+  fell back to `local` under the profile `local`, and put the value into the property `workerId`. Nothing in
+  VanillaBP 2 reads that property. The Camunda 8 adapter 2.0 names each job worker
+  `vanillabp-<adapter-id>-<job type>`. If your own code reads `workerId`, write `workerId: ${WORKER_ID}` into
+  `application.yaml` and `workerId: local` into `application-local.yaml`. The Business Cockpit server is an
+  application of its own and still reads `workerId` for its Kafka consumers.
+- **The profile `local`.** Without any active profile it activated `local`. Write
+  `spring.profiles.default: local` instead. It applies only while no profile is active.
+- **The simulation profiles.** In the same case it activated a profile for each file `config/*simulation*.yaml`.
+  The profile was the part of the file name after the workflow module id, so `loan-approval-simulation.yaml`
+  activated `simulation`. Version 2 still reads such a file once its profile is active. So write
+  `spring.profiles.default: local, simulation`.
+- **The parent profiles.** A profile `x-y-z` also activated `x-y` and `x`, in front of it, so the values of
+  `x-y-z` won. Name the parents yourself in that order: `SPRING_PROFILES_ACTIVE=x,x-y,x-y-z`. A profile group
+  `spring.profiles.group.x-y-z: x-y, x` activates them too, but it puts them after `x-y-z`. Then their values
+  win over the values of `x-y-z`.
 
 ### Removed `ProcessService` overloads
 
@@ -996,8 +1028,9 @@ work. Each heading in them is one item to tick off.
    move there on VanillaBP 1 with [the last releases of version 1](#runtime). Fix the Spring imports which moved
    when Spring Boot was split into modules.
 2. **Swap the dependencies**: the adapter artifact was renamed, and on Quarkus you add both extensions. Then
-   build. The compiler points at the three removed overloads and at `@BpmnProcess.primary`. Persistence needs
-   nothing here. What version 1 could do, JPA and MongoDB through Spring Data, version 2 does out of the box.
+   build. The compiler points at `ModuleAndWorkerAwareSpringApplication`, at the three removed overloads and at
+   `@BpmnProcess.primary`. Persistence needs nothing here. What version 1 could do, JPA and MongoDB through Spring
+   Data, version 2 does out of the box.
 3. **Declare your workflow modules** with one `META-INF/workflow-module` descriptor each (same ids as before).
    Delete the `WorkflowModuleProperties` bean method where one declared the module. Then
    **move the configuration**: `default-adapter` → `prioritized-adapters`, adapter settings into

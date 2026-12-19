@@ -84,6 +84,8 @@ them first, and you get the most out of VanillaBP.
 
 1. **More than one node:**<br>
    Several instances of your application need no configuration and no leader. A shared election cache is your choice, not a requirement. One page explains what each node knows and what an empty cache costs. It also names the one case where an empty cache costs more than time. [Learn more...](Running-more-than-one-node)
+1. **Scaling to zero:**<br>
+   An idle application can run with no pod at all. The database already holds the moment it has work again, and one query per store reads it for a scaler. [Learn more...](Scaling-to-zero)
 
 1. **BPMS migration:**<br>
    You can configure several BPMS side by side, in order of priority. New workflows start in the BPMS with the first priority. Operations on existing workflows go to the BPMS which holds them. So moving to another BPMS is a change of configuration. This holds when you move from on-prem to SaaS, upgrade the engine or change the vendor. [Learn more...](BPMS-migration)

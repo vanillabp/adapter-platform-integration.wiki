@@ -77,6 +77,9 @@ single long sleep does not fire it. `vanillabp.outbox.blocked` is still the othe
 for the same reason as above. If a store gives up on an entry, the entry leaves the pending gauge. So a
 backlog which stops growing may be a backlog which nobody is going to deliver.
 
+A sleeping poller also lets you scale an idle application to zero pods. The moment it sleeps
+until is in the database, and [Scaling to zero](Scaling-to-zero) shows the query a scaler reads it with.
+
 To read the last row off the count alone, you need a memory. You have to compare the number with what
 it was a minute ago. And a backlog which is worked off as fast as it grows stands just as still.
 `vanillabp.outbox.oldest.pending.age` says it in one value. It is the age in seconds of the oldest

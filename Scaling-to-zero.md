@@ -121,8 +121,9 @@ too early. Behind UTC, it misses entries which are due, so work waits. Always co
   the start of the pod. KEDA checks its triggers every 30 seconds by default.
 - **Knative only for work which comes in as requests.** A due outbox entry is not a request. Knative
   scales on requests, so it does not see this work.
-- **No scaling to zero with a shared Camunda 7 engine.** An embedded engine runs inside the pods, and
-  its own jobs are due as well. The Camunda 7 adapter has to be asked for those.
+- **The jobs of an embedded Camunda 7 engine are not in the outbox.** An embedded engine runs inside
+  the pods, and its own jobs are due as well. Ask its job table too:
+  [Scaling to zero on Camunda 7](https://github.com/vanillabp/camunda7-adapter/wiki/Scaling-to-zero).
 - **Idleness is not health.** A count of zero says that nothing is due. It does not say that the
   application works.
 - **No scaler of its own.** VanillaBP ships these queries and the tests behind them, nothing more.

@@ -90,14 +90,13 @@ covers that part too.
 | | Version 1 | Version 2 |
 |---|---|---|
 | Java | 17 | **21** |
-| Spring Boot | 3.x, and 4.1 with the last releases | **4.1** |
+| Spring Boot | 3.x, and 4.1 or 4.2 with the last releases | **4.2** |
 | Quarkus | not yet supported | **3.37** |
 
-Upgrade to Spring Boot 4.1, not to 4.2, even though 4.2 is out. Spring Boot 4.2 needs the dependencies of
-VanillaBP 2, so it is a step after this upgrade, not a part of it.
+Spring Boot 4.2 is the only Spring Boot line of VanillaBP 2, so this upgrade ends on Spring Boot 4.2.
 
-If your application is not on Spring Boot 4.1 yet, take that step first, while you are still on VanillaBP 1. These
-are the last releases of version 1, and they support Spring Boot 4.1:
+If your application is not on Spring Boot 4.2 yet, take that step first, while you are still on VanillaBP 1. These
+are the last releases of version 1. They were built against Spring Boot 4.1:
 
 | Artifact | Version |
 |---|---|
@@ -108,6 +107,10 @@ are the last releases of version 1, and they support Spring Boot 4.1:
 
 Upgrade Spring Boot and these artifacts together, get the application running again, and only then move to
 VanillaBP 2. That way the changes of Spring Boot 4 and those of VanillaBP 2 do not land in the same commit.
+
+On Spring Boot 4.2, `spring-boot-support` 1.4.0 and `camunda8-spring-boot-adapter` 1.10.1 start the same way as on
+4.1. If one of your version-1 artifacts does not start on Spring Boot 4.2, take Spring Boot 4.1 for this first
+step. Then move to Spring Boot 4.2 together with VanillaBP 2.
 
 Spring Boot 4 split `spring-boot-autoconfigure` into modules, so some Spring imports in your own code move. One
 example is `@EntityScan`, which moves from `org.springframework.boot.autoconfigure.domain` to
@@ -1024,7 +1027,7 @@ work. Each heading in them is one item to tick off.
    deploy at all. So your application will not start until you have changed the model. And a task open on such an
    element can no longer be completed once you have upgraded
    ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
-1. **Lift the runtime**: Java 21, Spring Boot 4.1 (or Quarkus 3.37). If you are not on Spring Boot 4.1 yet, first
+1. **Lift the runtime**: Java 21, Spring Boot 4.2 (or Quarkus 3.37). If you are not on Spring Boot 4.2 yet, first
    move there on VanillaBP 1 with [the last releases of version 1](#runtime). Fix the Spring imports which moved
    when Spring Boot was split into modules.
 2. **Swap the dependencies**: the adapter artifact was renamed, and on Quarkus you add both extensions. Then

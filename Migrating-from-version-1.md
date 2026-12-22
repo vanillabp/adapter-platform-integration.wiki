@@ -93,7 +93,7 @@ covers that part too.
 | Spring Boot | 3.x, and 4.1 or 4.2 with the last releases | **4.2** |
 | Quarkus | not yet supported | **3.37** |
 
-Spring Boot 4.2 is the only Spring Boot line of VanillaBP 2, so this upgrade ends on Spring Boot 4.2.
+VanillaBP 2 is built and tested against Spring Boot 4.2, so this upgrade ends on Spring Boot 4.2. VanillaBP 2 runs on Spring Boot 4.1 as well.
 
 If your application is not on Spring Boot 4.2 yet, take that step first, while you are still on VanillaBP 1. These
 are the last releases of version 1. They were built against Spring Boot 4.1:

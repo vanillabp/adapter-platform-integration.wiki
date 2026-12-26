@@ -96,7 +96,10 @@ covers that part too.
 VanillaBP 2 is built and tested against Spring Boot 4.2, so this upgrade ends on Spring Boot 4.2. VanillaBP 2 runs on Spring Boot 4.1 as well.
 
 On Quarkus the version depends on the release of VanillaBP. From 2.1 on, VanillaBP needs Quarkus 4. VanillaBP 2.0 needs
-Quarkus 3.40, and there is no later release for Quarkus 3.
+Quarkus 3.40, and there is no later release for Quarkus 3. If you already run VanillaBP 2.0 on Quarkus 3, nothing in
+the API or the keys of VanillaBP changes with Quarkus 4. The work comes from Quarkus itself, and `quarkus update` does
+most of it. Read the WARN lines of the first start: an old `quarkus.*` key does not stop the start, it is only ignored.
+For example, `quarkus.hibernate-orm.database.generation` is now `quarkus.hibernate-orm.schema-management.strategy`.
 
 If your application is not on Spring Boot 4.2 yet, take that step first, while you are still on VanillaBP 1. These
 are the last releases of version 1. They were built against Spring Boot 4.1:

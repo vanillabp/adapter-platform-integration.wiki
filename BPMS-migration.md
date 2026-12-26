@@ -237,7 +237,7 @@ says when that is worth it.
 In a cluster, all instances of your application can share elections through one bean which
 implements `io.vanillabp.integration.spi.WorkflowAdapterCache`. That bean replaces the default
 automatically. On Spring Boot this happens by bean overriding. On Quarkus it happens because the
-default is a `@DefaultBean`.
+default is a `@Reserve` bean.
 
 For Hazelcast, the bean comes ready-made and needs no code at all. You only add the dependency
 `io.vanillabp:hazelcast-shared-election-cache-spring-boot` or `...-quarkus`, plus the settings which

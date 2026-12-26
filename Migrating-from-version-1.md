@@ -91,9 +91,12 @@ covers that part too.
 |---|---|---|
 | Java | 17 | **21** |
 | Spring Boot | 3.x, and 4.1 or 4.2 with the last releases | **4.2** |
-| Quarkus | not yet supported | **3.37** |
+| Quarkus | not yet supported | **4.0**, or 3.40 with VanillaBP 2.0 |
 
 VanillaBP 2 is built and tested against Spring Boot 4.2, so this upgrade ends on Spring Boot 4.2. VanillaBP 2 runs on Spring Boot 4.1 as well.
+
+On Quarkus the version depends on the release of VanillaBP. From 2.1 on, VanillaBP needs Quarkus 4. VanillaBP 2.0 needs
+Quarkus 3.40, and there is no later release for Quarkus 3.
 
 If your application is not on Spring Boot 4.2 yet, take that step first, while you are still on VanillaBP 1. These
 are the last releases of version 1. They were built against Spring Boot 4.1:
@@ -561,7 +564,7 @@ class, and move the `@WorkflowTask` methods into a class of their own, as the
 The one wrong option is to delete the annotation and leave the class combined.
 
 A `javax.transaction.Transactional` carried over from Spring Boot 2 is honored by neither Spring Framework 7 nor
-Quarkus 3. It does not break the contract. It simply does nothing. VanillaBP warns about it at startup, so you do
+Quarkus. It does not break the contract. It simply does nothing. VanillaBP warns about it at startup, so you do
 not rely on a transaction boundary which does not exist.
 
 ### Hand-written `ProcessService` implementations
@@ -1027,7 +1030,7 @@ work. Each heading in them is one item to tick off.
    deploy at all. So your application will not start until you have changed the model. And a task open on such an
    element can no longer be completed once you have upgraded
    ([the step](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md#check-your-user-task-models-and-finish-what-is-open)).
-1. **Lift the runtime**: Java 21, Spring Boot 4.2 (or Quarkus 3.37). If you are not on Spring Boot 4.2 yet, first
+1. **Lift the runtime**: Java 21, Spring Boot 4.2 (or [Quarkus](#runtime)). If you are not on Spring Boot 4.2 yet, first
    move there on VanillaBP 1 with [the last releases of version 1](#runtime). Fix the Spring imports which moved
    when Spring Boot was split into modules.
 2. **Swap the dependencies**: the adapter artifact was renamed, and on Quarkus you add both extensions. Then
